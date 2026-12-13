@@ -5,8 +5,8 @@ Cada rubro propone estados extra, el checklist de ingreso (accesorios y
 preguntas Sí / No), categorías de productos, plantillas de diagnóstico, los
 plazos de SLA y el tamaño de etiqueta. Si se eligen varios, se suma todo y
 para los plazos se toma el más largo (para no tener alertas de más).
-Los datos de ejemplo (productos, repuestos y fallas) son para "Probar con
-datos de ejemplo"; se marcan como demo y se borran juntos (ver setup.py).
+Los datos de ejemplo de cada rubro (productos, repuestos y fallas) están en
+datos_demo/base.json.
 """
 
 # Plantillas de diagnóstico que trae una instalación nueva (main.seed_data).
@@ -49,15 +49,6 @@ RUBROS = {
             ("Software", "Falla de software (reinicios / no inicia el sistema). Se reinstala el firmware oficial. Se informó al cliente la pérdida de datos no respaldados."),
         ],
         sla=(24, 24, 2), etiqueta="50x25",
-        demo=dict(
-            productos=[("Samsung", "Galaxy A54", "Celulares", 12), ("Apple", "iPhone 12", "Celulares", 12),
-                       ("Lenovo", "Tab M10", "Tablets", 12)],
-            repuestos=[("Módulo pantalla Galaxy A54", "EJ-CEL-PAN-A54", "Distribuidora Móvil", 85000, 3, 2),
-                       ("Batería iPhone 12", "EJ-CEL-BAT-IP12", "Distribuidora Móvil", 42000, 1, 2),
-                       ("Flex de carga USB-C genérico", "EJ-CEL-FLEX-C", "Distribuidora Móvil", 9500, 8, 3)],
-            fallas=["Se le cayó y la pantalla quedó negra, vibra al encender.", "La batería dura medio día y se calienta.",
-                    "No carga, hay que mover el cable."],
-        ),
     ),
     "computacion": dict(
         nombre="Computación",
@@ -69,15 +60,6 @@ RUBROS = {
         categorias=["Notebooks", "PC de escritorio", "Monitores", "Impresoras"],
         plantillas=SEMILLA_PLANTILLAS,
         sla=(24, 48, 5), etiqueta="62x29",
-        demo=dict(
-            productos=[("Lenovo", "IdeaPad 3 15", "Notebooks", 12), ("HP", "LaserJet M111", "Impresoras", 12),
-                       ("Dell", "OptiPlex 3080", "PC de escritorio", 12)],
-            repuestos=[("Disco SSD 480 GB", "EJ-PC-SSD-480", "Mayorista Informática", 38000, 6, 2),
-                       ("Teclado IdeaPad 3", "EJ-PC-TEC-IP3", "Mayorista Informática", 27000, 1, 1),
-                       ("Pasta térmica 4 g", "EJ-PC-PASTA", "Mayorista Informática", 6500, 10, 4)],
-            fallas=["Está muy lenta y aparecen ventanas de publicidad.", "No enciende, la luz del cargador prende.",
-                    "La impresora arruga las hojas."],
-        ),
     ),
     "consolas": dict(
         nombre="Consolas y videojuegos",
@@ -95,13 +77,6 @@ RUBROS = {
             ("Fuente", "Fuente de alimentación sin salida o con caídas. Se repara o reemplaza la fuente."),
         ],
         sla=(24, 48, 5), etiqueta="62x29",
-        demo=dict(
-            productos=[("Sony", "PlayStation 5", "Consolas", 12), ("Nintendo", "Switch OLED", "Consolas portátiles", 12),
-                       ("Sony", "DualSense", "Joysticks", 6)],
-            repuestos=[("Módulo analógico DualSense", "EJ-CON-STICK", "Gamer Parts", 7000, 12, 4),
-                       ("Conector HDMI PS5", "EJ-CON-HDMI-PS5", "Gamer Parts", 15000, 2, 2)],
-            fallas=["El joystick se mueve solo hacia la izquierda.", "No da imagen por HDMI.", "Se apaga sola a los 20 minutos de juego."],
-        ),
     ),
     "electro": dict(
         nombre="Electrodomésticos",
@@ -119,13 +94,6 @@ RUBROS = {
             ("Pérdida", "Pérdida de agua o de gas. Se localiza la fuga, se reemplaza la junta o el componente y se prueba."),
         ],
         sla=(48, 72, 7), etiqueta="62x29",
-        demo=dict(
-            productos=[("Philips", "Airfryer HD9252", "Pequeños electrodomésticos", 12),
-                       ("Drean", "Next 8.14", "Línea blanca", 12), ("BGH", "Split 3000 frigorías", "Climatización", 12)],
-            repuestos=[("Resistencia airfryer 1400 W", "EJ-EL-RES-1400", "Repuestos del Hogar", 14000, 2, 1),
-                       ("Bomba de desagote lavarropas", "EJ-EL-BOMBA", "Repuestos del Hogar", 22000, 3, 1)],
-            fallas=["No calienta, el ventilador gira.", "No desagota y muestra un error en el display.", "Tira aire pero no enfría."],
-        ),
     ),
     "audio_tv": dict(
         nombre="Audio y TV",
@@ -142,12 +110,6 @@ RUBROS = {
             ("Sin sonido", "Sin audio. Se revisa el amplificador y los parlantes; se repara la etapa de salida."),
         ],
         sla=(48, 72, 7), etiqueta="62x29",
-        demo=dict(
-            productos=[("Samsung", "Smart TV 50\" UN50", "Televisores", 12), ("JBL", "Partybox 110", "Audio", 12)],
-            repuestos=[("Kit tiras LED 50\"", "EJ-TV-LED-50", "Electrónica Sur", 32000, 2, 1),
-                       ("Fuente TV 50\" genérica", "EJ-TV-FUENTE", "Electrónica Sur", 28000, 1, 1)],
-            fallas=["Se escucha el sonido pero la pantalla queda negra.", "Enciende y se apaga solo a los pocos segundos."],
-        ),
     ),
     "herramientas": dict(
         nombre="Herramientas eléctricas",
@@ -165,12 +127,6 @@ RUBROS = {
             ("Batería", "Batería que no carga o dura poco. Se prueban las celdas; se reemplaza el pack."),
         ],
         sla=(48, 48, 5), etiqueta="62x29",
-        demo=dict(
-            productos=[("Bosch", "GSB 13 RE", "Taladros", 12), ("DeWalt", "DCF887 20V", "Herramientas a batería", 36)],
-            repuestos=[("Juego de carbones Bosch", "EJ-HE-CARB", "Herramientas Oeste", 4500, 10, 4),
-                       ("Gatillo taladro universal", "EJ-HE-GAT", "Herramientas Oeste", 8000, 4, 2)],
-            fallas=["Chispea mucho y huele a quemado.", "La batería carga pero se corta enseguida."],
-        ),
     ),
     "general": dict(
         nombre="General",
@@ -182,11 +138,6 @@ RUBROS = {
         categorias=[],
         plantillas=[],
         sla=(24, 48, 5), etiqueta="62x29",
-        demo=dict(
-            productos=[("Genérico", "Equipo de ejemplo", "General", 12)],
-            repuestos=[("Repuesto de ejemplo", "EJ-GEN-01", "Proveedor de ejemplo", 10000, 5, 2)],
-            fallas=["No enciende.", "Hace un ruido raro al usarlo."],
-        ),
     ),
 }
 

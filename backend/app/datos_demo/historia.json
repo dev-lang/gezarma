@@ -1,0 +1,306 @@
+{
+ "_descripcion": "Historia de ejemplo de varios meses para probar los informes (Power BI / Tableau). La simulación está en services/demo_historia.py; acá van los datos y los parámetros.",
+ "meses": 6,
+ "semilla": 2026,
+ "inflacion_mensual": 0.025,
+ "tarifa_hora_inicial": 18000,
+ "proveedores": [
+  {
+   "nombre": "Import GZ",
+   "razon_social": "Import GZ S.A.",
+   "cuit": "30-71234567-8",
+   "condicion_pago": "30 días",
+   "demora_pactada_dias": 5,
+   "demora_real_media_dias": 7.5,
+   "prob_llega_completo": 0.93
+  },
+  {
+   "nombre": "Tecno Partes SRL",
+   "razon_social": "Tecno Partes S.R.L.",
+   "cuit": "30-70987654-3",
+   "condicion_pago": "Contado",
+   "demora_pactada_dias": 3,
+   "demora_real_media_dias": 3.0,
+   "prob_llega_completo": 1.0
+  },
+  {
+   "nombre": "Distribuidora Sur",
+   "razon_social": "Distribuidora del Sur S.A.",
+   "cuit": "30-69887766-1",
+   "condicion_pago": "15 días",
+   "demora_pactada_dias": 7,
+   "demora_real_media_dias": 9.0,
+   "prob_llega_completo": 0.85
+  },
+  {
+   "nombre": "Mayorista Celular",
+   "razon_social": "Mayorista Celular S.R.L.",
+   "cuit": "30-71555444-2",
+   "condicion_pago": "30 días",
+   "demora_pactada_dias": 4,
+   "demora_real_media_dias": 4.5,
+   "prob_llega_completo": 0.97
+  }
+ ],
+ "repuestos": [
+  {
+   "nombre": "Pantalla OLED 6.1\"",
+   "codigo": "EJ-PAN-61",
+   "proveedor": "Import GZ",
+   "costo_inicial": 42000,
+   "stock_inicial": 6,
+   "stock_minimo": 3,
+   "se_usa_en": [
+    "Celulares"
+   ]
+  },
+  {
+   "nombre": "Pantalla LCD 6.5\"",
+   "codigo": "EJ-PAN-65",
+   "proveedor": "Mayorista Celular",
+   "costo_inicial": 24000,
+   "stock_inicial": 8,
+   "stock_minimo": 3,
+   "se_usa_en": [
+    "Celulares"
+   ]
+  },
+  {
+   "nombre": "Batería 4500 mAh",
+   "codigo": "EJ-BAT-45",
+   "proveedor": "Tecno Partes SRL",
+   "costo_inicial": 9500,
+   "stock_inicial": 12,
+   "stock_minimo": 5,
+   "se_usa_en": [
+    "Celulares"
+   ]
+  },
+  {
+   "nombre": "Batería notebook 6 celdas",
+   "codigo": "EJ-BAT-NB",
+   "proveedor": "Distribuidora Sur",
+   "costo_inicial": 31000,
+   "stock_inicial": 4,
+   "stock_minimo": 2,
+   "se_usa_en": [
+    "Notebooks"
+   ]
+  },
+  {
+   "nombre": "Flex de carga USB-C",
+   "codigo": "EJ-FLX-C",
+   "proveedor": "Import GZ",
+   "costo_inicial": 3800,
+   "stock_inicial": 20,
+   "stock_minimo": 8,
+   "se_usa_en": [
+    "Celulares"
+   ]
+  },
+  {
+   "nombre": "Módulo cámara trasera",
+   "codigo": "EJ-CAM-TR",
+   "proveedor": "Mayorista Celular",
+   "costo_inicial": 15400,
+   "stock_inicial": 5,
+   "stock_minimo": 2,
+   "se_usa_en": [
+    "Celulares"
+   ]
+  },
+  {
+   "nombre": "Teclado notebook",
+   "codigo": "EJ-TEC-NB",
+   "proveedor": "Distribuidora Sur",
+   "costo_inicial": 18500,
+   "stock_inicial": 5,
+   "stock_minimo": 2,
+   "se_usa_en": [
+    "Notebooks"
+   ]
+  },
+  {
+   "nombre": "Pasta térmica 4 g",
+   "codigo": "EJ-PST-4",
+   "proveedor": "Tecno Partes SRL",
+   "costo_inicial": 2100,
+   "stock_inicial": 15,
+   "stock_minimo": 6,
+   "se_usa_en": [
+    "Notebooks"
+   ]
+  },
+  {
+   "nombre": "Disco SSD 480 GB",
+   "codigo": "EJ-SSD-480",
+   "proveedor": "Distribuidora Sur",
+   "costo_inicial": 36000,
+   "stock_inicial": 6,
+   "stock_minimo": 3,
+   "se_usa_en": [
+    "Notebooks"
+   ]
+  },
+  {
+   "nombre": "Fuente 65 W",
+   "codigo": "EJ-FTE-65",
+   "proveedor": "Tecno Partes SRL",
+   "costo_inicial": 14500,
+   "stock_inicial": 7,
+   "stock_minimo": 3,
+   "se_usa_en": [
+    "Notebooks"
+   ]
+  },
+  {
+   "nombre": "Conector de audio",
+   "codigo": "EJ-AUD",
+   "proveedor": "Import GZ",
+   "costo_inicial": 1900,
+   "stock_inicial": 25,
+   "stock_minimo": 10,
+   "se_usa_en": [
+    "Celulares"
+   ]
+  },
+  {
+   "nombre": "Vidrio templado",
+   "codigo": "EJ-VDR",
+   "proveedor": "Mayorista Celular",
+   "costo_inicial": 1200,
+   "stock_inicial": 40,
+   "stock_minimo": 15,
+   "se_usa_en": [
+    "Celulares"
+   ]
+  }
+ ],
+ "tecnicos": [
+  {
+   "nombre": "Lucía Ferreyra (ejemplo)",
+   "usuario": "ejemplo_lucia"
+  },
+  {
+   "nombre": "Martín Ruiz (ejemplo)",
+   "usuario": "ejemplo_martin"
+  },
+  {
+   "nombre": "Sofía Paz (ejemplo)",
+   "usuario": "ejemplo_sofia"
+  }
+ ],
+ "clientes": [
+  {
+   "nombre": "Carla Gómez",
+   "tipo": "persona"
+  },
+  {
+   "nombre": "Estudio Contable Ríos",
+   "tipo": "empresa"
+  },
+  {
+   "nombre": "Diego Fernández",
+   "tipo": "persona"
+  },
+  {
+   "nombre": "Colegio San Martín",
+   "tipo": "empresa"
+  },
+  {
+   "nombre": "Valeria Sosa",
+   "tipo": "persona"
+  },
+  {
+   "nombre": "Hotel Las Lomas",
+   "tipo": "empresa"
+  },
+  {
+   "nombre": "Pablo Méndez",
+   "tipo": "persona"
+  },
+  {
+   "nombre": "Ana Torres",
+   "tipo": "persona"
+  }
+ ],
+ "productos": [
+  {
+   "marca": "Samsung",
+   "modelo": "Galaxy A54",
+   "categoria": "Celulares",
+   "garantia_meses": 12
+  },
+  {
+   "marca": "Motorola",
+   "modelo": "Moto G84",
+   "categoria": "Celulares",
+   "garantia_meses": 12
+  },
+  {
+   "marca": "Apple",
+   "modelo": "iPhone 13",
+   "categoria": "Celulares",
+   "garantia_meses": 12
+  },
+  {
+   "marca": "Lenovo",
+   "modelo": "IdeaPad 3",
+   "categoria": "Notebooks",
+   "garantia_meses": 12
+  },
+  {
+   "marca": "HP",
+   "modelo": "Pavilion 15",
+   "categoria": "Notebooks",
+   "garantia_meses": 12
+  },
+  {
+   "marca": "Dell",
+   "modelo": "Inspiron 14",
+   "categoria": "Notebooks",
+   "garantia_meses": 12
+  }
+ ],
+ "fallas": [
+  "No carga",
+  "Pantalla rota",
+  "Se apaga solo",
+  "No enciende",
+  "Batería dura poco",
+  "Se calienta mucho",
+  "Teclas que no andan",
+  "No da imagen",
+  "Cámara borrosa",
+  "Lento al iniciar"
+ ],
+ "simulacion": {
+  "prob_garantia": 0.3,
+  "prob_presupuesto_en_garantia": 0.2,
+  "prob_aprobado": 0.75,
+  "prob_espera_repuesto": 0.3,
+  "margen_repuesto": [
+   1.45,
+   1.9
+  ],
+  "margen_mano_obra": [
+   1.8,
+   2.6
+  ],
+  "minutos_por_tramo": [
+   20,
+   75
+  ],
+  "tramos_por_ticket": [
+   1,
+   2
+  ],
+  "variacion_precio_factura": [
+   -0.02,
+   0.1
+  ],
+  "prob_cancelar_incompleto": 0.4,
+  "un_reingreso_cada_tickets": 25,
+  "reponer_hasta_veces_minimo": 3
+ }
+}

@@ -40,3 +40,18 @@ def test_historia_coherente_y_se_borra(client, admin, monkeypatch):
         assert db.query(models.Ticket).filter(models.Ticket.demo.is_(True)).count() == 0
     finally:
         db.close()
+
+
+def test_datos_de_ejemplo_en_json_coherentes():
+    """Los datos de ejemplo salen de datos_demo/*.json: cada repuesto apunta a un proveedor
+    que existe y cada categoría de producto tiene repuestos que usar."""
+    from backend.app.services import datos_demo, rubros
+    h = datos_demo.cargar("historia")
+    proveedores = {p["nombre"] for p in h["proveedores"]}
+    assert all(r["proveedor"] in proveedores for r in h["repuestos"])
+    usadas = {c for r in h["repuestos"] for c in r["se_usa_en"]}
+    assert {p["categoria"] for p in h["productos"]} <= usadas
+    assert all(c["tipo"] in ("persona", "empresa") for c in h["clientes"])
+    b = datos_demo.cargar("base")
+    assert set(b["rubros"]) == set(rubros.RUBROS)
+    assert all(c["tipo"] in ("persona", "empresa") for c in b["clientes"])

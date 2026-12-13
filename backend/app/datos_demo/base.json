@@ -1,0 +1,318 @@
+{
+ "_descripcion": "Datos de ejemplo de «Cargar datos de ejemplo» (asistente inicial). Se marcan como demo y se borran con «Borrar datos de ejemplo».",
+ "clientes": [
+  {
+   "nombre": "Laura Gómez",
+   "tipo": "persona",
+   "telefono": "1155550101"
+  },
+  {
+   "nombre": "Martín Díaz",
+   "tipo": "persona",
+   "telefono": "1155550102"
+  },
+  {
+   "nombre": "Taller Norte S.A.",
+   "tipo": "empresa",
+   "telefono": "1155550103"
+  }
+ ],
+ "rubros": {
+  "celulares": {
+   "productos": [
+    {
+     "marca": "Samsung",
+     "modelo": "Galaxy A54",
+     "categoria": "Celulares",
+     "garantia_meses": 12
+    },
+    {
+     "marca": "Apple",
+     "modelo": "iPhone 12",
+     "categoria": "Celulares",
+     "garantia_meses": 12
+    },
+    {
+     "marca": "Lenovo",
+     "modelo": "Tab M10",
+     "categoria": "Tablets",
+     "garantia_meses": 12
+    }
+   ],
+   "repuestos": [
+    {
+     "nombre": "Módulo pantalla Galaxy A54",
+     "codigo": "EJ-CEL-PAN-A54",
+     "proveedor": "Distribuidora Móvil",
+     "precio": 85000,
+     "stock": 3,
+     "stock_minimo": 2
+    },
+    {
+     "nombre": "Batería iPhone 12",
+     "codigo": "EJ-CEL-BAT-IP12",
+     "proveedor": "Distribuidora Móvil",
+     "precio": 42000,
+     "stock": 1,
+     "stock_minimo": 2
+    },
+    {
+     "nombre": "Flex de carga USB-C genérico",
+     "codigo": "EJ-CEL-FLEX-C",
+     "proveedor": "Distribuidora Móvil",
+     "precio": 9500,
+     "stock": 8,
+     "stock_minimo": 3
+    }
+   ],
+   "fallas": [
+    "Se le cayó y la pantalla quedó negra, vibra al encender.",
+    "La batería dura medio día y se calienta.",
+    "No carga, hay que mover el cable."
+   ]
+  },
+  "computacion": {
+   "productos": [
+    {
+     "marca": "Lenovo",
+     "modelo": "IdeaPad 3 15",
+     "categoria": "Notebooks",
+     "garantia_meses": 12
+    },
+    {
+     "marca": "HP",
+     "modelo": "LaserJet M111",
+     "categoria": "Impresoras",
+     "garantia_meses": 12
+    },
+    {
+     "marca": "Dell",
+     "modelo": "OptiPlex 3080",
+     "categoria": "PC de escritorio",
+     "garantia_meses": 12
+    }
+   ],
+   "repuestos": [
+    {
+     "nombre": "Disco SSD 480 GB",
+     "codigo": "EJ-PC-SSD-480",
+     "proveedor": "Mayorista Informática",
+     "precio": 38000,
+     "stock": 6,
+     "stock_minimo": 2
+    },
+    {
+     "nombre": "Teclado IdeaPad 3",
+     "codigo": "EJ-PC-TEC-IP3",
+     "proveedor": "Mayorista Informática",
+     "precio": 27000,
+     "stock": 1,
+     "stock_minimo": 1
+    },
+    {
+     "nombre": "Pasta térmica 4 g",
+     "codigo": "EJ-PC-PASTA",
+     "proveedor": "Mayorista Informática",
+     "precio": 6500,
+     "stock": 10,
+     "stock_minimo": 4
+    }
+   ],
+   "fallas": [
+    "Está muy lenta y aparecen ventanas de publicidad.",
+    "No enciende, la luz del cargador prende.",
+    "La impresora arruga las hojas."
+   ]
+  },
+  "consolas": {
+   "productos": [
+    {
+     "marca": "Sony",
+     "modelo": "PlayStation 5",
+     "categoria": "Consolas",
+     "garantia_meses": 12
+    },
+    {
+     "marca": "Nintendo",
+     "modelo": "Switch OLED",
+     "categoria": "Consolas portátiles",
+     "garantia_meses": 12
+    },
+    {
+     "marca": "Sony",
+     "modelo": "DualSense",
+     "categoria": "Joysticks",
+     "garantia_meses": 6
+    }
+   ],
+   "repuestos": [
+    {
+     "nombre": "Módulo analógico DualSense",
+     "codigo": "EJ-CON-STICK",
+     "proveedor": "Gamer Parts",
+     "precio": 7000,
+     "stock": 12,
+     "stock_minimo": 4
+    },
+    {
+     "nombre": "Conector HDMI PS5",
+     "codigo": "EJ-CON-HDMI-PS5",
+     "proveedor": "Gamer Parts",
+     "precio": 15000,
+     "stock": 2,
+     "stock_minimo": 2
+    }
+   ],
+   "fallas": [
+    "El joystick se mueve solo hacia la izquierda.",
+    "No da imagen por HDMI.",
+    "Se apaga sola a los 20 minutos de juego."
+   ]
+  },
+  "electro": {
+   "productos": [
+    {
+     "marca": "Philips",
+     "modelo": "Airfryer HD9252",
+     "categoria": "Pequeños electrodomésticos",
+     "garantia_meses": 12
+    },
+    {
+     "marca": "Drean",
+     "modelo": "Next 8.14",
+     "categoria": "Línea blanca",
+     "garantia_meses": 12
+    },
+    {
+     "marca": "BGH",
+     "modelo": "Split 3000 frigorías",
+     "categoria": "Climatización",
+     "garantia_meses": 12
+    }
+   ],
+   "repuestos": [
+    {
+     "nombre": "Resistencia airfryer 1400 W",
+     "codigo": "EJ-EL-RES-1400",
+     "proveedor": "Repuestos del Hogar",
+     "precio": 14000,
+     "stock": 2,
+     "stock_minimo": 1
+    },
+    {
+     "nombre": "Bomba de desagote lavarropas",
+     "codigo": "EJ-EL-BOMBA",
+     "proveedor": "Repuestos del Hogar",
+     "precio": 22000,
+     "stock": 3,
+     "stock_minimo": 1
+    }
+   ],
+   "fallas": [
+    "No calienta, el ventilador gira.",
+    "No desagota y muestra un error en el display.",
+    "Tira aire pero no enfría."
+   ]
+  },
+  "audio_tv": {
+   "productos": [
+    {
+     "marca": "Samsung",
+     "modelo": "Smart TV 50\" UN50",
+     "categoria": "Televisores",
+     "garantia_meses": 12
+    },
+    {
+     "marca": "JBL",
+     "modelo": "Partybox 110",
+     "categoria": "Audio",
+     "garantia_meses": 12
+    }
+   ],
+   "repuestos": [
+    {
+     "nombre": "Kit tiras LED 50\"",
+     "codigo": "EJ-TV-LED-50",
+     "proveedor": "Electrónica Sur",
+     "precio": 32000,
+     "stock": 2,
+     "stock_minimo": 1
+    },
+    {
+     "nombre": "Fuente TV 50\" genérica",
+     "codigo": "EJ-TV-FUENTE",
+     "proveedor": "Electrónica Sur",
+     "precio": 28000,
+     "stock": 1,
+     "stock_minimo": 1
+    }
+   ],
+   "fallas": [
+    "Se escucha el sonido pero la pantalla queda negra.",
+    "Enciende y se apaga solo a los pocos segundos."
+   ]
+  },
+  "herramientas": {
+   "productos": [
+    {
+     "marca": "Bosch",
+     "modelo": "GSB 13 RE",
+     "categoria": "Taladros",
+     "garantia_meses": 12
+    },
+    {
+     "marca": "DeWalt",
+     "modelo": "DCF887 20V",
+     "categoria": "Herramientas a batería",
+     "garantia_meses": 36
+    }
+   ],
+   "repuestos": [
+    {
+     "nombre": "Juego de carbones Bosch",
+     "codigo": "EJ-HE-CARB",
+     "proveedor": "Herramientas Oeste",
+     "precio": 4500,
+     "stock": 10,
+     "stock_minimo": 4
+    },
+    {
+     "nombre": "Gatillo taladro universal",
+     "codigo": "EJ-HE-GAT",
+     "proveedor": "Herramientas Oeste",
+     "precio": 8000,
+     "stock": 4,
+     "stock_minimo": 2
+    }
+   ],
+   "fallas": [
+    "Chispea mucho y huele a quemado.",
+    "La batería carga pero se corta enseguida."
+   ]
+  },
+  "general": {
+   "productos": [
+    {
+     "marca": "Genérico",
+     "modelo": "Equipo de ejemplo",
+     "categoria": "General",
+     "garantia_meses": 12
+    }
+   ],
+   "repuestos": [
+    {
+     "nombre": "Repuesto de ejemplo",
+     "codigo": "EJ-GEN-01",
+     "proveedor": "Proveedor de ejemplo",
+     "precio": 10000,
+     "stock": 5,
+     "stock_minimo": 2
+    }
+   ],
+   "fallas": [
+    "No enciende.",
+    "Hace un ruido raro al usarlo."
+   ]
+  }
+ }
+}

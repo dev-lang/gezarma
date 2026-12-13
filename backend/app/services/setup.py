@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from .. import ajustes, auth, models, schemas
 from ..timeutils import now_local, utcnow
-from . import rubros as R
+from . import datos_demo, rubros as R
 
 PASOS = ("taller", "cuenta", "rubro", "equipo", "catalogo", "impresion", "avisos")
 
@@ -189,11 +189,6 @@ def aplicar_rubros(db: Session, ids: list, quitar_ejemplos: bool = False) -> dic
 
 
 # ── Datos de ejemplo ─────────────────────────────────────────────────────────
-CLIENTES_DEMO = [
-    ("Laura Gómez", "persona", "1155550101"),
-    ("Martín Díaz", "persona", "1155550102"),
-    ("Taller Norte S.A.", "empresa", "1155550103"),
-]
 
 
 def crear_demo(db: Session, admin: models.Usuario) -> dict:
@@ -207,25 +202,28 @@ def crear_demo(db: Session, admin: models.Usuario) -> dict:
     sufijo = secrets.token_hex(2)
 
     clientes = []
-    for nombre, tipo, tel in CLIENTES_DEMO:
+    demo = datos_demo.cargar("base")
+    for c in demo["clientes"]:
+        nombre = c["nombre"]
         u = models.Usuario(username=f"ejemplo_{nombre.split()[0].lower()}_{sufijo}", nombre=f"{nombre} (ejemplo)",
-                           email=None, rol=models.UserRole.CLIENTE.value, tipo_cliente=tipo, telefono=tel,
+                           email=None, rol=models.UserRole.CLIENTE.value, tipo_cliente=c["tipo"], telefono=c["telefono"],
                            password_hash=auth.get_password_hash(secrets.token_urlsafe(24)), demo=True)
         db.add(u)
         clientes.append(u)
 
     productos, fallas = [], []
     for i in ids[:3]:
-        d = R.RUBROS[i]["demo"]
-        for marca, modelo, cat, meses in d["productos"][:2]:
-            p = models.Producto(marca=marca, modelo=modelo, categoria=cat, periodo_garantia_meses=meses, demo=True)
+        d = demo["rubros"][i]
+        for pr in d["productos"][:2]:
+            p = models.Producto(marca=pr["marca"], modelo=pr["modelo"], categoria=pr["categoria"],
+                                periodo_garantia_meses=pr["garantia_meses"], demo=True)
             db.add(p)
             productos.append(p)
         fallas += d["fallas"]
-        for nombre, codigo, prov, precio, stock, minimo in d["repuestos"]:
-            if not db.query(models.Repuesto.id).filter_by(codigo=codigo).first():
-                db.add(models.Repuesto(nombre=nombre, codigo=codigo, proveedor=prov, precio=precio, stock=stock,
-                                       stock_minimo=minimo, categoria="Ejemplo", demo=True))
+        for r in d["repuestos"]:
+            if not db.query(models.Repuesto.id).filter_by(codigo=r["codigo"]).first():
+                db.add(models.Repuesto(nombre=r["nombre"], codigo=r["codigo"], proveedor=r["proveedor"], precio=r["precio"],
+                                       stock=r["stock"], stock_minimo=r["stock_minimo"], categoria="Ejemplo", demo=True))
     db.flush()
 
     # Una ubicación de ejemplo (si el taller todavía no armó las suyas)
