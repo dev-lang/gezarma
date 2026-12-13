@@ -265,6 +265,8 @@ def ajustes_publicos(db: Session = Depends(database.get_db),
             "sla_aviso_horas": ajustes_mod.get(db, "sla_aviso_horas"),
             "etiqueta_tamano": ajustes_mod.get(db, "etiqueta_tamano"),
             "encuesta_activa": ajustes_mod.get(db, "encuesta_activa"),
+            "precios_con_iva": ajustes_mod.get(db, "precios_con_iva") == "con",
+            "alicuota_iva": ajustes_mod.get(db, "alicuota_iva"),
             # Checklist de ingreso y categorías (cambian con el rubro elegido en el setup)
             "checklist_accesorios": _lineas(ajustes_mod.get(db, "checklist_accesorios")),
             "checklist_controles": _lineas(ajustes_mod.get(db, "checklist_controles")),

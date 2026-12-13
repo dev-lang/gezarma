@@ -113,13 +113,15 @@ class Repuesto(Base):
     nombre    = Column(String)
     codigo    = Column(String, unique=True)
     stock     = Column(Integer, default=0)
-    proveedor = Column(String)
+    proveedor = Column(String)    # nombre del proveedor (lo mantiene services/proveedores.py)
+    proveedor_id = Column(Integer, ForeignKey("proveedores.id", ondelete="SET NULL"), nullable=True, index=True)
     precio    = Column(Float, default=0.0)
     categoria = Column(String, nullable=True, default="General")
     stock_minimo = Column(Integer, nullable=False, default=0, server_default="0")  # 0 = sin alerta
     demo = Column(Boolean, nullable=False, default=False, server_default="0")   # datos de ejemplo del setup (se borran juntos)
     ubicacion_id = Column(Integer, ForeignKey("ubicaciones.id", ondelete="SET NULL"), nullable=True, index=True)
     ubicacion    = relationship("Ubicacion", foreign_keys=[ubicacion_id])
+    proveedor_obj = relationship("Proveedor", foreign_keys=[proveedor_id])
 
     @property
     def ubicacion_ruta(self):
@@ -359,17 +361,61 @@ class Adjunto(Base):
     ticket = relationship("Ticket", back_populates="adjuntos")
 
 
+class Proveedor(Base):
+    """Proveedor de repuestos. Repuestos y pedidos guardan además el nombre en texto;
+    services/proveedores.py los mantiene enlazados (y crea el proveedor si escriben
+    uno nuevo)."""
+    __tablename__ = "proveedores"
+    id             = Column(Integer, primary_key=True, index=True)
+    nombre         = Column(String, nullable=False)
+    clave          = Column(String, nullable=False, unique=True, index=True)   # nombre normalizado
+    razon_social   = Column(String, nullable=True)
+    cuit           = Column(String, nullable=True)
+    email          = Column(String, nullable=True)
+    telefono       = Column(String, nullable=True)
+    condicion_pago = Column(String, nullable=True)     # "Contado", "30 días"…
+    demora_dias    = Column(Integer, nullable=True)    # demora de entrega pactada
+    notas          = Column(Text, nullable=True)
+    activo         = Column(Boolean, nullable=False, default=True, server_default="1")
+    demo           = Column(Boolean, nullable=False, default=False, server_default="0")
+    fecha_creacion = Column(DateTime, default=utcnow)
+    alias = relationship("ProveedorAlias", back_populates="proveedor", cascade="all, delete-orphan",
+                         order_by="ProveedorAlias.id")
+
+
+class ProveedorAlias(Base):
+    """Otra forma en que se escribió el nombre de un proveedor (al unificar o renombrar)."""
+    __tablename__ = "proveedor_alias"
+    id           = Column(Integer, primary_key=True)
+    proveedor_id = Column(Integer, ForeignKey("proveedores.id", ondelete="CASCADE"), nullable=False, index=True)
+    texto        = Column(String, nullable=False)
+    clave        = Column(String, nullable=False, unique=True, index=True)
+    proveedor = relationship("Proveedor", back_populates="alias")
+
+
+class ProveedoresDistintos(Base):
+    """Par de proveedores de nombre parecido que el usuario marcó como distintos."""
+    __tablename__ = "proveedores_distintos"
+    a_id = Column(Integer, ForeignKey("proveedores.id", ondelete="CASCADE"), primary_key=True)
+    b_id = Column(Integer, ForeignKey("proveedores.id", ondelete="CASCADE"), primary_key=True)
+
+
 class PedidoProveedor(Base):
     """Pedido de repuestos a un proveedor: borrador → enviado → parcial / recibido (o cancelado)."""
     __tablename__ = "pedidos_proveedor"
     id              = Column(Integer, primary_key=True, index=True)
-    proveedor       = Column(String, nullable=False, index=True)
+    proveedor       = Column(String, nullable=False, index=True)   # nombre tal como salió en el pedido
+    proveedor_id    = Column(Integer, ForeignKey("proveedores.id", ondelete="SET NULL"), nullable=True, index=True)
     estado          = Column(String, nullable=False, default="borrador", index=True)
     notas           = Column(Text, nullable=True)
     fecha_creacion  = Column(DateTime, default=utcnow)
     fecha_envio     = Column(DateTime, nullable=True)
     fecha_recepcion = Column(DateTime, nullable=True)
     creado_por      = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
+    # Última factura / remito cargado al recibir
+    factura_numero  = Column(String, nullable=True)
+    factura_fecha   = Column(DateTime, nullable=True)
+    proveedor_obj = relationship("Proveedor")
     items   = relationship("PedidoItem", back_populates="pedido", cascade="all, delete-orphan",
                            order_by="PedidoItem.id")
     usuario = relationship("Usuario")
@@ -383,6 +429,7 @@ class PedidoItem(Base):
     cantidad    = Column(Integer, nullable=False)
     recibido    = Column(Integer, nullable=False, default=0, server_default="0")
     precio      = Column(Float, nullable=True)   # costo unitario al armar el pedido
+    precio_real = Column(Float, nullable=True)   # costo unitario de la factura (última recepción)
     pedido   = relationship("PedidoProveedor", back_populates="items")
     repuesto = relationship("Repuesto")
 

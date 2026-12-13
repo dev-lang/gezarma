@@ -25,7 +25,11 @@ const Pedidos = (() => {
     const CLAVE_MAILS = 'gezarma-mails-proveedor';
     let _filtro = 'abiertos';
     let _repuestos = [];
+    let _proveedores = [];
+    let _iva = { con: true, alicuota: 21 };
     let _nuevoAbierto = false;
+    // Mismo criterio que el servidor: "Import GZ", "importgz" e "ImportGZ" son el mismo proveedor
+    const clave = t => (t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
     const req = (url, method = 'GET', body) => api.request(url, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
 
@@ -87,7 +91,7 @@ const Pedidos = (() => {
 
     // ── Paso 1b: pedido a mano ───────────────────────────────────────────────
     function nuevoHtml() {
-        const proveedores = [...new Set(_repuestos.map(r => (r.proveedor || '').trim()).filter(Boolean))].sort();
+        const proveedores = _proveedores;
         return `
         <div data-nuevo class="rounded-xl border border-blue-200 bg-white p-4 mb-4">
             <div class="flex items-center justify-between mb-3">
@@ -95,7 +99,7 @@ const Pedidos = (() => {
                 <button type="button" data-nuevo-cerrar class="text-gray-400 hover:text-gray-600 text-xl leading-none" aria-label="Cerrar">×</button>
             </div>
             <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="nuevo-proveedor">Proveedor</label>
-            <input id="nuevo-proveedor" list="nuevo-proveedores" data-prov placeholder="Elegí o escribí el proveedor"
+            <input id="nuevo-proveedor" list="nuevo-proveedores" data-prov autocomplete="off" placeholder="Elegí o escribí el proveedor"
                 class="w-full sm:w-80 px-3 py-2 border rounded-lg text-sm">
             <datalist id="nuevo-proveedores">${proveedores.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
             <p class="text-xs text-gray-400 mt-1">Al elegirlo se listan sus repuestos; poné la cantidad en los que quieras pedir.</p>
@@ -125,8 +129,8 @@ const Pedidos = (() => {
             <th class="py-1">Repuesto</th><th class="text-right">Stock / mín.</th><th class="text-right w-24">Cantidad</th></tr></thead><tbody data-cuerpo>${filas}</tbody></table></div>` : '';
         const prov = caja.querySelector('[data-prov]');
         prov.addEventListener('input', () => {
-            const p = prov.value.trim().toLowerCase();
-            const suyos = _repuestos.filter(r => (r.proveedor || '').trim().toLowerCase() === p);
+            const p = clave(prov.value);
+            const suyos = p ? _repuestos.filter(r => clave(r.proveedor) === p) : [];
             const ya = [...cont.querySelectorAll('tr[data-rep]')].filter(tr => +tr.querySelector('[data-cant]').value > 0)
                 .map(tr => ({ r: _repuestos.find(x => x.id === +tr.dataset.rep), cant: tr.querySelector('[data-cant]').value }));
             const lista = [...ya, ...suyos.filter(r => !ya.some(y => y.r.id === r.id)).map(r => ({ r, cant: '' }))];
@@ -171,7 +175,8 @@ const Pedidos = (() => {
         return `
             <div class="grid gap-3 sm:grid-cols-2 mb-3">
                 <label class="text-xs font-bold text-gray-500 uppercase">Proveedor
-                    <input data-prov value="${esc(p.proveedor)}" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal normal-case text-gray-800"></label>
+                    <input data-prov value="${esc(p.proveedor)}" list="pedido-proveedores-${p.id}" autocomplete="off" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal normal-case text-gray-800">
+                    <datalist id="pedido-proveedores-${p.id}">${_proveedores.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
                 <label class="text-xs font-bold text-gray-500 uppercase">Notas para el proveedor
                     <input data-notas value="${esc(p.notas || '')}" placeholder="Opcional" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal normal-case text-gray-800"></label>
             </div>
@@ -189,7 +194,7 @@ const Pedidos = (() => {
             <div class="mt-4 rounded-xl bg-blue-50/60 border border-blue-100 p-3">
                 <p class="text-sm font-bold text-gray-800 mb-2">Paso 2 · Mandalo al proveedor</p>
                 <div class="flex flex-wrap items-center gap-2">
-                    <input type="email" data-email value="${esc(mails()[p.proveedor] || '')}" placeholder="Email del proveedor"
+                    <input type="email" data-email value="${esc(p.proveedor_email || mails()[p.proveedor] || '')}" placeholder="Email del proveedor"
                         class="flex-1 min-w-[12rem] px-3 py-2 border rounded-lg text-sm bg-white">
                     <button type="button" data-enviar class="text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">${icono('mail', 'w-4 h-4 mr-1.5')}Enviar por email</button>
                 </div>
@@ -199,19 +204,66 @@ const Pedidos = (() => {
     }
 
     function itemsRecepcion(p) {
+        const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const precioIni = i => i.precio_real ?? i.precio ?? '';
         return `
-            <p class="text-sm text-gray-600 mb-2"><b>Paso 3 · Cuando llegue la mercadería</b>, cargá cuánto vino de cada repuesto y confirmá: se suma al stock. Si falta algo, el pedido queda abierto para la próxima entrega.</p>
-            <div class="overflow-x-auto"><table class="w-full text-sm min-w-[20rem]"><thead><tr class="text-xs text-gray-400 text-left"><th class="py-1">Repuesto</th><th class="text-right">Pedido</th><th class="text-right">Ya llegó</th><th class="text-right w-28">Llegó ahora</th></tr></thead>
-            <tbody>${p.items.map(i => `<tr class="border-t">
-                <td class="py-1.5"><span translate="no">${esc(i.nombre)}</span> <span class="font-mono text-xs text-gray-400" translate="no">${esc(i.codigo)}</span></td>
-                <td class="text-right">${i.cantidad}</td><td class="text-right text-gray-500">${i.recibido}</td>
-                <td class="text-right">${i.pendiente ? `<input type="number" min="0" max="${i.pendiente}" value="${i.pendiente}" data-recibir="${i.id}" class="w-20 px-2 py-1 border rounded text-right">` : '<span class="text-emerald-600 text-xs font-bold">completo</span>'}</td></tr>`).join('')}</tbody></table></div>
+            <p class="text-sm text-gray-600 mb-3"><b>Paso 3 · Cuando llegue la mercadería</b>, cargá cuánto vino de cada repuesto y a qué precio, y confirmá: se suma al stock. Si falta algo, el pedido queda abierto para la próxima entrega.</p>
+            <div class="grid gap-3 sm:grid-cols-3 mb-3">
+                <label class="text-xs font-semibold text-gray-600">N° de factura o remito <span class="font-normal text-gray-400">(opcional)</span>
+                    <input data-factura value="${esc(p.factura_numero || '')}" maxlength="60" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal text-gray-800"></label>
+                <label class="text-xs font-semibold text-gray-600">Fecha de la factura
+                    <input data-factura-fecha type="date" value="${esc(p.factura_fecha || hoy)}" max="${hoy}" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal text-gray-800"></label>
+                <label class="text-xs font-semibold text-gray-600">Los precios de la factura son
+                    <select data-factura-iva class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal text-gray-800 bg-white">
+                        <option value="sin" ${_iva.con ? '' : 'selected'}>${esc(I18N.t('Sin IVA (alícuota {0}%)', _iva.alicuota))}</option>
+                        <option value="con" ${_iva.con ? 'selected' : ''}>Con IVA</option></select></label>
+            </div>
+            <div class="overflow-x-auto"><table class="w-full text-sm min-w-[34rem]"><thead><tr class="text-xs text-gray-400 text-left"><th class="py-1">Repuesto</th><th class="text-right">Pedido</th><th class="text-right">Ya llegó</th><th class="text-right w-24">Llegó ahora</th><th class="text-right w-36">Precio unitario real</th></tr></thead>
+            <tbody>${p.items.map(i => `<tr class="border-t align-top">
+                <td class="py-2"><span translate="no">${esc(i.nombre)}</span> <span class="font-mono text-xs text-gray-400" translate="no">${esc(i.codigo)}</span></td>
+                <td class="text-right py-2">${i.cantidad}</td><td class="text-right text-gray-500 py-2">${i.recibido}</td>
+                <td class="text-right py-1">${i.pendiente ? `<input type="number" min="0" max="${i.pendiente}" value="${i.pendiente}" data-recibir="${i.id}" aria-label="${esc(I18N.t('Llegó ahora: {0}', i.nombre))}" class="w-20 px-2 py-1 border rounded text-right">` : '<span class="text-emerald-600 text-xs font-bold">completo</span>'}</td>
+                <td class="text-right py-1">${i.pendiente ? `<input type="number" min="0" step="0.01" value="${precioIni(i)}" data-precio="${i.id}" data-pedido="${i.precio ?? ''}" aria-label="${esc(I18N.t('Precio real: {0}', i.nombre))}" class="w-32 px-2 py-1 border rounded text-right">
+                    <div data-dif="${i.id}" class="text-[11px] mt-0.5 text-gray-500 whitespace-nowrap"></div>` : ''}</td></tr>`).join('')}</tbody></table></div>
+            <label class="mt-3 flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" data-actualizar checked class="w-4 h-4"> Actualizar el precio de lista de los repuestos con el precio real</label>
             <button type="button" data-confirmar class="mt-3 text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg">Confirmar recepción (suma al stock)</button>`;
+    }
+
+    // Diferencia del precio real contra el del pedido (los dos en el criterio del taller)
+    function mostrarDiferencias(el) {
+        const conIva = el.querySelector('[data-factura-iva]')?.value === 'con';
+        const factor = 1 + (_iva.alicuota || 0) / 100;
+        el.querySelectorAll('[data-precio]').forEach(inp => {
+            const dif = el.querySelector(`[data-dif="${inp.dataset.precio}"]`);
+            const pedido = parseFloat(inp.dataset.pedido);
+            let real = parseFloat(inp.value);
+            if (!dif) return;
+            if (!(pedido > 0) || !(real >= 0)) { dif.textContent = ''; return; }
+            if (conIva !== _iva.con) real = _iva.con ? real * factor : real / factor;
+            const pct = Math.round((real / pedido - 1) * 100);
+            dif.textContent = pct === 0 ? I18N.t('igual al pedido') : I18N.t('pedido a {0} · {1}', pesos(pedido), `${pct > 0 ? '+' : ''}${pct}%`);
+            dif.className = `text-[11px] mt-0.5 whitespace-nowrap ${pct > 0 ? 'text-amber-700' : pct < 0 ? 'text-emerald-700' : 'text-gray-500'}`;
+        });
     }
 
     function itemsLectura(p) {
         return `<ul class="text-sm divide-y">${p.items.map(i => `<li class="py-1 flex justify-between gap-3"><span><span translate="no">${esc(i.nombre)}</span> <span class="font-mono text-xs text-gray-400" translate="no">${esc(i.codigo)}</span></span>
             <span class="text-gray-600 shrink-0">${i.recibido}/${i.cantidad}</span></li>`).join('')}</ul>`;
+    }
+
+    // Condición de pago y, si está enviado, para cuándo lo pactamos
+    function vence(p) {
+        const partes = [];
+        if (p.condicion_pago) partes.push(esc(p.condicion_pago));
+        if (['enviado', 'parcial'].includes(p.estado) && p.fecha_envio && p.demora_dias != null) {
+            const dia = new Date(new Date(p.fecha_envio).getTime() + p.demora_dias * 86400000);
+            const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+            const d = new Date(dia); d.setHours(0, 0, 0, 0);
+            partes.push(d < hoy ? `<b class="text-red-600">${esc(I18N.t('atrasado desde el {0}', dia.toLocaleDateString(I18N.locale)))}</b>`
+                : d.getTime() === hoy.getTime() ? `<b class="text-amber-700">${esc(I18N.t('llega hoy (pactado)'))}</b>`
+                : esc(I18N.t('pactado para el {0}', dia.toLocaleDateString(I18N.locale))));
+        }
+        return partes.length ? ' · ' + partes.join(' · ') : '';
     }
 
     function pedidoHtml(p) {
@@ -223,7 +275,7 @@ const Pedidos = (() => {
                 <span class="font-mono text-sm font-bold text-gray-700">N° ${numero(p.id)}</span>
                 <span class="font-semibold text-gray-800" translate="no">${esc(p.proveedor)}</span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${cls}">${etq}</span>
-                <span class="text-xs text-gray-400 sm:ml-auto">${p.unidades} u. · ${pesos(p.costo_estimado)} · ${p.fecha_envio ? `enviado ${fecha(p.fecha_envio)}` : `creado ${fecha(p.fecha_creacion)}`}</span>
+                <span class="text-xs text-gray-400 sm:ml-auto">${p.unidades} u. · ${pesos(p.costo_estimado)} · ${p.fecha_envio ? `enviado ${fecha(p.fecha_envio)}` : `creado ${fecha(p.fecha_creacion)}`}${vence(p)}</span>
             </summary>
             <div class="px-4 pb-4">
                 ${etapas(p.estado)}
@@ -285,9 +337,20 @@ const Pedidos = (() => {
                 }, I18N.t('Pedido marcado como enviado.'));
             });
         }
+        if (el.querySelector('[data-confirmar]')) {
+            mostrarDiferencias(el);
+            el.querySelectorAll('[data-precio],[data-factura-iva]').forEach(x => x.addEventListener('input', () => mostrarDiferencias(el)));
+        }
         el.querySelector('[data-confirmar]')?.addEventListener('click', () => {
-            const items = [...el.querySelectorAll('[data-recibir]')].map(i => ({ item_id: +i.dataset.recibir, cantidad: +i.value || 0 }));
-            accion(() => req(`pedidos/${p.id}/recibir`, 'POST', { items }), I18N.t('Recepción registrada: se sumó al stock.'));
+            const items = [...el.querySelectorAll('[data-recibir]')].map(i => {
+                const precio = el.querySelector(`[data-precio="${i.dataset.recibir}"]`)?.value;
+                return { item_id: +i.dataset.recibir, cantidad: +i.value || 0, precio: precio === '' || precio == null ? null : +precio };
+            });
+            const body = { items, factura_numero: el.querySelector('[data-factura]').value.trim(),
+                           factura_fecha: el.querySelector('[data-factura-fecha]').value || null,
+                           factura_con_iva: el.querySelector('[data-factura-iva]').value === 'con',
+                           actualizar_precio: el.querySelector('[data-actualizar]').checked };
+            accion(() => req(`pedidos/${p.id}/recibir`, 'POST', body), I18N.t('Recepción registrada: se sumó al stock.'));
         });
     }
 
@@ -296,7 +359,10 @@ const Pedidos = (() => {
         if (!root) return;
         let sug, lista, hayAlguno;
         try {
-            [sug, lista, _repuestos] = await Promise.all([req('pedidos/sugeridos'), req(`pedidos/?estado=${_filtro === 'todos' ? '' : _filtro}`), api.getParts()]);
+            let pub;
+            [sug, lista, _repuestos, _proveedores, pub] = await Promise.all([req('pedidos/sugeridos'), req(`pedidos/?estado=${_filtro === 'todos' ? '' : _filtro}`),
+                api.getParts(), typeof Proveedores !== 'undefined' ? Proveedores.nombres() : [], req('config/ajustes/publicos').catch(() => ({}))]);
+            _iva = { con: pub.precios_con_iva !== false, alicuota: pub.alicuota_iva ?? 21 };
             hayAlguno = lista.length || (_filtro === 'abiertos' && (await req('pedidos/')).length);
         } catch (err) { root.innerHTML = `<p class="text-red-600 text-sm">${esc(err.message)}</p>`; return; }
         root.innerHTML = `

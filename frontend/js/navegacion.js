@@ -21,6 +21,7 @@ const Nav = (() => {
         { id: 'users',                  titulo: 'Usuarios',                  letra: 'U', icono: 'usuarios',     palabras: 'técnicos clientes cuentas roles clave' },
         { id: 'products',               titulo: 'Productos',                 letra: 'P', icono: 'notebook',     palabras: 'modelos marcas garantía catálogo' },
         { id: 'parts',                  titulo: 'Repuestos',                 letra: 'R', icono: 'chip',         palabras: 'inventario piezas proveedores importar' },
+        { id: 'proveedores',            titulo: 'Proveedores',               letra: 'V', icono: 'paquete',      palabras: 'distribuidores mayoristas cuit compras' },
         { id: 'stock',                  titulo: 'Stock',                     letra: 'S', icono: 'barras',       palabras: 'movimientos existencias' },
         { id: 'ubicaciones',            titulo: 'Ubicaciones',               letra: 'L', icono: 'pin',          palabras: 'lugares depósito estantes etiquetas' },
         { id: 'pedidos',                titulo: 'Pedidos a proveedor',       letra: 'O', icono: 'camion',       palabras: 'compras órdenes reposición' },

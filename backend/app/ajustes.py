@@ -150,6 +150,13 @@ DEFS = {
     "tarifa_hora": dict(grupo="taller", tipo="int", default=0, minimo=0,
                         label="Costo de la hora de trabajo ($)",
                         ayuda="Para calcular el costo de mano de obra con el tiempo registrado. 0 = no se calcula."),
+    "precios_con_iva": dict(grupo="taller", tipo="choice", default="con",
+                            opciones={"con": "Con IVA incluido", "sin": "Sin IVA (se suma aparte)"},
+                            label="Los precios cargados (repuestos y presupuestos) son",
+                            ayuda="Al recibir un pedido, la factura se pasa a este criterio. También lo usan los informes y Power BI."),
+    "alicuota_iva": dict(grupo="taller", tipo="int", default=21, minimo=0, maximo=50,
+                         label="Alícuota de IVA (%)",
+                         ayuda="Para pasar precios con IVA a sin IVA y al revés."),
     # ── SLA ──────────────────────────────────────────────────────────────────
     # ── Internos (no aparecen en el panel) ───────────────────────────────────
     "guia_oculta": dict(grupo="interno", tipo="bool", default=False, oculto=True,

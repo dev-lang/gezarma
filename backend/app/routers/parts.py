@@ -36,6 +36,16 @@ def mover_lote(
     db.commit()
     return {"movidos": n}
 
+def _proveedor_elegido(db: Session, datos: dict) -> None:
+    """Proveedor elegido de la lista → su nombre; si no se eligió, se usa (o crea) el del nombre escrito."""
+    pid = datos.pop("proveedor_id", None)
+    if pid:
+        prov = db.get(models.Proveedor, pid)
+        if prov is None:
+            raise HTTPException(status_code=400, detail="Proveedor inexistente")
+        datos["proveedor_id"], datos["proveedor"] = prov.id, prov.nombre
+
+
 @router.post("/", response_model=schemas.SparePart, status_code=status.HTTP_201_CREATED)
 def create_part(
     part: schemas.SparePartCreate,
@@ -47,6 +57,7 @@ def create_part(
         raise HTTPException(status_code=400, detail=f"Ya existe un repuesto con el código '{part.codigo}'")
     datos = part.model_dump()
     ubic = datos.pop("ubicacion_id", None)
+    _proveedor_elegido(db, datos)
     db_part = models.Repuesto(**datos)
     db.add(db_part)
     db.flush()
@@ -80,6 +91,7 @@ def update_part(
     stock_anterior = db_part.stock
     datos = part.model_dump()
     ubic = datos.pop("ubicacion_id", None)
+    _proveedor_elegido(db, datos)
     if "ubicacion_id" in part.model_fields_set:      # si no viene en el pedido, la ubicación no se toca
         ubicaciones.mover_repuestos(db, [db_part.id], ubic, current_user)
     nuevo_stock = datos.pop("stock", None)

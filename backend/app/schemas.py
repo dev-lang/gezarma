@@ -77,7 +77,8 @@ class SparePart(BaseModel):
     nombre:    str
     codigo:    str
     stock:     int
-    proveedor: str
+    proveedor: Optional[str] = ""
+    proveedor_id: Optional[int] = None
     precio:    float
     categoria: Optional[str] = "General"
     stock_minimo: int = 0
@@ -89,7 +90,8 @@ class SparePartCreate(BaseModel):
     nombre:    str
     codigo:    str
     stock:     int = 0
-    proveedor: str
+    proveedor: str = ""
+    proveedor_id: Optional[int] = None        # elegido de la lista (si no, se usa/crea por el nombre)
     precio:    float = 0.0
     categoria: Optional[str] = "General"
     stock_minimo: int = 0
@@ -365,7 +367,7 @@ class Ticket(TicketBase):
         data = cls.from_orm_with_tecnico(obj, user.id)
         if user.rol == "cliente":
             for r in data.repuestos_usados:
-                r.stock = r.proveedor = r.precio = r.stock_minimo = None
+                r.stock = r.proveedor = r.proveedor_id = r.precio = r.stock_minimo = None
                 r.ubicacion_id = r.ubicacion_ruta = None
             data.ubicacion_id = data.ubicacion_ruta = data.ubicacion_fecha = data.envio_abierto = None
         return data

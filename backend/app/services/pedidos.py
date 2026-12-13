@@ -42,7 +42,7 @@ def sugeridos(db: Session) -> list:
         falta = objetivo - r.stock - pedidos.get(r.id, 0)
         if falta <= 0:
             continue
-        proveedor = (r.proveedor or "").strip() or "Sin proveedor"
+        proveedor = (r.proveedor_obj.nombre if r.proveedor_obj else (r.proveedor or "").strip()) or "Sin proveedor"
         grupos.setdefault(proveedor, []).append({
             "repuesto_id": r.id, "nombre": r.nombre, "codigo": r.codigo, "stock": r.stock,
             "stock_minimo": r.stock_minimo, "en_pedido": pedidos.get(r.id, 0), "cantidad": falta, "precio": r.precio})
@@ -72,18 +72,46 @@ def cargar_items(db: Session, pedido: models.PedidoProveedor, items: list) -> No
         raise HTTPException(status_code=400, detail="El pedido no tiene repuestos")
 
 
-def crear(db: Session, proveedor: str, items: list, notas: str, usuario: models.Usuario) -> models.PedidoProveedor:
-    proveedor = (proveedor or "").strip()
+def elegir_proveedor(db: Session, pedido: models.PedidoProveedor, proveedor: str | None, proveedor_id: int | None):
+    """El proveedor del pedido: el elegido de la lista o, si escribieron un nombre,
+    ese (si no existe, se crea al guardar)."""
+    if proveedor_id:
+        prov = db.get(models.Proveedor, proveedor_id)
+        if prov is None:
+            raise HTTPException(status_code=400, detail="Proveedor inexistente")
+        pedido.proveedor_id, pedido.proveedor = prov.id, prov.nombre
+        return
+    proveedor = " ".join((proveedor or "").split())
     if not proveedor:
         raise HTTPException(status_code=400, detail="Falta el proveedor")
-    p = models.PedidoProveedor(proveedor=proveedor, notas=(notas or "").strip() or None, creado_por=usuario.id)
+    pedido.proveedor = proveedor
+
+
+def crear(db: Session, proveedor: str, items: list, notas: str, usuario: models.Usuario,
+          proveedor_id: int | None = None) -> models.PedidoProveedor:
+    p = models.PedidoProveedor(notas=(notas or "").strip() or None, creado_por=usuario.id)
+    elegir_proveedor(db, p, proveedor, proveedor_id)
     db.add(p)
     cargar_items(db, p, items)
     return p
 
 
-def recibir(db: Session, pedido: models.PedidoProveedor, cantidades: dict, usuario: models.Usuario) -> int:
-    """cantidades: item_id → unidades que llegaron. Devuelve el total recibido."""
+def a_precio_del_taller(db: Session, precio: float, factura_con_iva: bool | None) -> float:
+    """Pasa un precio de factura al criterio del taller (Ajustes: con o sin IVA)."""
+    from .. import ajustes
+    taller_con_iva = ajustes.get(db, "precios_con_iva") == "con"
+    if factura_con_iva is None or factura_con_iva == taller_con_iva:
+        return round(precio, 2)
+    factor = 1 + (ajustes.get(db, "alicuota_iva") or 0) / 100
+    return round(precio * factor if taller_con_iva else precio / factor, 2)
+
+
+def recibir(db: Session, pedido: models.PedidoProveedor, cantidades: dict, usuario: models.Usuario,
+            precios: dict | None = None, factura_con_iva: bool | None = None,
+            actualizar_precio: bool = False) -> int:
+    """cantidades: item_id → unidades que llegaron; precios: item_id → costo unitario
+    de la factura (opcional). Devuelve el total recibido."""
+    precios = precios or {}
     if pedido.estado not in ("enviado", "parcial"):
         raise HTTPException(status_code=400, detail="Solo se recibe un pedido enviado")
     por_id = {i.id: i for i in pedido.items}
@@ -98,10 +126,19 @@ def recibir(db: Session, pedido: models.PedidoProveedor, cantidades: dict, usuar
         if not cant:
             continue
         r = item.repuesto
+        costo = None
+        if precios.get(item_id) is not None:
+            if precios[item_id] < 0:
+                raise HTTPException(status_code=400, detail=f"{r.nombre}: el precio no puede ser negativo")
+            costo = a_precio_del_taller(db, precios[item_id], factura_con_iva)
+            item.precio_real = costo
+            if actualizar_precio:
+                r.precio = costo
         anterior, nuevo = stock_service.ajustar(db, r, cant)
         item.recibido += cant
         db.add(models.StockMovimiento(repuesto_id=r.id, usuario_id=usuario.id, tipo="reposicion", cantidad=cant,
                                       stock_anterior=anterior, stock_nuevo=nuevo, pedido_item_id=item.id,
+                                      costo_unitario=costo if costo is not None else item.precio,
                                       nota=f"Pedido N° {pedido.id} a {pedido.proveedor}"))
         total += cant
     if not total:

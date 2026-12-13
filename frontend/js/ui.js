@@ -1067,6 +1067,7 @@ const ui = {
         if (tab === 'ajustes' && typeof Ajustes !== 'undefined') {
             Ajustes.cargar();
         }
+        if (tab === 'proveedores' && typeof Proveedores !== 'undefined') Proveedores.cargar();
         if (tab === 'pedidos' && typeof Pedidos !== 'undefined') {
             Pedidos.cargar();
         }

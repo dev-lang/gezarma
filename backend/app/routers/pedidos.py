@@ -1,6 +1,7 @@
 """
 pedidos.py — Pedidos de repuestos a proveedores (solo administradores).
 """
+from datetime import date, datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -22,7 +23,8 @@ class ItemIn(BaseModel):
 
 
 class PedidoIn(BaseModel):
-    proveedor: str = Field(..., max_length=120)
+    proveedor:    str = Field("", max_length=120)
+    proveedor_id: Optional[int] = None
     notas:     str = Field("", max_length=1000)
     items:     List[ItemIn]
 
@@ -38,21 +40,34 @@ class EnviarIn(BaseModel):
 class RecepcionItem(BaseModel):
     item_id:  int
     cantidad: int
+    precio:   Optional[float] = None   # costo unitario de la factura
 
 
 class RecibirIn(BaseModel):
     items: List[RecepcionItem]
+    factura_numero:    str = Field("", max_length=60)
+    factura_fecha:     Optional[date] = None
+    factura_con_iva:   Optional[bool] = None     # None = como los precios del taller
+    actualizar_precio: bool = False
 
 
 def _out(p: models.PedidoProveedor) -> dict:
+    prov = p.proveedor_obj
     return {
         "id": p.id, "proveedor": p.proveedor, "estado": p.estado, "notas": p.notas,
+        "proveedor_id": p.proveedor_id,
+        "proveedor_email": prov.email if prov else None,
+        "condicion_pago": prov.condicion_pago if prov else None,
+        "demora_dias": prov.demora_dias if prov else None,
+        "factura_numero": p.factura_numero,
+        "factura_fecha": p.factura_fecha.date().isoformat() if p.factura_fecha else None,
         "fecha_creacion": iso_utc(p.fecha_creacion), "fecha_envio": iso_utc(p.fecha_envio) if p.fecha_envio else None,
         "fecha_recepcion": iso_utc(p.fecha_recepcion) if p.fecha_recepcion else None,
         "creado_por": p.usuario.nombre if p.usuario else None,
         "items": [{"id": i.id, "repuesto_id": i.repuesto_id, "nombre": i.repuesto.nombre, "codigo": i.repuesto.codigo,
                    "stock": i.repuesto.stock, "cantidad": i.cantidad, "recibido": i.recibido,
-                   "pendiente": pedidos.pendiente_de(i), "precio": i.precio} for i in p.items],
+                   "pendiente": pedidos.pendiente_de(i), "precio": i.precio,
+                   "precio_real": i.precio_real} for i in p.items],
         "unidades": sum(i.cantidad for i in p.items),
         "costo_estimado": round(sum(i.cantidad * (i.precio or 0) for i in p.items), 2),
     }
@@ -96,7 +111,7 @@ def listar(estado: Optional[str] = Query(None), db: Session = Depends(database.g
 
 @router.post("/")
 def crear(data: PedidoIn, db: Session = Depends(database.get_db), u: models.Usuario = Depends(ADMIN)):
-    p = pedidos.crear(db, data.proveedor, [i.model_dump() for i in data.items], data.notas, u)
+    p = pedidos.crear(db, data.proveedor, [i.model_dump() for i in data.items], data.notas, u, data.proveedor_id)
     db.commit()
     return _out(p)
 
@@ -111,9 +126,8 @@ def editar(pedido_id: int, data: PedidoIn, db: Session = Depends(database.get_db
     p = _pedido(db, pedido_id)
     if p.estado != "borrador":
         raise HTTPException(status_code=400, detail="Solo se edita un pedido en borrador")
-    if not data.proveedor.strip():
-        raise HTTPException(status_code=400, detail="Falta el proveedor")
-    p.proveedor, p.notas = data.proveedor.strip(), data.notas.strip() or None
+    pedidos.elegir_proveedor(db, p, data.proveedor, data.proveedor_id)
+    p.notas = data.notas.strip() or None
     pedidos.cargar_items(db, p, [i.model_dump() for i in data.items])
     db.commit()
     return _out(p)
@@ -175,6 +189,8 @@ def enviar(pedido_id: int, data: EnviarIn, db: Session = Depends(database.get_db
         except email.ErrorEmail as e:
             db.rollback()
             raise HTTPException(status_code=400, detail=f"No se pudo mandar el mail: {e}")
+        if p.proveedor_obj is not None and not p.proveedor_obj.email:
+            p.proveedor_obj.email = destino        # queda en la ficha para la próxima
     p.estado = "enviado"
     db.commit()
     return _out(p)
@@ -184,7 +200,13 @@ def enviar(pedido_id: int, data: EnviarIn, db: Session = Depends(database.get_db
 def recibir(pedido_id: int, data: RecibirIn, db: Session = Depends(database.get_db), u: models.Usuario = Depends(ADMIN)):
     """Registra lo que llegó (todo o una parte) y lo suma al stock."""
     p = _pedido(db, pedido_id)
-    pedidos.recibir(db, p, {i.item_id: i.cantidad for i in data.items}, u)
+    pedidos.recibir(db, p, {i.item_id: i.cantidad for i in data.items}, u,
+                    precios={i.item_id: i.precio for i in data.items},
+                    factura_con_iva=data.factura_con_iva, actualizar_precio=data.actualizar_precio)
+    if data.factura_numero.strip():
+        p.factura_numero = data.factura_numero.strip()
+    if data.factura_fecha:
+        p.factura_fecha = datetime.combine(data.factura_fecha, datetime.min.time())
     db.commit()
     return _out(p)
 

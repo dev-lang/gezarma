@@ -309,6 +309,9 @@ def borrar_demo(db: Session) -> dict:
             db.query(models.UbicacionMovimiento).filter_by(repuesto_id=r.id).delete()
             db.delete(r)
             borrados["repuestos"] += 1
+    db.flush()
+    from . import proveedores
+    borrados["proveedores"] = proveedores.borrar_sin_uso(db)
     for p in db.query(models.Producto).filter(models.Producto.demo.is_(True)).all():
         if _producto_usado(db, p.id):
             p.demo = False

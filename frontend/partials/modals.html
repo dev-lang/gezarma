@@ -63,8 +63,10 @@
                 <input type="text" id="part-form-codigo" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none font-mono" required>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Proveedor</label>
-                <input type="text" id="part-form-proveedor" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" required>
+                <label class="block text-sm font-semibold mb-1" for="part-form-proveedor">Proveedor</label>
+                <input type="text" id="part-form-proveedor" list="proveedores-lista" autocomplete="off" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" required>
+                <datalist id="proveedores-lista"></datalist>
+                <p class="text-xs text-gray-400 mt-1">Elegilo de la lista o escribí uno nuevo (se crea solo).</p>
             </div>
             <div>
                 <label class="block text-sm font-semibold mb-1">Categoría</label>

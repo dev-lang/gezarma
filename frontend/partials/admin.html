@@ -40,6 +40,11 @@
                     <span>Repuestos</span>
                     <span id="admin-parts-count" class="lg:ml-auto text-xs font-semibold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full tabular-nums"></span>
                 </button>
+                <button type="button" data-tab="proveedores"
+                    class="admin-tab-btn shrink-0 lg:w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition text-left text-gray-600 hover:bg-gray-50">
+                    <span class="w-5 h-5 shrink-0 flex items-center justify-center text-gray-400 tab-icon"><i data-icono="paquete" class="w-[18px] h-[18px]"></i></span>
+                    <span>Proveedores</span>
+                </button>
                 <button type="button" data-tab="stock"
                     class="admin-tab-btn shrink-0 lg:w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition text-left text-gray-600 hover:bg-gray-50">
                     <span class="w-5 h-5 shrink-0 flex items-center justify-center text-gray-400 tab-icon"><i data-icono="barras" class="w-[18px] h-[18px]"></i></span>
@@ -261,6 +266,11 @@
                     <p class="text-sm text-gray-500 mt-0.5">Dónde se guarda cada equipo y cada repuesto. Escaneá la etiqueta del equipo y después la del estante para guardarlo ahí.</p>
                 </div>
                 <div id="ubicaciones-root"></div>
+            </div>
+
+            <!-- PROVEEDORES TAB (frontend/js/proveedores.js) -->
+            <div id="admin-tab-proveedores" class="admin-tab-content hidden">
+                <div id="proveedores-root"></div>
             </div>
 
             <!-- PEDIDOS TAB (frontend/js/pedidos.js) -->
