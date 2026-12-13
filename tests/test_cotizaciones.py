@@ -123,3 +123,30 @@ def test_finanzas_en_dolares(client, admin, make_user, make_ticket):
     assert usd["ingreso_total"] == pytest.approx(ars["ingreso_total"] / 1000, abs=0.02)
     assert usd["tickets_con_presupuesto"] == ars["tickets_con_presupuesto"]
     assert client.get("/budget/stats/financiero?moneda=EUR", headers=admin).status_code == 422
+
+
+def test_completa_hacia_atras_si_aparecen_datos_mas_viejos(client, admin, bcra):
+    _limpiar()
+    h = hoy()
+    viejo = h - timedelta(days=200)
+    bcra["datos"] = {viejo - timedelta(days=10) + timedelta(days=i): 900.0 + i for i in range(0, 230)}
+    client.post("/cotizaciones/", headers=admin, json={"filas": [{"fecha": (h - timedelta(days=5)).isoformat(), "valor": 1500}]})
+    db = database.SessionLocal()
+    try:
+        t = db.query(models.Ticket).first()
+        anterior = t.fecha_creacion
+        t.fecha_creacion = datetime_de(viejo)
+        db.commit()
+        n = svc.actualizar(db, forzar=True)
+        primera = db.query(models.Cotizacion.fecha).order_by(models.Cotizacion.fecha).first()[0]
+        assert n > 150 and primera <= viejo - timedelta(days=7)
+        t.fecha_creacion = anterior
+        db.commit()
+    finally:
+        db.close()
+    _limpiar()
+
+
+def datetime_de(d):
+    from datetime import datetime
+    return datetime(d.year, d.month, d.day, 15, 0)

@@ -167,7 +167,8 @@ def test_demo_crear_y_borrar(base_nueva):
     assert db.query(models.EnvioExterno).count() == 1
     assert db.query(models.Ubicacion).filter_by(demo=True).count() == 2
     e = S.estado(db, admin)
-    assert e["demo"] == {"tickets": 6, "puede_crear": False, "puede_borrar": True} and not e["hay_tickets_reales"]
+    assert e["demo"] == {"tickets": 6, "puede_crear": False, "puede_borrar": True,
+                         "puede_historia": True} and not e["hay_tickets_reales"]
     with pytest.raises(Exception):
         S.crear_demo(db, admin)
 

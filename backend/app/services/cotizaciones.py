@@ -109,17 +109,24 @@ def actualizar(db: Session, hoy: date | None = None, moneda: str = "USD", forzar
     if not forzar and _intento.get(moneda) == hoy:
         return 0
     _intento[moneda] = hoy
-    ultima = db.query(func.max(models.Cotizacion.fecha)).filter(models.Cotizacion.moneda == moneda).scalar()
-    if ultima:
-        desde = ultima + timedelta(days=1)
+    q = db.query(func.min(models.Cotizacion.fecha), func.max(models.Cotizacion.fecha)).filter(models.Cotizacion.moneda == moneda)
+    primera, ultima = q.one()
+    # Desde una semana antes del dato más viejo: así un fin de semana o feriado
+    # al principio también tiene la cotización hábil anterior
+    inicio = max(min(_primera_fecha_de_datos(db) or hoy, hoy - timedelta(days=30)) - timedelta(days=7),
+                 hoy - timedelta(days=MAX_HISTORIA_DIAS))
+    tramos = []
+    if ultima is None:
+        tramos.append((inicio, hoy))
     else:
-        # Una semana antes del dato más viejo: así un fin de semana o feriado
-        # al principio también tiene la cotización hábil anterior
-        desde = min(_primera_fecha_de_datos(db) or hoy, hoy - timedelta(days=30)) - timedelta(days=7)
-    desde = max(desde, hoy - timedelta(days=MAX_HISTORIA_DIAS))
-    if desde > hoy:
-        return 0
-    n = guardar(db, traer_bcra(desde, hoy, moneda), "bcra", moneda)
+        if inicio < primera:                       # aparecieron datos más viejos (p. ej. una importación)
+            tramos.append((inicio, primera - timedelta(days=1)))
+        if ultima < hoy:
+            tramos.append((ultima + timedelta(days=1), hoy))
+    n = 0
+    for desde, hasta in tramos:
+        if desde <= hasta:
+            n += guardar(db, traer_bcra(desde, hasta, moneda), "bcra", moneda)
     db.commit()
     return n
 

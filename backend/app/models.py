@@ -446,6 +446,7 @@ class PedidoProveedor(Base):
     # Última factura / remito cargado al recibir
     factura_numero  = Column(String, nullable=True)
     factura_fecha   = Column(DateTime, nullable=True)
+    demo            = Column(Boolean, nullable=False, default=False, server_default="0")   # historia de ejemplo
     proveedor_obj = relationship("Proveedor")
     items   = relationship("PedidoItem", back_populates="pedido", cascade="all, delete-orphan",
                            order_by="PedidoItem.id")

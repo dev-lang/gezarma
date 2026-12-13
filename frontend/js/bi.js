@@ -150,12 +150,33 @@ const BI = (() => {
         div.querySelector('[data-form]').addEventListener('submit', e => { e.preventDefault(); crear(); });
     }
 
+    // En un sistema de prueba (sin tickets reales): cargar meses de historia de ejemplo para probar el informe
+    function ofrecerHistoria(root, estado) {
+        if (!estado || !estado.demo || !estado.demo.puede_historia) return;
+        const caja = document.createElement('section');
+        caja.className = 'mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 flex flex-wrap items-center gap-3';
+        caja.innerHTML = `<p class="flex-1 min-w-[16rem] text-sm text-indigo-900"><b>${T('¿Es un sistema de prueba?')}</b>
+            ${T('Cargá 6 meses de historia de ejemplo (proveedores, pedidos, presupuestos, horas y stock) para ver el informe con datos. Se borra con «Borrar datos de ejemplo».')}</p>
+            <button type="button" data-historia class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">${T('Cargar historia de ejemplo')}</button>`;
+        root.appendChild(caja);
+        caja.querySelector('[data-historia]').addEventListener('click', async e => {
+            e.target.disabled = true;
+            e.target.textContent = I18N.t('Cargando…');
+            try {
+                const r = await req('setup/demo/historia', 'POST');
+                toast.success(I18N.t('Listo: {0} tickets, {1} pedidos y {2} presupuestos aprobados de ejemplo.', r.tickets, r.pedidos, r.presupuestos_aprobados));
+                cargar();
+            } catch (err) { toast.error(err.message); e.target.disabled = false; e.target.textContent = I18N.t('Cargar historia de ejemplo'); }
+        });
+    }
+
     async function cargar() {
         const root = $('bi-root');
         if (!root) return;
         try {
-            const [info, tokens] = await Promise.all([req('bi/tablas'), req('bi/tokens')]);
+            const [info, tokens, estado] = await Promise.all([req('bi/tablas'), req('bi/tokens'), req('setup').catch(() => null)]);
             render(info, tokens);
+            ofrecerHistoria(root, estado);
         } catch (err) { root.innerHTML = `<p class="text-red-600 text-sm">${esc(err.message)}</p>`; }
     }
 

@@ -53,7 +53,9 @@ def estado(db: Session, admin: models.Usuario) -> dict:
         "pasos": [p for p in _lista("setup_pasos", db) if p in PASOS],
         "rubros": ids,
         "etiqueta_sugerida": R.combinar(ids)["etiqueta"] if ids else None,
-        "demo": {"tickets": demo, "puede_crear": not reales and not demo, "puede_borrar": demo > 0},
+        "demo": {"tickets": demo, "puede_crear": not reales and not demo, "puede_borrar": demo > 0,
+                 "puede_historia": not reales and not db.query(models.PedidoProveedor.id)
+                 .filter(models.PedidoProveedor.demo.is_(True)).first()},
         "hay_tickets_reales": reales,
         "ejemplos_de_fabrica": _ejemplos_libres(db),
         "admin_clave_por_defecto": bool(admin.must_change_password),
@@ -300,12 +302,25 @@ def borrar_demo(db: Session) -> dict:
         borrados["tickets"] = len(ids)
         db.flush()
 
+    # Pedidos de ejemplo (historia para informes) y sus movimientos de stock
+    P = models.PedidoProveedor
+    pedidos = [p.id for p in db.query(P.id).filter(P.demo.is_(True))]
+    if pedidos:
+        items = [i.id for i in db.query(models.PedidoItem.id).filter(models.PedidoItem.pedido_id.in_(pedidos))]
+        if items:
+            db.query(models.StockMovimiento).filter(models.StockMovimiento.pedido_item_id.in_(items)).delete(synchronize_session=False)
+            db.query(models.PedidoItem).filter(models.PedidoItem.id.in_(items)).delete(synchronize_session=False)
+        db.query(P).filter(P.id.in_(pedidos)).delete(synchronize_session=False)
+        borrados["pedidos"] = len(pedidos)
+        db.flush()
+
     for r in db.query(models.Repuesto).filter(models.Repuesto.demo.is_(True)).all():
         if _repuesto_usado(db, r.id):
             r.demo = False
             conservados["repuestos"] += 1
         else:
             db.query(models.StockMovimiento).filter_by(repuesto_id=r.id).delete()
+            db.query(models.StockDiario).filter_by(repuesto_id=r.id).delete()
             db.query(models.UbicacionMovimiento).filter_by(repuesto_id=r.id).delete()
             db.delete(r)
             borrados["repuestos"] += 1

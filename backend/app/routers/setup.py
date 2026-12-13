@@ -6,6 +6,7 @@ setup.py — Configuración inicial del taller (ver services/setup.py). Solo adm
   GET    /setup/rubros      los tipos de taller con lo que trae cada uno
   POST   /setup/rubros      {rubros: [...], quitar_ejemplos} aplica lo típico de esos rubros
   POST   /setup/demo        carga datos de ejemplo (solo sin tickets reales)
+  POST   /setup/demo/historia  suma meses de historia de ejemplo (para informes)
   DELETE /setup/demo        borra los datos de ejemplo
 """
 from typing import List, Optional
@@ -63,6 +64,21 @@ def aplicar(data: Rubros, db: Session = Depends(database.get_db), u: models.Usua
 def crear_demo(db: Session = Depends(database.get_db), u: models.Usuario = Depends(ADMIN)):
     res = S.crear_demo(db, u)
     db.commit()
+    return res
+
+
+@router.post("/demo/historia", status_code=201)
+def crear_historia(db: Session = Depends(database.get_db), u: models.Usuario = Depends(ADMIN)):
+    """Varios meses de historia de ejemplo (pedidos, presupuestos, horas, stock) para probar los informes."""
+    from ..services import demo_historia
+    from ..services import cotizaciones
+    res = demo_historia.crear(db, u)
+    db.commit()
+    try:        # el dólar de esos meses, para las columnas en dólares (si hay internet)
+        res["cotizaciones"] = cotizaciones.actualizar(db, forzar=True)
+    except cotizaciones.ErrorCotizacion:
+        db.rollback()
+        res["cotizaciones"] = 0
     return res
 
 
