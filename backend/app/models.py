@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Float, Boolean, Table, JSON, LargeBinary, UniqueConstraint
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Float, Boolean, Table, JSON, LargeBinary, UniqueConstraint, Date
 from sqlalchemy.orm import deferred, relationship
 import enum
 from .database import Base
@@ -308,10 +308,25 @@ class StockMovimiento(Base):
     # Los movimientos no se borran: se anulan con un movimiento inverso
     anula_id       = Column(Integer, ForeignKey("stock_movimientos.id"), nullable=True)
     anulado        = Column(Boolean, nullable=False, default=False, server_default="0")
+    # Costo de una unidad en el momento del movimiento (para valorizar a precio de
+    # entonces, no al de hoy). Lo completa services/costos.py al guardar.
+    costo_unitario = Column(Float, nullable=True)
     repuesto = relationship("Repuesto")
     ticket   = relationship("Ticket")
     usuario  = relationship("Usuario")
     pedido_item = relationship("PedidoItem")
+
+class StockDiario(Base):
+    """Foto del stock de cada repuesto al día (la saca la tarea periódica una vez
+    por día). Sirve para ver el stock y su valor en cualquier fecha pasada."""
+    __tablename__ = "stock_diario"
+    __table_args__ = (UniqueConstraint("fecha", "repuesto_id", name="uq_stock_diario_fecha_repuesto"),)
+    id             = Column(Integer, primary_key=True)
+    fecha          = Column(Date, nullable=False, index=True)
+    repuesto_id    = Column(Integer, ForeignKey("repuestos.id", ondelete="CASCADE"), nullable=False, index=True)
+    stock          = Column(Integer, nullable=False)
+    costo_unitario = Column(Float, nullable=True)
+
 
 class HistorialEstado(Base):
     """Full audit trail — records every meaningful change on a ticket."""
@@ -385,6 +400,9 @@ class TiempoTrabajo(Base):
     nota       = Column(String, nullable=True)
     manual     = Column(Boolean, nullable=False, default=False, server_default="0")
     editado    = Column(Boolean, nullable=False, default=False, server_default="0")
+    # Tarifa por hora vigente al cargar el tramo (cambiar la de Ajustes no recalcula
+    # el pasado). Vacía solo en registros viejos sin tarifa: se usa la actual.
+    tarifa_hora = Column(Float, nullable=True)
     ticket  = relationship("Ticket", back_populates="tiempos")
     usuario = relationship("Usuario")
 

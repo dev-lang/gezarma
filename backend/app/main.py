@@ -11,6 +11,7 @@ from .routers import auth as auth_router, tickets, comments, users, products, pa
 from . import models, auth, config, idiomas
 from . import ajustes as ajustes_mod
 from .services import sla as sla_service
+from .services import costos as _costos  # noqa: F401 — registra el evento que guarda costos y tarifas
 
 UPLOAD_DIR  = config.UPLOAD_DIR
 FRONTEND_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "frontend")

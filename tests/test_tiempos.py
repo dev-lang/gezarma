@@ -57,9 +57,18 @@ def test_costo_de_mano_de_obra_y_resumen(client, admin, make_user, make_ticket):
         r = client.get("/tiempo/resumen", headers=admin).json()
         fila = next(x for x in r["tecnicos"] if x["nombre"] == datos["nombre"])
         assert fila["minutos"] == 90 and fila["tickets"] == 1 and fila["costo"] == 18000
+        # Cambiar la tarifa no recalcula lo ya cargado; lo nuevo va con la nueva
+        client.put("/config/ajustes", headers=admin, json={"tarifa_hora": 20000})
+        assert client.get(f"/tickets/{t['id']}/tiempo", headers=tec).json()["costo"] == 18000
+        d = client.post(f"/tickets/{t['id']}/tiempo/manual", headers=tec, json={"minutos": 30}).json()
+        assert d["costo"] == 18000 + 10000
     finally:
         client.put("/config/ajustes", headers=admin, json={"tarifa_hora": 0})
-    assert client.get(f"/tickets/{t['id']}/tiempo", headers=tec).json()["costo"] is None
+    # Sin tarifa en Ajustes, lo cargado conserva la suya
+    assert client.get(f"/tickets/{t['id']}/tiempo", headers=tec).json()["costo"] == 28000
+    t2 = make_ticket(cli)
+    client.post(f"/tickets/{t2['id']}/tiempo/manual", headers=tec, json={"minutos": 30})
+    assert client.get(f"/tickets/{t2['id']}/tiempo", headers=tec).json()["costo"] is None
     assert client.get("/tiempo/resumen", headers=tec).status_code == 403
 
 

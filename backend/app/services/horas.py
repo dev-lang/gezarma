@@ -297,14 +297,15 @@ def calendario(db: Session, usuario: models.Usuario, desde: date, hasta: date, t
                     .filter(models.Usuario.rol.in_([models.UserRole.TECNICO.value, models.UserRole.ADMINISTRADOR.value]),
                             models.Usuario.activo.is_(True)).order_by(models.Usuario.nombre).all()]
     salida_ = [salida(db, r, usuario, ahora) for r in registros]
-    tarifa = ajustes.get(db, "tarifa_hora")
+    from .costos import costo_tramos
     total = sum(r["minutos"] for r in salida_)
     en_tickets = sum(r["minutos"] for r in salida_ if r["ticket_id"])
+    costo = costo_tramos(db, [(r, s["minutos"]) for r, s in zip(registros, salida_) if s["ticket_id"]])
     return {
         "desde": desde.isoformat(), "hasta": hasta.isoformat(), "hoy": hoy().isoformat(), "zona": config.TIMEZONE,
         "tecnico_id": tecnico_id, "tecnicos": tecnicos, "registros": salida_,
         "total_minutos": round(total, 1), "minutos_tickets": round(en_tickets, 1),
-        "costo": round(en_tickets / 60 * tarifa, 2) if tarifa else None,
+        "costo": costo,
         "categorias": CATEGORIAS, "limite_correccion": None if usuario.rol == models.UserRole.ADMINISTRADOR
         else limite_correccion(db).isoformat(),
         "dias_correccion": int(ajustes.get(db, "horas_dias_correccion")),
