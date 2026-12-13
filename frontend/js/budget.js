@@ -10,6 +10,10 @@
 const $ = id => document.getElementById(id);
 const _ars = new Intl.NumberFormat(I18N.locale, { style: 'currency', currency: 'ARS' });
 const fmt = n => _ars.format(+n || 0);   // $ 12.345,50
+// Finanzas en pesos o en dólares (cotización de cada día; ver cotizaciones.js)
+const _usd = new Intl.NumberFormat(I18N.locale, { style: 'currency', currency: 'USD' });
+let _finMoneda = (() => { try { return localStorage.getItem('gezarma-fin-moneda') === 'USD' ? 'USD' : 'ARS'; } catch { return 'ARS'; } })();
+const fmtF = n => _finMoneda === 'USD' ? _usd.format(+n || 0) : fmt(n);
 
 const ESTADO_COLORS = {
     borrador:  { bg: "bg-gray-100",    text: "text-gray-600",    label: "Borrador"  },
@@ -630,19 +634,58 @@ async function savePlantillaPresupuesto() {
    ADMIN — Financial Stats
    ═══════════════════════════════════════════════════════════════════════════ */
 
+function conectarMoneda() {
+    document.querySelectorAll('[data-fin-moneda]').forEach(b => {
+        const activo = b.dataset.finMoneda === _finMoneda;
+        b.classList.toggle('bg-white', activo); b.classList.toggle('shadow', activo);
+        b.classList.toggle('text-gray-800', activo); b.classList.toggle('text-gray-500', !activo);
+        b.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        if (b.dataset.conectado) return;
+        b.dataset.conectado = '1';
+        b.addEventListener('click', () => {
+            _finMoneda = b.dataset.finMoneda;
+            try { localStorage.setItem('gezarma-fin-moneda', _finMoneda); } catch { /* */ }
+            initFinancialStats();
+        });
+    });
+    const btn = $('fin-cotizaciones-btn');
+    if (btn && !btn.dataset.conectado) {
+        btn.dataset.conectado = '1';
+        btn.addEventListener('click', () => window.Cotizaciones && Cotizaciones.abrir(() => initFinancialStats()));
+    }
+}
+
+async function mostrarCotizacion(s) {
+    const el = $('fin-cotizacion');
+    if (!el) return;
+    if (_finMoneda !== 'USD') { el.textContent = I18N.t('Montos en pesos, tal como se cargaron.'); return; }
+    let r = null;
+    try { r = (await api.request('cotizaciones/?limite=1')).resumen; } catch { /* */ }
+    const partes = [r && r.ultima_fecha
+        ? I18N.t('En dólares con la cotización {0} de la fecha de cada presupuesto (última: {1} · {2}).',
+                 r.ultima_fuente === 'bcra' ? I18N.t('del BCRA') : I18N.t('cargada a mano'),
+                 new Date(r.ultima_fecha + 'T12:00').toLocaleDateString(I18N.locale), fmt(r.ultimo_valor))
+        : I18N.t('Todavía no hay cotizaciones del dólar cargadas.')];
+    if (s.sin_cotizacion) partes.push(I18N.t('{0} presupuesto(s) sin cotización para su fecha no se cuentan.', s.sin_cotizacion));
+    el.textContent = partes.join(' ');
+    el.classList.toggle('text-amber-700', !!s.sin_cotizacion || !(r && r.ultima_fecha));
+}
+
 export async function initFinancialStats() {
     const ids = ["fin-ingreso-total","fin-ganancia-total","fin-costo-total",
                  "fin-margen","fin-ganancia-prom","fin-costo-prom"];
     ids.forEach(id => { const el = $(id); if (el) el.textContent = "Cargando..."; });
 
     try {
-        const s = await api.getFinancialStats();
-        $("fin-ingreso-total").textContent  = fmt(s.ingreso_total);
-        $("fin-ganancia-total").textContent = fmt(s.ganancia_total);
-        $("fin-costo-total").textContent    = fmt(s.costo_total);
+        conectarMoneda();
+        const s = await api.request(`budget/stats/financiero?moneda=${_finMoneda}`);
+        mostrarCotizacion(s);
+        $("fin-ingreso-total").textContent  = fmtF(s.ingreso_total);
+        $("fin-ganancia-total").textContent = fmtF(s.ganancia_total);
+        $("fin-costo-total").textContent    = fmtF(s.costo_total);
         $("fin-margen").textContent         = `${s.margen_promedio.toFixed(1)}%`;
-        $("fin-ganancia-prom").textContent  = fmt(s.ganancia_promedio_ticket);
-        $("fin-costo-prom").textContent     = fmt(s.costo_promedio_ticket);
+        $("fin-ganancia-prom").textContent  = fmtF(s.ganancia_promedio_ticket);
+        $("fin-costo-prom").textContent     = fmtF(s.costo_promedio_ticket);
         $("fin-tickets-count").textContent  = `${s.tickets_con_presupuesto} presupuestos aprobados`;
 
         renderMonthlyChart(s);
@@ -680,9 +723,9 @@ function renderMonthlyChart(s) {
                 return `
                     <div class="flex flex-col items-center gap-1 shrink-0" style="min-width:56px">
                         <div class="flex items-end gap-0.5">
-                            <div class="w-4 bg-blue-200 rounded-t" style="height:${hI}px" title="Ingresos: ${fmt(ingreso)}"></div>
-                            <div class="w-4 bg-emerald-400 rounded-t" style="height:${hG}px" title="Ganancia: ${fmt(ganancia)}"></div>
-                            <div class="w-4 bg-rose-300 rounded-t" style="height:${hC}px" title="Costo: ${fmt(costo)}"></div>
+                            <div class="w-4 bg-blue-200 rounded-t" style="height:${hI}px" title="Ingresos: ${fmtF(ingreso)}"></div>
+                            <div class="w-4 bg-emerald-400 rounded-t" style="height:${hG}px" title="Ganancia: ${fmtF(ganancia)}"></div>
+                            <div class="w-4 bg-rose-300 rounded-t" style="height:${hC}px" title="Costo: ${fmtF(costo)}"></div>
                         </div>
                         <span class="text-[10px] text-gray-400 rotate-45 origin-left whitespace-nowrap">${label}</span>
                     </div>`;
@@ -710,9 +753,9 @@ function renderMonthlyTable(s) {
         const mar = ing ? (gan / ing * 100).toFixed(1) + "%" : "—";
         return `<tr class="hover:bg-gray-50 transition">
             <td class="px-4 py-2.5 font-semibold text-gray-700">${m}</td>
-            <td class="px-4 py-2.5 text-right text-blue-700 font-semibold">${fmt(ing)}</td>
-            <td class="px-4 py-2.5 text-right text-rose-500 font-semibold">${fmt(cos)}</td>
-            <td class="px-4 py-2.5 text-right text-emerald-600 font-bold">${fmt(gan)}</td>
+            <td class="px-4 py-2.5 text-right text-blue-700 font-semibold">${fmtF(ing)}</td>
+            <td class="px-4 py-2.5 text-right text-rose-500 font-semibold">${fmtF(cos)}</td>
+            <td class="px-4 py-2.5 text-right text-emerald-600 font-bold">${fmtF(gan)}</td>
             <td class="px-4 py-2.5 text-right text-gray-500">${mar}</td>
         </tr>`;
     }).join("");

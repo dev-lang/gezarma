@@ -562,6 +562,8 @@ class FinancialStats(BaseModel):
     ganancias_por_mes:       Dict[str, float]
     ingresos_por_mes:        Dict[str, float]
     costos_por_mes:          Dict[str, float]
+    moneda:                  str = "ARS"
+    sin_cotizacion:          int = 0      # presupuestos sin cotización para su fecha (no entran en dólares)
 
 # ── Notifications ─────────────────────────────────────────────────────────────
 

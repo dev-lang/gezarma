@@ -643,31 +643,39 @@
             <!-- FINANZAS TAB -->
             <div id="admin-tab-finanzas" class="admin-tab-content hidden">
                 <div class="space-y-6">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <p id="fin-cotizacion" class="flex-1 min-w-[14rem] text-xs text-gray-500"></p>
+                        <button type="button" id="fin-cotizaciones-btn" class="text-xs font-semibold text-blue-700 hover:text-blue-900">Cotizaciones del dólar</button>
+                        <div role="group" aria-label="Moneda" class="flex gap-1 bg-gray-100 rounded-lg p-1 text-xs font-semibold">
+                            <button type="button" data-fin-moneda="ARS" class="px-3 py-1.5 rounded-md text-gray-500">Pesos</button>
+                            <button type="button" data-fin-moneda="USD" class="px-3 py-1.5 rounded-md text-gray-500">Dólares</button>
+                        </div>
+                    </div>
                     <!-- KPI Cards -->
                     <div class="grid grid-cols-2 lg:grid-cols-3 gap-4">
                         <div class="bg-white rounded-2xl shadow border border-gray-100 p-5">
                             <p class="text-xs font-bold text-gray-400 uppercase mb-1">Ingresos Totales</p>
-                            <p id="fin-ingreso-total" class="text-2xl font-black text-blue-600">—</p>
+                            <p id="fin-ingreso-total" class="text-lg sm:text-2xl font-black tabular-nums break-words text-blue-600">—</p>
                         </div>
                         <div class="bg-white rounded-2xl shadow border border-gray-100 p-5">
                             <p class="text-xs font-bold text-gray-400 uppercase mb-1">Ganancia Total</p>
-                            <p id="fin-ganancia-total" class="text-2xl font-black text-emerald-600">—</p>
+                            <p id="fin-ganancia-total" class="text-lg sm:text-2xl font-black tabular-nums break-words text-emerald-600">—</p>
                         </div>
                         <div class="bg-white rounded-2xl shadow border border-gray-100 p-5">
                             <p class="text-xs font-bold text-gray-400 uppercase mb-1">Costo Total</p>
-                            <p id="fin-costo-total" class="text-2xl font-black text-rose-500">—</p>
+                            <p id="fin-costo-total" class="text-lg sm:text-2xl font-black tabular-nums break-words text-rose-500">—</p>
                         </div>
                         <div class="bg-white rounded-2xl shadow border border-gray-100 p-5">
                             <p class="text-xs font-bold text-gray-400 uppercase mb-1">Margen Promedio</p>
-                            <p id="fin-margen" class="text-2xl font-black text-teal-600">—</p>
+                            <p id="fin-margen" class="text-lg sm:text-2xl font-black tabular-nums break-words text-teal-600">—</p>
                         </div>
                         <div class="bg-white rounded-2xl shadow border border-gray-100 p-5">
                             <p class="text-xs font-bold text-gray-400 uppercase mb-1">Ganancia prom. por ticket</p>
-                            <p id="fin-ganancia-prom" class="text-2xl font-black text-indigo-600">—</p>
+                            <p id="fin-ganancia-prom" class="text-lg sm:text-2xl font-black tabular-nums break-words text-indigo-600">—</p>
                         </div>
                         <div class="bg-white rounded-2xl shadow border border-gray-100 p-5">
                             <p class="text-xs font-bold text-gray-400 uppercase mb-1">Costo prom. por reparación</p>
-                            <p id="fin-costo-prom" class="text-2xl font-black text-amber-600">—</p>
+                            <p id="fin-costo-prom" class="text-lg sm:text-2xl font-black tabular-nums break-words text-amber-600">—</p>
                         </div>
                     </div>
 

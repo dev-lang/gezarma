@@ -89,3 +89,15 @@ def _limite_de_registros():
     from backend.app.routers import auth as auth_router
     auth_router.reiniciar_limites()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _sin_internet(monkeypatch):
+    """Los tests nunca salen a internet: la API del BCRA responde "sin conexión"
+    salvo en los tests que la simulan (fixture `bcra` de test_cotizaciones)."""
+    from backend.app.services import cotizaciones
+
+    def _pedir(url):
+        raise cotizaciones.ErrorCotizacion("sin conexión (tests)")
+    monkeypatch.setattr(cotizaciones, "_pedir", _pedir)
+    yield

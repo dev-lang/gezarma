@@ -5,7 +5,7 @@ budget.py — Presupuesto management for tickets.
   /budget/plantillas                         — admin budget item templates
   /budget/stats/financiero                   — financial statistics
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Query, APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -444,6 +444,7 @@ def delete_plantilla(
 
 @router.get("/stats/financiero", response_model=schemas.FinancialStats)
 def get_financial_stats(
+    moneda: str = Query("ARS", pattern="^(ARS|USD)$"),
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(
         auth.check_role([models.UserRole.ADMINISTRADOR])
@@ -470,7 +471,20 @@ def get_financial_stats(
     ingresos_por_mes: dict = {}
     costos_por_mes: dict = {}
 
+    conv = None
+    sin_cotizacion = 0
+    if moneda == "USD":
+        from ..services.cotizaciones import Conversor
+        conv = Conversor(db)
+    contados = 0
     for _id, fecha, c, i in filas:
+        if conv is not None:
+            v = conv.valor(utc_to_local(fecha).date())
+            if not v:
+                sin_cotizacion += 1
+                continue
+            c, i = c / v, i / v
+        contados += 1
         g = i - c
         total_ganancia += g
         total_costo += c
@@ -481,7 +495,7 @@ def get_financial_stats(
         ingresos_por_mes[mes_key] = ingresos_por_mes.get(mes_key, 0.0) + i
         costos_por_mes[mes_key] = costos_por_mes.get(mes_key, 0.0) + c
 
-    n = len(presupuestos) or 1
+    n = contados or 1
     margen = (total_ganancia / total_ingreso * 100) if total_ingreso else 0.0
 
     return schemas.FinancialStats(
@@ -491,7 +505,9 @@ def get_financial_stats(
         margen_promedio=round(margen, 2),
         ganancia_promedio_ticket=round(total_ganancia / n, 2),
         costo_promedio_ticket=round(total_costo / n, 2),
-        tickets_con_presupuesto=len(presupuestos),
+        tickets_con_presupuesto=contados,
+        moneda=moneda,
+        sin_cotizacion=sin_cotizacion,
         ganancias_por_mes={k: round(v, 2) for k, v in sorted(ganancias_por_mes.items())},
         ingresos_por_mes={k: round(v, 2) for k, v in sorted(ingresos_por_mes.items())},
         costos_por_mes={k: round(v, 2) for k, v in sorted(costos_por_mes.items())},

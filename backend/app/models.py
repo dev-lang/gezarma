@@ -330,6 +330,19 @@ class StockDiario(Base):
     costo_unitario = Column(Float, nullable=True)
 
 
+class Cotizacion(Base):
+    """Cotización diaria de una moneda en pesos (USD: cuántos pesos vale un dólar).
+    Solo días con dato (hábiles); para otro día se usa la última anterior."""
+    __tablename__ = "cotizaciones"
+    __table_args__ = (UniqueConstraint("fecha", "moneda", name="uq_cotizacion_fecha_moneda"),)
+    id         = Column(Integer, primary_key=True)
+    fecha      = Column(Date, nullable=False, index=True)
+    moneda     = Column(String, nullable=False, default="USD", server_default="USD")
+    valor      = Column(Float, nullable=False)
+    fuente     = Column(String, nullable=False, default="bcra", server_default="bcra")   # bcra | manual
+    fecha_carga = Column(DateTime, default=utcnow)
+
+
 class HistorialEstado(Base):
     """Full audit trail — records every meaningful change on a ticket."""
     __tablename__ = "historial_estados"

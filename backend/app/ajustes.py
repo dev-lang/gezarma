@@ -157,6 +157,11 @@ DEFS = {
     "alicuota_iva": dict(grupo="taller", tipo="int", default=21, minimo=0, maximo=50,
                          label="Alícuota de IVA (%)",
                          ayuda="Para pasar precios con IVA a sin IVA y al revés."),
+    "cotizacion_fuente": dict(grupo="taller", tipo="choice", default="bcra",
+                              opciones={"bcra": "BCRA, automática (necesita internet)", "manual": "Solo carga manual"},
+                              label="Cotización del dólar",
+                              ayuda="Para ver montos en dólares (Finanzas y Power BI). La del BCRA es el tipo de cambio "
+                                    "de referencia que publica cada día hábil; se trae sola una vez por día."),
     # ── SLA ──────────────────────────────────────────────────────────────────
     # ── Internos (no aparecen en el panel) ───────────────────────────────────
     "guia_oculta": dict(grupo="interno", tipo="bool", default=False, oculto=True,
