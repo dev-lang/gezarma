@@ -1068,6 +1068,7 @@ const ui = {
             Ajustes.cargar();
         }
         if (tab === 'proveedores' && typeof Proveedores !== 'undefined') Proveedores.cargar();
+        if (tab === 'bi' && typeof BI !== 'undefined') BI.cargar();
         if (tab === 'pedidos' && typeof Pedidos !== 'undefined') {
             Pedidos.cargar();
         }

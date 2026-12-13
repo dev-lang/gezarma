@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 import os
 from .database import SessionLocal, run_migrations
-from .routers import auth as auth_router, tickets, comments, users, products, parts, stock, export as export_router, tags as tags_router, config as config_router, budget as budget_router, notifications as notif_router, favorites as fav_router, public as public_router, documentos as documentos_router, recepcion as recepcion_router, encuestas as encuestas_router, portal as portal_router, tiempos as tiempos_router, pedidos as pedidos_router, proveedores as proveedores_router, cotizaciones as cotizaciones_router, ticket_tags, ticket_repuestos, ticket_adjuntos, importacion as importacion_router, ubicaciones as ubicaciones_router, envios as envios_router, setup as setup_router
+from .routers import auth as auth_router, tickets, comments, users, products, parts, stock, export as export_router, tags as tags_router, config as config_router, budget as budget_router, notifications as notif_router, favorites as fav_router, public as public_router, documentos as documentos_router, recepcion as recepcion_router, encuestas as encuestas_router, portal as portal_router, tiempos as tiempos_router, pedidos as pedidos_router, proveedores as proveedores_router, cotizaciones as cotizaciones_router, bi as bi_router, ticket_tags, ticket_repuestos, ticket_adjuntos, importacion as importacion_router, ubicaciones as ubicaciones_router, envios as envios_router, setup as setup_router
 from . import models, auth, config, idiomas
 from . import ajustes as ajustes_mod
 from .services import sla as sla_service
@@ -77,6 +77,7 @@ app.include_router(tiempos_router.router)
 app.include_router(pedidos_router.router)
 app.include_router(proveedores_router.router)
 app.include_router(cotizaciones_router.router)
+app.include_router(bi_router.router)
 app.include_router(importacion_router.router)
 app.include_router(ubicaciones_router.router)
 app.include_router(envios_router.router)

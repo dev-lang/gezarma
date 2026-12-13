@@ -33,6 +33,7 @@ const Nav = (() => {
         { id: 'seguridad',              titulo: 'Seguridad e ingresos',      letra: 'I', icono: 'candado',      palabras: 'login intentos bloqueo' },
         { id: 'finanzas',               titulo: 'Finanzas',                  letra: 'F', icono: 'billete',      palabras: 'ingresos ganancias facturación' },
         { id: 'export',                 titulo: 'Exportar',                  letra: 'X', icono: 'descargar',    palabras: 'excel csv descargar' },
+        { id: 'bi',                     titulo: 'Power BI / Tableau',        letra: 'B', icono: 'barras',       palabras: 'power bi tableau odata informes token' },
     ];
     // Grupos de Ajustes (data-grupo en ajustes.js) con lo que se suele buscar
     const AJUSTES = [

@@ -102,6 +102,11 @@
                     <span class="w-5 h-5 shrink-0 flex items-center justify-center text-gray-400 tab-icon"><i data-icono="descargar" class="w-[18px] h-[18px]"></i></span>
                     <span>Exportar</span>
                 </button>
+                <button type="button" data-tab="bi"
+                    class="admin-tab-btn shrink-0 lg:w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition text-left text-gray-600 hover:bg-gray-50">
+                    <span class="w-5 h-5 shrink-0 flex items-center justify-center text-gray-400 tab-icon"><i data-icono="barras" class="w-[18px] h-[18px]"></i></span>
+                    <span>Power BI / Tableau</span>
+                </button>
             </nav>
         </aside>
 
@@ -474,6 +479,11 @@
 
                     <div id="admin-estados-list" class="divide-y divide-gray-50"></div>
                 </div>
+            </div>
+
+            <!-- POWER BI / TABLEAU TAB (frontend/js/bi.js) -->
+            <div id="admin-tab-bi" class="admin-tab-content hidden">
+                <div id="bi-root"></div>
             </div>
 
             <!-- EXPORT TAB -->

@@ -343,6 +343,24 @@ class Cotizacion(Base):
     fecha_carga = Column(DateTime, default=utcnow)
 
 
+class BiToken(Base):
+    """Token de solo lectura para el feed de Power BI / Tableau (/bi/v1). Solo se
+    guarda el hash; el token se muestra una vez al crearlo."""
+    __tablename__ = "bi_tokens"
+    id               = Column(Integer, primary_key=True)
+    nombre           = Column(String, nullable=False)
+    hash             = Column(String, nullable=False, unique=True, index=True)
+    prefijo          = Column(String, nullable=False)       # "gzbi_7Kq" para reconocerlo
+    sufijo           = Column(String, nullable=False)       # últimos 2 caracteres
+    incluir_clientes = Column(Boolean, nullable=False, default=False, server_default="0")
+    creado_por       = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
+    fecha_creacion   = Column(DateTime, default=utcnow)
+    ultimo_uso       = Column(DateTime, nullable=True)
+    ultimo_ip        = Column(String, nullable=True)
+    revocado_en      = Column(DateTime, nullable=True)
+    creador = relationship("Usuario")
+
+
 class HistorialEstado(Base):
     """Full audit trail — records every meaningful change on a ticket."""
     __tablename__ = "historial_estados"
