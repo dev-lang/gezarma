@@ -401,6 +401,7 @@ const Filtros = (() => {
         }
 
         function pintar() {
+            if (document.activeElement !== input) { caja.classList.add('hidden'); input.setAttribute('aria-expanded', 'false'); return; }
             const tk = token();
             sugerencias = opcionesDe(tk);
             if (sel >= sugerencias.length) sel = 0;
@@ -465,6 +466,8 @@ const Filtros = (() => {
                 if (a) { input.value = a.dataset.atajo === '>7d' ? '>7d ' : a.dataset.atajo; input.focus(); pintar(); }
             });
             input.addEventListener('blur', () => setTimeout(() => caja.classList.add('hidden'), 120));
+            document.addEventListener('click', e => { if (!e.target.closest('#filtros-buscar')) caja.classList.add('hidden'); });
+            window.addEventListener('blur', () => caja.classList.add('hidden'));
         }
 
         function sincronizar() {
