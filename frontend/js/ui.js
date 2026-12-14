@@ -42,6 +42,9 @@ const ui = {
     async showSection(name) {
         if (name !== 'detail') this.currentTicketId = null;
         window.Nav?.saliendo(name);   // las cargas pendientes del detalle se descartan
+        // Al salir de la sección Tickets (salvo a un ticket) la dirección #lista se va: Atrás vuelve a la lista
+        if (!['tickets', 'detail'].includes(name) && location.hash.startsWith('#lista') && !this._listaAlEntrar)
+            history.pushState(null, '', location.pathname + location.search);
         const root = document.getElementById('app-root');
         const navbar = document.getElementById('navbar');
 
@@ -66,13 +69,13 @@ const ui = {
 
     // ── Dashboard ──────────────────────────────────────────────────────────
 
-    async initDashboard() {
-        const user = auth.getUser();
-        if (!user) return;
+    // La sección de la que se salió a un ticket: «Volver» del detalle lleva ahí ('tickets' o 'dashboard')
+    _volverA: 'dashboard',
+    // Se entró con un link a la lista (#lista…): el taller va directo a la sección Tickets
+    _listaAlEntrar: location.hash.startsWith('#lista'),
 
-        await this.showSection('dashboard');
-        if (typeof Panel !== 'undefined') await Panel.aplicar();   // orden, ancho y ocultos de cada usuario
-
+    /** Barra de arriba y botones de crear: lo mismo en el panel y en la sección Tickets. */
+    async _prepararPantalla(user) {
         const ROLES = { cliente: 'Cliente', tecnico: 'Técnico', administrador: 'Administrador' };
         const quien = `${user.nombre || user.username || user.sub} (${I18N.t(ROLES[user.role] || user.role)})`;
         document.getElementById('user-info').innerText = quien;
@@ -85,20 +88,19 @@ const ui = {
         if (rolBarra) rolBarra.textContent = I18N.t(ROLES[user.role] || user.role);
         const iniciales = document.getElementById('user-iniciales');
         if (iniciales) iniciales.textContent = (user.nombre || user.username || '?').split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
-        document.getElementById('role-badge').innerText = I18N.t('Rol: {0}', I18N.t(ROLES[user.role] || user.role));
+        const badge = document.getElementById('role-badge');
+        if (badge) badge.innerText = I18N.t('Rol: {0}', I18N.t(ROLES[user.role] || user.role));
         document.getElementById('search-container').classList.remove('hidden');
 
         const isAdmin    = user.role === 'administrador';
         const isTechOrAdmin = isAdmin || user.role === 'tecnico';
         // Administración está en el menú de usuario (barra.js)
         document.getElementById('menu-admin-wrap')?.classList.toggle('hidden', !isAdmin);
-        // Accesos rápidos (Favoritos · Horas · Fuera del taller) y los dos botones de crear: solo el taller.
-        // El cliente ve un solo botón, "Nuevo Ticket", lleno; en el taller el principal es el ingreso
-        // en mostrador y "Nuevo ticket" queda al lado, con borde.
-        document.getElementById('accesos')?.classList.toggle('hidden', !isTechOrAdmin);
         document.getElementById('crear-wrap')?.classList.add('listo');   // "+" del celular (barra.js; solo < 640 px)
         document.getElementById('menu-horas')?.classList.toggle('hidden', !isTechOrAdmin);
         document.getElementById('menu-horas')?.classList.toggle('flex', isTechOrAdmin);
+        // Los dos botones de crear: el cliente ve uno solo, "Nuevo Ticket", lleno; en el taller el
+        // principal es el ingreso en mostrador y "Nuevo ticket" queda al lado, con borde.
         const mostradorBtn = document.getElementById('mostrador-btn');
         if (mostradorBtn) {
             mostradorBtn.classList.toggle('hidden', !isTechOrAdmin);
@@ -112,12 +114,28 @@ const ui = {
             nuevoBtn.classList.add(...(isTechOrAdmin ? BORDE : LLENO));
             nuevoBtn.querySelector('span').textContent = I18N.t(isTechOrAdmin ? 'Nuevo ticket' : 'Nuevo Ticket');
         }
-        if (isTechOrAdmin && typeof Panel !== 'undefined') Panel.accesos();
-
         try {
             const pub = await api.request('config/ajustes/publicos');
             components.setSlaAvisoHoras(pub.sla_aviso_horas);
         } catch { /* se usa el valor por defecto */ }
+    },
+
+    async initDashboard() {
+        const user = auth.getUser();
+        if (!user) return;
+        const isAdmin    = user.role === 'administrador';
+        const isTechOrAdmin = isAdmin || user.role === 'tecnico';
+        if (isTechOrAdmin && this._listaAlEntrar) { this._listaAlEntrar = false; return this.abrirTickets({ historial: false }); }
+        this._listaAlEntrar = false;
+        this._volverA = 'dashboard';
+
+        await this.showSection('dashboard');
+        if (typeof Panel !== 'undefined') await Panel.aplicar();   // orden, ancho y ocultos de cada usuario
+        await this._prepararPantalla(user);
+        // Accesos rápidos (Tickets · Favoritos · Horas · Fuera del taller): solo el taller
+        document.getElementById('accesos')?.classList.toggle('hidden', !isTechOrAdmin);
+        if (isTechOrAdmin && typeof Panel !== 'undefined') Panel.accesos();
+
         if (isAdmin) this.loadAdvancedStats();
         if (isAdmin && typeof Guia !== 'undefined') Guia.cargar();
         if (isAdmin && typeof Setup !== 'undefined') Setup.revisar();
@@ -126,12 +144,85 @@ const ui = {
         if (user.role === 'cliente' && typeof Portal !== 'undefined') Portal.cargar();
         if (typeof Tiempo !== 'undefined') { Tiempo.chip(); if (isAdmin) Tiempo.panel(); }
         else { document.getElementById('alertas-panel')?.classList.add('hidden'); document.getElementById('parahoy-panel')?.classList.add('hidden'); }
-        if (typeof Filtros !== 'undefined') Filtros.iniciar(isTechOrAdmin);
-        if (typeof Vistas !== 'undefined') await Vistas.iniciar(isTechOrAdmin).catch(() => {});
-        this.loadTickets();
-        if (typeof Kanban !== 'undefined') Kanban.iniciar(isTechOrAdmin);
+        if (isTechOrAdmin) {
+            // La lista está en la sección Tickets: el panel solo trae los totales (cada tarjeta lleva ahí)
+            this._cargarResumen();
+        } else {
+            const cont = document.getElementById('panel-tickets');
+            if (cont) cont.innerHTML = await this.loadPartial('lista-tickets');
+            if (typeof Filtros !== 'undefined') Filtros.iniciar(false);
+            this.loadTickets();
+            if (typeof Kanban !== 'undefined') Kanban.iniciar(false);
+        }
         if (typeof Documentos !== 'undefined') Documentos.abrirDesdeHash();
         if (isAdmin && typeof Nav !== 'undefined') Nav.abrirDesdeHash();
+    },
+
+    // Qué abre cada tarjeta del resumen en la sección Tickets (los mismos totales que la tarjeta)
+    _RESUMEN_A_FILTRO: { total: '', nuevos: 'estado=Nuevo', proceso: 'rapido=en_proceso', cerrados: 'rapido=cerrados' },
+
+    async _cargarResumen() {
+        document.querySelectorAll('[data-stat]:empty').forEach(el => { el.innerHTML = skeleton.tarjeta(); });
+        try { this.renderStats(await api.request('tickets/stats/resumen')); } catch { return; }
+        document.querySelectorAll('#panel-bloques [data-stat]').forEach(el => {
+            const qs = this._RESUMEN_A_FILTRO[el.dataset.stat];
+            if (qs == null || el.dataset.conectada) return;
+            el.dataset.conectada = '1';
+            el.setAttribute('role', 'link');
+            el.tabIndex = 0;
+            el.title = I18N.t('Ver en Tickets');
+            el.classList.add('cursor-pointer', 'rounded-xl', 'transition', 'hover:shadow-md', 'focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-blue-500');
+            const ir = () => { if (!document.getElementById('panel-bloques')?.classList.contains('panel-editando')) this.abrirTickets({ qs }); };
+            el.addEventListener('click', ir);
+            el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });
+        });
+    },
+
+    /**
+     * Sección Tickets (taller): la lista con vistas, filtros, buscador y tablero.
+     *   qs        filtros a poner (texto de la dirección, '' = sin filtros). Sin qs: los últimos usados.
+     *   tablero   abrir en el tablero
+     *   historial false = no agrega un paso al botón Atrás (volver del detalle, F5, Atrás)
+     */
+    async abrirTickets({ qs, tablero = false, historial = true } = {}) {
+        const user = auth.getUser();
+        if (!user) return;
+        if (!this._esTaller()) return this.initDashboard();
+        this._volverA = 'tickets';
+        // La dirección primero: Filtros y Vistas leen de ahí qué mostrar
+        const base = location.pathname + location.search;
+        const hash = qs != null ? '#lista?' + qs : (location.hash.startsWith('#lista') ? location.hash : '#lista');
+        if (historial && !location.hash.startsWith('#lista')) history.pushState(null, '', base + hash);
+        else history.replaceState(history.state, '', base + hash);
+
+        await this.showSection('tickets');
+        const cont = document.getElementById('tickets-lista');
+        if (cont) cont.innerHTML = await this.loadPartial('lista-tickets');
+        await this._prepararPantalla(user);
+        this._lista.pagina = 0;
+        if (typeof Filtros !== 'undefined') Filtros.iniciar(true);
+        if (typeof Vistas !== 'undefined') await Vistas.iniciar(true).catch(() => {});
+        this.loadTickets();
+        if (typeof Kanban !== 'undefined') { Kanban.iniciar(true); if (tablero) Kanban.mostrar('tablero'); }
+        window.scrollTo({ top: 0 });
+    },
+
+    /** «Volver» del detalle de un ticket: a la sección de la que se vino. */
+    volver() {
+        return this._volverA === 'tickets' && this._esTaller() ? this.abrirTickets({ historial: false }) : this.initDashboard();
+    },
+
+    /** Después de crear un ticket: refresca la pantalla en la que se está (la lista o el panel). */
+    refrescar() {
+        if (document.getElementById('tickets-section')) {
+            this.loadTickets();
+            if (typeof Kanban !== 'undefined' && Kanban.visible?.()) Kanban.cargar();
+        } else if (document.getElementById('dashboard-section')) this.initDashboard();
+    },
+
+    /** Para los atajos que abren algo de la lista o del panel (crear, favoritos): si no hay ninguna, el panel. */
+    async conLista() {
+        if (!document.getElementById('dashboard-section') && !document.getElementById('tickets-section')) await this.initDashboard();
     },
 
     // ── Ticket list ────────────────────────────────────────────────────────
@@ -1625,3 +1716,11 @@ const ui = {
         } catch(e) { list.innerHTML = '<p class="text-red-400 italic">Error cargando datos.</p>'; }
     },
 };
+
+// Botón Atrás/Adelante entre el panel y la sección Tickets (#lista…)
+window.addEventListener('popstate', () => {
+    if (!auth.isLoggedIn() || !ui._esTaller()) return;
+    const enLista = location.hash.startsWith('#lista');
+    if (enLista && !document.getElementById('tickets-section') && !document.getElementById('detail-section')) ui.abrirTickets({ historial: false });
+    else if (!enLista && document.getElementById('tickets-section')) ui.initDashboard();
+});

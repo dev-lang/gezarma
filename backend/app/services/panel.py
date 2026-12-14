@@ -93,16 +93,20 @@ def borrar_equipo(db):
 
 
 def accesos(db, u: models.Usuario) -> dict:
-    """Los datos de la barra de accesos del panel: favoritos, horas de hoy y equipos afuera."""
+    """Los datos de la barra de accesos del panel: tickets abiertos y con el SLA vencido,
+    favoritos, horas de hoy y equipos afuera."""
     from ..timeutils import utcnow
-    from . import horas
+    from . import filtros, horas
     T = models.TiempoTrabajo
     ini, fin = horas.limites_dia(horas.hoy())
     ahora = utcnow()
     minutos = sum(horas.minutos(r, ahora) for r in db.query(T).filter(
         T.usuario_id == u.id, T.inicio >= ini, T.inicio < fin))
     afuera = db.query(models.EnvioExterno).filter_by(estado="enviado").all()
+    cx = filtros._Contexto(db, u)
     return {
+        "abiertos": db.query(models.Ticket).filter(cx.abierto).count(),
+        "sla_vencidos": db.query(models.Ticket).filter(filtros.condicion_rapido(cx, "sla_vencido")).count(),
         "favoritos": db.query(models.TicketFavorito).filter_by(usuario_id=u.id).count(),
         "horas_hoy_min": round(minutos),
         "afuera": len(afuera),

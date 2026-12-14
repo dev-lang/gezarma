@@ -200,7 +200,7 @@ const Recepcion = (() => {
     function cerrarMostrador() {
         document.getElementById('mostrador-modal')?.remove();
         document.body.classList.remove('overflow-hidden');
-        if (_estado?.ticket && document.getElementById('dashboard-section')) ui.initDashboard();
+        if (_estado?.ticket) ui.refrescar();
     }
 
     async function abrirMostrador() {

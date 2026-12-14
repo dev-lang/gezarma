@@ -85,6 +85,10 @@ def test_filtros_rapidos_y_contadores(client, admin, make_user, make_ticket):
     assert _rmas(client, admin, q=marca, rapido="presupuesto_sin_respuesta")[0] == [ids[1]]
     assert _rmas(client, admin, q=marca, rapido="sin_asignar")[0] == [ids[5]]            # t4 está cerrado
     assert ids[5] not in _rmas(client, admin, q=marca, rapido="hoy")[0]
+    # «En proceso» y «Cerrados» (los de las tarjetas del panel) dan lo mismo que el resumen
+    res = client.get("/tickets/stats/resumen", headers=admin, params={"q": marca}).json()
+    assert _rmas(client, admin, q=marca, rapido="en_proceso") == ([ids[2]], res["en_proceso"])
+    assert _rmas(client, admin, q=marca, rapido="cerrados") == ([ids[4]], res["cerrados"])
     # se combinan entre sí (AND)
     assert _rmas(client, tec_h, q=marca, rapido=["mios", "sla_por_vencer"])[0] == [ids[1]]
     # contadores: cada rápido con los demás filtros

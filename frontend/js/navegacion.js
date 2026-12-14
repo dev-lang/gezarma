@@ -109,8 +109,8 @@ const Nav = (() => {
         if (tab && esAdmin()) {
             if ($('admin-section')) ui.adminSwitchTab(tab, { historial: false });
             else ui.loadAdminPanel(tab);
-        } else if ($('admin-section')) {
-            ui.initDashboard();
+        } else if ($('admin-section') && !location.hash.startsWith('#lista')) {
+            ui.initDashboard();   // a la lista la lleva ui.js
         }
     });
 
@@ -135,14 +135,15 @@ const Nav = (() => {
     function opciones() {
         const o = [];
         const pantalla = (id, titulo, icono, hacer, palabras = '', atajo = '') => o.push({ id, titulo, icono, hacer, palabras, atajo, grupo: 'Pantallas' });
-        pantalla('dashboard', 'Panel de control', 'panel', () => ui.initDashboard(), 'inicio tickets lista', 'G D');
-        pantalla('nuevo', 'Nuevo ticket', 'mas', async () => { if (!$('dashboard-section')) await ui.initDashboard(); $('create-ticket-btn')?.click(); }, 'crear cargar', 'N');
+        pantalla('dashboard', 'Panel de control', 'panel', () => ui.initDashboard(), esTaller() ? 'inicio' : 'inicio tickets lista', 'G D');
+        pantalla('nuevo', 'Nuevo ticket', 'mas', async () => { await ui.conLista(); $('create-ticket-btn')?.click(); }, 'crear cargar', 'N');
         if (esTaller()) {
-            pantalla('tablero', 'Tablero', 'tablero', async () => { if (!$('dashboard-section')) await ui.initDashboard(); document.querySelector('[data-vista="tablero"]')?.click(); }, 'kanban', 'G T');
+            pantalla('tickets', 'Tickets', 'lista', () => ui.abrirTickets(), 'lista filtros vistas buscar', 'G T');
+            pantalla('tablero', 'Tablero', 'tablero', () => ui.abrirTickets({ tablero: true }), 'kanban', 'G K');
             pantalla('mostrador', 'Ingreso en mostrador', 'recibo', () => Recepcion.abrirMostrador(), 'recepción recibir equipo', 'G M');
             pantalla('horas', 'Horas', 'reloj', () => Horas.abrir(), 'tiempo calendario', 'G H');
             pantalla('externos', 'Fuera del taller', 'camion', () => Envios.abrir(), 'fabricante garantía servicio oficial envíos', 'G F');
-            pantalla('favoritos', 'Favoritos', 'estrella', async () => { if (!$('dashboard-section')) await ui.initDashboard(); $('favorites-nav-btn')?.click(); }, 'marcados');
+            pantalla('favoritos', 'Favoritos', 'estrella', () => ui.initFavorites(), 'marcados');
         }
         if (esAdmin()) {
             SECCIONES.forEach(s => o.push({ id: 'admin:' + s.id, titulo: s.titulo, icono: s.icono, palabras: s.palabras + ' administración',

@@ -2,7 +2,8 @@
  * atajos.js — Atajos de teclado (escritorio). No actúan mientras se escribe
  * en un campo ni con un modal abierto.
  *   /      buscar                 N    nuevo ticket
- *   G D    panel de control       G T  tablero (Kanban)
+ *   G D    panel de control       G T  tickets (la lista)
+ *   G K    tablero (Kanban)
  *   G M    ingreso en mostrador   G A  administración
  *   G H    horas
  *   ?      esta ayuda
@@ -20,7 +21,8 @@ const Atajos = (() => {
         { teclas: ['/'], texto: 'Buscar' },
         { teclas: ['N'], texto: 'Nuevo ticket' },
         { teclas: ['G', 'D'], texto: 'Ir al panel de control' },
-        { teclas: ['G', 'T'], texto: 'Ir al tablero' },
+        { teclas: ['G', 'T'], texto: 'Ir a Tickets' },
+        { teclas: ['G', 'K'], texto: 'Ir al tablero' },
         { teclas: ['G', 'M'], texto: 'Ingreso en mostrador' },
         { teclas: ['G', 'H'], texto: 'Ir a Horas' },
         { teclas: ['G', 'F'], texto: 'Ir a Fuera del taller' },
@@ -41,7 +43,7 @@ const Atajos = (() => {
     const taller = () => ['administrador', 'tecnico'].includes(rol());
 
     async function alDashboard() {
-        if (!document.getElementById('dashboard-section')) await ui.initDashboard();
+        await ui.conLista();
     }
 
     function ayuda() {
@@ -86,11 +88,8 @@ const Atajos = (() => {
                 document.getElementById('create-ticket-btn')?.click();
                 break;
             case 'dashboard': await ui.initDashboard(); break;
-            case 'tablero':
-                if (!taller()) return;
-                await alDashboard();
-                document.querySelector('[data-vista="tablero"]')?.click();
-                break;
+            case 'tickets': if (taller()) await ui.abrirTickets(); break;
+            case 'tablero': if (taller()) await ui.abrirTickets({ tablero: true }); break;
             case 'mostrador': if (taller() && window.Recepcion) Recepcion.abrirMostrador(); break;
             case 'horas': if (taller() && window.Horas) Horas.abrir(); break;
             case 'externos': if (taller() && window.Envios) Envios.abrir(); break;
@@ -113,7 +112,7 @@ const Atajos = (() => {
             const k = e.key.toLowerCase();
             if (_g && ahora - _g < 1200) {
                 _g = 0;
-                const destino = { d: 'dashboard', t: 'tablero', m: 'mostrador', h: 'horas', f: 'externos', a: 'admin' }[k];
+                const destino = { d: 'dashboard', t: 'tickets', k: 'tablero', m: 'mostrador', h: 'horas', f: 'externos', a: 'admin' }[k];
                 if (destino) { e.preventDefault(); despues(() => ejecutar(destino)); }
                 return;
             }

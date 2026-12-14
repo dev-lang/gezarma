@@ -9,6 +9,8 @@
   {"id": "listos_sin_retirar", "nombre": "Listos sin retirar +7 d", "color": "#0891b2", "condicion": "listo_sin_retirar", "dias": 7, "activo": true},
   {"id": "reingresos", "nombre": "Reingresos", "color": "#be185d", "condicion": "reingreso", "activo": true},
   {"id": "hoy", "nombre": "Ingresados hoy", "color": "#059669", "condicion": "ingresado_hoy", "activo": true},
-  {"id": "fuera", "nombre": "Fuera del taller", "color": "#c026d3", "condicion": "fuera_del_taller", "activo": false}
+  {"id": "fuera", "nombre": "Fuera del taller", "color": "#c026d3", "condicion": "fuera_del_taller", "activo": false},
+  {"id": "en_proceso", "nombre": "En proceso", "color": "#4f46e5", "condicion": "en_proceso", "activo": false},
+  {"id": "cerrados", "nombre": "Cerrados", "color": "#16a34a", "condicion": "cerrado", "activo": false}
  ]
 }

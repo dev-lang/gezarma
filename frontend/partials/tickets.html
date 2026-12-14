@@ -1,0 +1,24 @@
+<!-- Sección Tickets (taller): la lista entera, aparte del panel de control.
+     Se entra desde los accesos rápidos, las tarjetas del panel, G T o «Ir a…» (js/ui.js → abrirTickets).
+     La dirección es #lista o #lista?filtros (js/filtros.js). -->
+<section id="tickets-section">
+    <div class="flex flex-wrap justify-between items-center gap-4 mb-5">
+        <div class="flex items-center gap-3 min-w-0">
+            <button type="button" id="back-to-dashboard-from-tickets" title="Volver al panel de control"
+                class="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-800">
+                <i data-icono="abajo" class="w-4 h-4 rotate-90"></i> Panel</button>
+            <h2 class="text-2xl font-bold text-gray-800">Tickets</h2>
+            <span id="tickets-abiertos" class="hidden text-sm text-gray-500 tabular-nums"></span>
+        </div>
+        <!-- Crear: en el celular, el "+" de la barra de arriba (index.html) -->
+        <div id="action-buttons" class="flex items-center gap-3">
+            <button type="button" id="create-ticket-btn" class="flex justify-center items-center gap-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-500 px-5 py-2 rounded-lg font-semibold transition"><i data-icono="mas" class="w-4 h-4"></i> <span>Nuevo ticket</span></button>
+            <button type="button" id="mostrador-btn"
+                class="flex justify-center items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg font-semibold shadow transition">
+                <i data-icono="mas" class="w-4 h-4"></i> Ingreso en mostrador
+            </button>
+        </div>
+    </div>
+
+    <div id="tickets-lista"></div>
+</section>

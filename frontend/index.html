@@ -112,12 +112,19 @@
             input[type=checkbox], input[type=radio] { width: 1.25rem; height: 1.25rem; }
             .tabla-tarjetas input[type=checkbox] { width: 1.5rem; height: 1.5rem; min-width: 1.5rem; }
             /* Panel: cargar un equipo se hace con el "+" de la barra de arriba (siempre a mano) */
-            #dashboard-section #action-buttons { display: none !important; }
+            #dashboard-section #action-buttons, #tickets-section #action-buttons { display: none !important; }
             #crear-wrap.listo { display: block; }
             #crear-menu { position: fixed; top: 4.25rem; left: .75rem; right: .75rem; width: auto; }
-            /* Los accesos se deslizan de costado: el borde derecho se desvanece para que se note */
-            #accesos { scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
-            #accesos::-webkit-scrollbar { display: none; }
+            /* Accesos: Tickets ocupa toda la fila de arriba; los otros tres, en tres columnas abajo */
+            #accesos { width: 100%; }
+            #accesos > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; white-space: normal; }
+            #accesos > div > span[aria-hidden] { display: none; }
+            #accesos > div > button { flex-direction: column; justify-content: center; gap: .2rem; padding: .6rem .25rem; text-align: center; border-radius: 0; }
+            #accesos > div > button:nth-child(3) { border-bottom-left-radius: .75rem; }
+            #accesos > div > button:last-child { border-bottom-right-radius: .75rem; }
+            #accesos #tickets-btn { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; padding: .85rem 1rem; font-size: 1rem;
+                border-radius: .75rem .75rem 0 0; border-bottom: 1px solid rgb(229 231 235 / var(--tw-border-opacity, 1)); }
+            .dark #accesos #tickets-btn { border-bottom-color: #334155; }
             /* Avisos: arriba, compactos y como mucho 2 (no tapan los botones de abajo) */
             #toast-container { top: .5rem; bottom: auto; gap: .5rem; }
             #toast-container > div { padding-top: .25rem; padding-bottom: .25rem; align-items: center; }

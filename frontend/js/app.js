@@ -36,7 +36,9 @@ const app = {
         on('to-login', 'click', e => { e.preventDefault(); ui.showSection('login'); });
         on('logout-btn', 'click', () => auth.logout());
         on('dark-toggle',  'click', () => ui.toggleDark());
-        on('back-to-list', 'click', () => ui.initDashboard());
+        on('back-to-list', 'click', () => ui.volver());
+        on('back-to-dashboard-from-tickets', 'click', () => ui.initDashboard());
+        on('tickets-btn', 'click', () => ui.abrirTickets());
 
         // ── Change password (forced after admin reset) ─────────────────────
         on('cp-submit-btn', 'click', async () => {
@@ -577,7 +579,7 @@ const app = {
                 document.getElementById('ticket-modal')?.classList.add('hidden');
                 toast.success('Ticket creado correctamente.');
                 app._modalDirty = false;
-                ui.initDashboard();
+                ui.refrescar();
                 e.target.reset();
             } catch (err) {
                 toast.error(err.message);

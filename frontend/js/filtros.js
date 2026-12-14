@@ -8,7 +8,7 @@
  *                  y etiqueta; se aplican solos.
  *   Fila de chips  lo que está aplicado, cada uno con su ✕, «4 de 175», Limpiar y Exportar.
  *
- * El estado se guarda en la dirección (#lista?prioridad=Alta&rapido=mios) para poder
+ * El estado se guarda en la dirección (#lista?prioridad=Alta&rapido=mios; sección Tickets) para poder
  * pasar el link, y en el navegador para volver a la misma lista. Los filtros los aplica
  * el servidor (services/filtros.py): la lista, los chips de estado, el tablero y la
  * exportación usan los mismos.
@@ -54,8 +54,9 @@ const Filtros = (() => {
     function guardar() {
         const qs = new URLSearchParams(params()).toString();
         try { localStorage.setItem(CLAVE, qs); } catch { /* sin almacenamiento */ }
-        const enLista = !location.hash || location.hash.startsWith('#lista');
-        if (enLista) history.replaceState(history.state, '', location.pathname + location.search + (qs ? '#lista?' + qs : ''));
+        // La dirección (#lista o #lista?filtros) es la de la sección Tickets: F5 o un link vuelven a lo mismo
+        if (document.getElementById('tickets-section'))
+            history.replaceState(history.state, '', location.pathname + location.search + '#lista' + (qs ? '?' + qs : ''));
     }
 
     function restaurar() {

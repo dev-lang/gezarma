@@ -35,7 +35,7 @@ const Barra = (() => {
     async function cargar(que) {
         crear(false);
         if (que === 'mostrador') return window.Recepcion?.abrirMostrador();
-        if (!$('dashboard-section')) await ui.initDashboard();
+        await ui.conLista();
         $('create-ticket-btn')?.click();
     }
 

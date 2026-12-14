@@ -1,7 +1,7 @@
 /**
  * alertas.js — Panel de alertas del dashboard (solo taller): SLA vencidos o por
  * vencer, equipos listos para retirar, presupuestos sin respuesta y repuestos
- * bajo el stock mínimo. Arriba, "Para hoy": cuántos hay de cada cosa (click → la tarjeta).
+ * bajo el stock mínimo. Arriba, "Para hoy": cuántos hay de cada cosa (click → la tarjeta; los SLA → Tickets).
  */
 const Alertas = (() => {
 
@@ -87,7 +87,7 @@ const Alertas = (() => {
         <div>
             <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">Para hoy</h3>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">${items.map(i => `
-                <button type="button" data-ir="${i.id}" ${i.n ? '' : 'disabled'}
+                <button type="button" data-ir="${i.id}" ${i.rapido ? `data-rapido="${i.rapido}" title="${esc(I18N.t('Ver en Tickets'))}"` : ''} ${i.n ? '' : 'disabled'}
                     class="text-left bg-white rounded-xl border ${i.n ? i.borde + ' hover:shadow-md' : 'border-gray-100 opacity-60'} shadow-sm px-4 py-3 transition">
                     <span class="block text-2xl font-black ${i.n ? i.color : 'text-gray-400'}">${i.n}</span>
                     <span class="block text-xs font-semibold text-gray-600">${i.texto}</span>
@@ -109,8 +109,8 @@ const Alertas = (() => {
         ]);
         const vencidos = sla.filter(t => t.horas_restantes < 0).length;
         const hoy = paraHoy([
-            { id: 'sla', n: vencidos, texto: 'SLA vencidos', color: 'text-red-600', borde: 'border-red-200' },
-            { id: 'sla', n: sla.length - vencidos, texto: 'SLA por vencer', color: 'text-amber-600', borde: 'border-amber-200' },
+            { id: 'sla', rapido: 'sla_vencido', n: vencidos, texto: 'SLA vencidos', color: 'text-red-600', borde: 'border-red-200' },
+            { id: 'sla', rapido: 'sla_por_vencer', n: sla.length - vencidos, texto: 'SLA por vencer', color: 'text-amber-600', borde: 'border-amber-200' },
             { id: 'retiro', n: retiro.length, texto: 'Listos para retirar', color: 'text-emerald-700', borde: 'border-emerald-200' },
             { id: 'presupuestos', n: presupuestos.length, texto: 'Presupuestos sin respuesta', color: 'text-blue-700', borde: 'border-blue-200' },
             { id: 'stock', n: stock.length, texto: 'Repuestos bajo el mínimo', color: 'text-amber-700', borde: 'border-amber-200' },
@@ -133,6 +133,9 @@ const Alertas = (() => {
         panel.classList.toggle('hidden', !bloques.length);
         cajaHoy?.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => {
             if (b.dataset.ir === 'externos') { window.Envios?.abrir(); return; }
+            // Los SLA llevan a la sección Tickets con el rápido puesto (los mismos que cuenta la tarjeta);
+            // el resto, a su lista de acá abajo
+            if (b.dataset.rapido) { ui.abrirTickets({ qs: 'rapido=' + b.dataset.rapido }); return; }
             const destino = document.getElementById(`alerta-${b.dataset.ir}`);
             destino?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             destino?.classList.add('ring-2', 'ring-blue-400');

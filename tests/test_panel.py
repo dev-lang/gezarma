@@ -67,7 +67,7 @@ def test_accesos_del_panel(client, admin, make_user, make_ticket):
     cli, _ = make_user()
     t = make_ticket(cli)
     antes = client.get("/users/me/accesos", headers=tec).json()
-    assert set(antes) == {"favoritos", "horas_hoy_min", "afuera", "atrasados"}
+    assert set(antes) == {"abiertos", "sla_vencidos", "favoritos", "horas_hoy_min", "afuera", "atrasados"}
     client.post(f"/favorites/{t['id']}", headers=tec)
     from backend.app.services import horas
     r = client.post("/tiempo", headers=tec, json={"ticket_id": t["id"], "fecha": horas.hoy().isoformat(), "minutos": 45})
@@ -75,3 +75,17 @@ def test_accesos_del_panel(client, admin, make_user, make_ticket):
     r = client.get("/users/me/accesos", headers=tec).json()
     assert r["favoritos"] == antes["favoritos"] + 1 and r["horas_hoy_min"] >= antes["horas_hoy_min"] + 45
     assert client.get("/users/me/accesos", headers=cli).status_code == 403
+    # el acceso a Tickets: abiertos y con el SLA vencido (los mismos que el rápido)
+    from backend.app import database, models
+    from backend.app.timeutils import utcnow
+    from datetime import timedelta
+    db = database.SessionLocal()
+    try:
+        db.get(models.Ticket, t["id"]).deadline_sla = utcnow() - timedelta(hours=1)
+        db.commit()
+    finally:
+        db.close()
+    r2 = client.get("/users/me/accesos", headers=tec).json()
+    assert r2["abiertos"] >= 1 and r2["sla_vencidos"] == antes["sla_vencidos"] + 1
+    rap = {x["id"]: x["n"] for x in client.get("/tickets/filtros/rapidos", headers=tec).json()}
+    assert rap["sla_vencido"] == r2["sla_vencidos"]

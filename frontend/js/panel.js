@@ -32,7 +32,8 @@ const Panel = (() => {
         { id: 'portal',            titulo: 'Mis equipos',                      roles: ['cliente'], ancho: 'completo' },
         { id: 'satisfaccion',      titulo: 'Satisfacción de los clientes',     roles: TALLER, ancho: 'completo' },
         { id: 'horas',             titulo: 'Horas por técnico',                roles: ADMIN,  ancho: 'completo' },
-        { id: 'tickets',           titulo: 'Tickets',                          roles: TODOS,  ancho: 'completo', fijo: true },
+        // La lista: el taller la tiene en su sección (Tickets, en los accesos rápidos); el cliente, acá
+        { id: 'tickets',           titulo: 'Tickets',                          roles: ['cliente'], ancho: 'completo', fijo: true },
     ];
     const ANCHOS = { completo: 'Completo', mitad: 'Mitad', cuarto: 'Cuarto' };
     // La grilla tiene 2 columnas en el celular, 2 en tablet y 4 en escritorio
@@ -262,7 +263,7 @@ const Panel = (() => {
         }
     });
 
-    // ── Accesos rápidos: el dato de cada uno ─────────────────────────────────
+    // ── Accesos rápidos: el dato de cada uno (Tickets: abiertos y SLA vencido) ─
     const horasTxt = min => { const h = Math.floor(min / 60), m = min % 60; return h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`; };
     async function accesos() {
         if (!$('accesos')) return;
@@ -275,6 +276,8 @@ const Panel = (() => {
             el.classList.toggle('hidden', !texto);
             if (clases) el.className = `${texto ? '' : 'hidden'} ${clases}`;
         };
+        pon('acc-abiertos', r.abiertos ? t(r.abiertos === 1 ? '1 abierto' : '{0} abiertos', r.abiertos) : '');
+        pon('acc-sla', r.sla_vencidos ? t('{0} SLA vencido', r.sla_vencidos) : '');
         pon('acc-favoritos', r.favoritos ? String(r.favoritos) : '');
         pon('acc-horas', r.horas_hoy_min ? t('hoy {0}', horasTxt(r.horas_hoy_min)) : '');
         const atr = r.atrasados, af = r.afuera;

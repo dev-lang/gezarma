@@ -18,10 +18,16 @@
         </div>
     </div>
 
-    <!-- Accesos rápidos (taller): cada uno con su dato; los llena Panel.accesos() -->
+    <!-- Accesos rápidos (taller): Tickets (la lista, en su sección) y los demás, cada uno con su dato; los llena Panel.accesos() -->
     <nav id="accesos" aria-label="Accesos rápidos" class="hidden mb-8 w-fit max-w-full overflow-x-auto">
         <div class="inline-flex items-stretch bg-white border border-gray-200 rounded-xl shadow-sm whitespace-nowrap">
-            <button type="button" id="favorites-nav-btn" class="flex items-center gap-2.5 px-4 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-50 rounded-l-xl">
+            <button type="button" id="tickets-btn" class="flex items-center gap-2.5 px-4 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-50 rounded-l-xl" title="La lista de tickets, con filtros, vistas y tablero">
+                <i data-icono="lista" class="w-4 h-4 text-blue-600"></i> Tickets
+                <span id="acc-abiertos" class="hidden text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 tabular-nums"></span>
+                <span id="acc-sla" class="hidden text-xs font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 tabular-nums"></span>
+            </button>
+            <span class="w-px my-2.5 bg-gray-200" aria-hidden="true"></span>
+            <button type="button" id="favorites-nav-btn" class="flex items-center gap-2.5 px-4 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-50">
                 <i data-icono="estrella" class="w-4 h-4 text-amber-500"></i> Favoritos <span id="acc-favoritos" class="hidden text-xs font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 tabular-nums"></span>
             </button>
             <span class="w-px my-2.5 bg-gray-200" aria-hidden="true"></span>
@@ -80,49 +86,9 @@
     <!-- Horas de trabajo por técnico (solo administrador; frontend/js/tiempo.js) -->
     <div id="tiempo-panel" data-bloque="horas" class="hidden"></div>
 
-    <!-- Tickets: lista o tablero (no se puede ocultar) -->
-    <div id="panel-tickets" data-bloque="tickets" class="min-w-0">
-        <!-- Lista / Tablero (solo taller; frontend/js/kanban.js) -->
-        <div class="flex flex-wrap items-center gap-3 mb-4">
-        <div id="vista-selector" class="hidden items-center gap-1 bg-gray-200 rounded-lg p-1 w-fit">
-            <button type="button" data-vista="lista" class="px-4 py-1.5 rounded-md text-sm font-semibold transition inline-flex items-center gap-1.5"><i data-icono="lista" class="w-4 h-4"></i> Lista</button>
-            <button type="button" data-vista="tablero" class="px-4 py-1.5 rounded-md text-sm font-semibold transition inline-flex items-center gap-1.5"><i data-icono="tablero" class="w-4 h-4"></i> Tablero</button>
-        </div>
-        <!-- Buscador de la lista con atajos (solo taller; js/filtros.js) -->
-        <div id="filtros-buscar" class="hidden relative flex-1 min-w-[16rem] max-w-xl"></div>
-        </div>
-
-        <!-- Lista de tickets: estados con contador (filtran al instante), orden por columna, páginas (js/ui.js → loadTickets) -->
-        <!-- Vistas guardadas como pestañas (solo taller; js/vistas.js) -->
-        <div id="vistas-tabs" class="hidden relative flex-wrap items-end gap-2 border-b border-gray-300 mb-3"></div>
-        <div id="ticket-filters" class="flex flex-wrap items-center gap-2 mb-3">
-            <div id="ticket-chips" class="flex flex-wrap items-center gap-1.5 min-w-0" role="group" aria-label="Filtrar por estado"></div>
-            <!-- Rápidos y panel de filtros (solo taller; js/filtros.js) -->
-            <div id="filtros-barra" class="hidden items-center gap-2"></div>
-            <button type="button" id="ticket-densidad" aria-pressed="false" title="Ver más filas en pantalla"
-                class="ml-auto inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-800 border border-gray-200 bg-white rounded-lg px-3 py-1.5 transition">
-                <i data-icono="lista" class="w-4 h-4"></i><span>Vista compacta</span>
-            </button>
-        </div>
-
-        <div id="filtros-panel" class="hidden mb-3"></div>
-        <div id="filtros-aplicados" class="hidden flex-wrap items-center gap-2 mb-3" aria-live="polite"></div>
-
-        <!-- Kanban -->
-        <div id="kanban-wrap" class="hidden mb-6">
-            <p class="text-xs text-gray-400 mb-2">Arrastrá una tarjeta a otra columna para cambiarle el estado. Click para abrir el ticket.</p>
-            <div id="kanban-board" class="flex gap-3 overflow-x-auto pb-3"></div>
-        </div>
-
-        <!-- Ticket Table -->
-        <div id="ticket-list-wrap" class="bg-white rounded-xl shadow-sm overflow-x-auto border border-gray-200">
-            <table class="w-full text-left min-w-[640px]" id="ticket-tabla">
-                <thead class="bg-gray-50 border-b" id="ticket-list-head"></thead>
-                <tbody id="ticket-list-body" class="divide-y"></tbody>
-            </table>
-            <div id="ticket-paginas" class="hidden flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t text-sm text-gray-500"></div>
-        </div>
-    </div>
+    <!-- Lista de tickets del cliente (la del taller está en su sección, partials/tickets.html).
+         ui.initDashboard le carga partials/lista-tickets.html -->
+    <div id="panel-tickets" data-bloque="tickets" class="min-w-0"></div>
 
     </div>
 </section>

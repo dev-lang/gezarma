@@ -243,6 +243,18 @@ def _c_ingresado_hoy(cx, d):
     return models.Ticket.fecha_creacion >= _inicio_local(now_local().date())
 
 
+def _c_en_proceso(cx, d):
+    """Abiertos que ya no están en Nuevo (la tarjeta «En proceso» del panel)."""
+    return and_(cx.abierto, models.Ticket.estado != models.TicketStatus.NUEVO.value)
+
+
+def _c_cerrado(cx, d):
+    """Terminados, sin los cancelados (la tarjeta «Cerrados» del panel)."""
+    if cx._finales is None:
+        cx._finales = estados_finales(cx.db)
+    return models.Ticket.estado.in_(cx._finales - {models.TicketStatus.CANCELADO.value})
+
+
 def _c_fuera_del_taller(cx, d):
     E = models.EnvioExterno
     return exists().where(E.ticket_id == models.Ticket.id, E.estado == "enviado")
@@ -252,7 +264,7 @@ CONDICIONES = {
     "tecnico_yo": _c_tecnico_yo, "sin_asignar": _c_sin_asignar, "sla_vencido": _c_sla_vencido,
     "sla_por_vencer": _c_sla_por_vencer, "presupuesto_sin_respuesta": _c_presupuesto_sin_respuesta,
     "listo_sin_retirar": _c_listo_sin_retirar, "reingreso": _c_reingreso, "ingresado_hoy": _c_ingresado_hoy,
-    "fuera_del_taller": _c_fuera_del_taller,
+    "fuera_del_taller": _c_fuera_del_taller, "en_proceso": _c_en_proceso, "cerrado": _c_cerrado,
 }
 
 
