@@ -43,7 +43,6 @@ const Vistas = (() => {
                 ${menu ? `<span data-vista-menu="${id}" role="button" tabindex="0" aria-label="${T('Opciones de la vista')}" aria-haspopup="true"
                     class="-mr-1.5 ml-0.5 inline-flex items-center justify-center w-6 h-6 rounded hover:bg-gray-200 text-gray-500">${icono('puntos', 'w-4 h-4')}</span>` : ''}
             </button>
-            ${menuDe === id ? menuVista(porId(id)) : ''}
         </div>`;
     }
 
@@ -51,7 +50,7 @@ const Vistas = (() => {
         if (!v) return '';
         const item = (attr, texto, peligro) => `<button type="button" ${attr} role="menuitem"
             class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-gray-50 ${peligro ? 'text-red-700' : 'text-gray-800'}">${texto}</button>`;
-        return `<div role="menu" class="absolute z-30 left-0 top-full mt-1 w-60 bg-white border border-gray-200 rounded-xl shadow-lg p-1.5">
+        return `<div role="menu" data-vista-menu-caja class="absolute z-30 top-full mt-1 w-60 bg-white border border-gray-200 rounded-xl shadow-lg p-1.5">
             ${predeterminada === v.id ? item('data-vm-defecto="0"', T('Dejar de abrirla al entrar'))
                                       : item('data-vm-defecto="1"', '★ ' + T('Abrir esta vista al entrar'))}
             ${v.puede_editar ? item('data-vm-renombrar', T('Renombrar…')) + item('data-vm-borrar', T('Borrar vista'), true) : ''}
@@ -68,7 +67,7 @@ const Vistas = (() => {
         const sel = porId(elegida);
         const enTodos = !sel && !Filtros.hayFiltros();
         const mod = cambiada();
-        el.innerHTML = `<div role="tablist" aria-label="${T('Vistas guardadas')}" class="flex flex-wrap items-end gap-0.5 min-w-0 max-w-full">
+        el.innerHTML = `<div role="tablist" aria-label="${T('Vistas guardadas')}" class="flex items-end gap-0.5 min-w-0 max-w-full sm:flex-wrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none]">
                 ${pestana(null, I18N.t('Todos'), enTodos)}
                 ${vistas.map(v => pestana(v.id, v.nombre, v.id === elegida, { estrella: predeterminada === v.id, taller: v.compartida, menu: v.id === elegida })).join('')}
                 <button type="button" data-vista-nueva aria-label="${T('Guardar como vista nueva')}" title="${T('Guardar como vista nueva')}"
@@ -80,7 +79,23 @@ const Vistas = (() => {
                     <button type="button" data-vista-nueva class="h-8 px-3 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-sm">${T('Guardar como nueva')}</button>
                     <button type="button" data-vista-descartar class="h-8 px-2 text-sm text-gray-600 hover:text-gray-900">${T('Descartar')}</button>`
                 : (!sel && Filtros.hayFiltros() ? `<button type="button" data-vista-nueva class="h-8 px-3 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-sm inline-flex items-center gap-1.5">${icono('estrella', 'w-4 h-4')}${T('Guardar como vista')}</button>` : '')}
-            </div>`;
+            </div>
+            ${menuDe !== null ? menuVista(porId(menuDe)) : ''}`;
+        // En el celular las pestañas se deslizan: la elegida, a la vista (sin mover la página)
+        const lista = el.querySelector('[role=tablist]'), elegidaEl = lista?.querySelector('[aria-selected=true]');
+        if (lista && elegidaEl && lista.scrollWidth > lista.clientWidth) {
+            const a = elegidaEl.getBoundingClientRect().left - lista.getBoundingClientRect().left + lista.scrollLeft;
+            const b = a + elegidaEl.offsetWidth;
+            if (a < lista.scrollLeft || b > lista.scrollLeft + lista.clientWidth) lista.scrollLeft = Math.max(0, b - lista.clientWidth + 40);
+        }
+        // El menú va afuera de las pestañas (en el celular se deslizan y lo recortarían): debajo de la suya
+        const caja = el.querySelector('[data-vista-menu-caja]'), tab = el.querySelector(`[data-vista-id="${menuDe}"]`);
+        if (caja && tab) {
+            const izq = tab.getBoundingClientRect().left - el.getBoundingClientRect().left;
+            caja.style.left = Math.max(0, Math.min(izq, el.clientWidth - caja.offsetWidth)) + 'px';
+            caja.style.top = (tab.getBoundingClientRect().bottom - el.getBoundingClientRect().top) + 'px';
+            caja.classList.remove('top-full');
+        }
     }
 
     // ── Guardar ──────────────────────────────────────────────────────────────

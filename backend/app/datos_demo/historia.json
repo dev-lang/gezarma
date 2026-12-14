@@ -301,6 +301,12 @@
   ],
   "prob_cancelar_incompleto": 0.4,
   "un_reingreso_cada_tickets": 25,
-  "reponer_hasta_veces_minimo": 3
+  "reponer_hasta_veces_minimo": 3,
+  "sla_horas_por_prioridad": {
+   "Urgente": 12,
+   "Alta": 24,
+   "Normal": 72,
+   "Baja": 120
+  }
  }
 }

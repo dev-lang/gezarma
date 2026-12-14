@@ -106,6 +106,7 @@ const Filtros = (() => {
         totalFiltrado = filtrado;
         if (general != null) totalGeneral = general;
         renderAplicados();
+        if (Hoja.abierta()) Hoja.pintar();
         contar();
     }
 
@@ -130,7 +131,7 @@ const Filtros = (() => {
         if (!activo) return;
         const visibles = rapidos.filter(r => r.activo || F.rapido.includes(r.id));
         barra.innerHTML = `
-            <div class="relative">
+            <div class="relative max-sm:hidden">
                 ${boton('data-filtros-rapidos', 'rayo', 'Rápidos', F.rapido.length, menuAbierto)}
                 ${menuAbierto ? `<div role="menu" aria-label="${T('Filtros rápidos')}" data-menu-rapidos
                     class="absolute z-30 left-0 top-full mt-1 w-80 max-w-[calc(100vw-2rem)] bg-white border border-gray-200 rounded-xl shadow-lg p-2">
@@ -146,7 +147,7 @@ const Filtros = (() => {
                         <button type="button" data-rapidos-limpiar class="text-sm text-blue-700 hover:underline px-1 py-1.5">${T('Limpiar')}</button></div>` : ''}
                 </div>` : ''}
             </div>
-            ${boton('data-filtros-panel', 'filtro', 'Filtros', cantidadPanel(), panelAbierto)}`;
+            ${boton('data-filtros-panel', 'filtro', 'Filtros', celular() ? cantidadPanel() + F.rapido.length : cantidadPanel(), panelAbierto)}`;
     }
 
     function pastilla(attr, valor, texto, on) {
@@ -257,6 +258,93 @@ const Filtros = (() => {
                <button type="button" data-exportar="xlsx" class="text-sm text-gray-600 hover:text-gray-900 inline-flex items-center gap-1 px-1.5">${icono('descargar', 'w-4 h-4')}${T('Exportar lo filtrado')}</button>`;
     }
 
+
+
+    // ── Celular: hoja de filtros que sube desde abajo ────────────────────────
+    // Rápidos (con su punto de color y contador), estado, prioridad, técnico, fecha de ingreso,
+    // garantía, cliente y producto. Cada toque se aplica; «Ver N tickets» cierra.
+    const celular = () => window.matchMedia('(max-width: 639px)').matches;
+    const Hoja = (() => {
+        let ov = null, volver = null;
+        const pill = (attr, valor, texto, on, punto, n) => `<button type="button" ${attr}="${esc(valor)}" aria-pressed="${on}"
+            class="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full text-sm font-medium border whitespace-nowrap
+            ${on ? 'bg-blue-50 border-blue-700 text-blue-900' : 'bg-white border-gray-200 text-gray-700'}">
+            ${punto ? `<span class="w-2 h-2 rounded-full shrink-0 ${punto.startsWith('#') ? '' : punto}" ${punto.startsWith('#') ? `style="background:${esc(punto)}"` : ''}></span>` : ''}${esc(texto)}${n != null ? `<span class="text-xs opacity-75 tabular-nums">${n}</span>` : ''}</button>`;
+        const grupo = (titulo, html) => `<div class="flex flex-col gap-2"><span class="text-sm font-semibold text-gray-700">${T(titulo)}</span><div class="flex flex-wrap gap-2">${html}</div></div>`;
+        const colorEstado = e => ((components.statusClass(e) || '').match(/\btext-[a-z]+-\d00\b/) || ['text-gray-500'])[0].replace('text-', 'bg-');
+
+        function contenido() {
+            const o = opciones || { tecnicos: [], prioridades: [] };
+            const PER = { hoy: 'Hoy', '7d': '7 días', '30d': '30 días', mes: 'Este mes' };
+            const tecnicos = [['yo', I18N.t('Yo')], ['ninguno', I18N.t('Sin asignar')], ...o.tecnicos.map(t => [String(t.id), t.nombre])];
+            const n = totalFiltrado ?? '…';
+            return `<section role="dialog" aria-label="${T('Filtros')}" class="bg-white rounded-t-2xl w-full max-h-[92vh] flex flex-col">
+                <div class="flex justify-center pt-2"><span class="w-10 h-1 rounded-full bg-gray-300"></span></div>
+                <div class="flex items-center justify-between pl-5 pr-2 py-1">
+                    <h2 class="text-lg font-bold text-gray-900">${T('Filtros')}</h2>
+                    <button type="button" data-hoja-cerrar aria-label="${T('Cerrar')}" class="w-11 h-11 inline-flex items-center justify-center text-gray-500">${icono('x', 'w-5 h-5')}</button>
+                </div>
+                <div class="flex-1 min-h-0 overflow-y-auto px-5 pb-4 flex flex-col gap-5">
+                    ${grupo('Rápidos', rapidos.filter(r => r.activo || F.rapido.includes(r.id)).map(r => pill('data-h-rapido', r.id, I18N.t(r.nombre), F.rapido.includes(r.id), r.color, r.n)).join(''))}
+                    ${grupo('Estado', (ui._estadosOrden || []).map(e => pill('data-h-estado', e, I18N.t(e), F.estado === e, colorEstado(e))).join(''))}
+                    ${grupo('Prioridad', o.prioridades.map(p => pill('data-h-prioridad', p, I18N.t(p), F.prioridad.includes(p))).join(''))}
+                    ${grupo('Técnico', tecnicos.map(([v, t]) => pill('data-h-tecnico', v, t, String(F.tecnico) === v)).join(''))}
+                    ${grupo('Fecha de ingreso', Object.entries(PER).map(([k, t]) => pill('data-h-ingreso', k, I18N.t(t), F.ingreso === k)).join(''))}
+                    ${grupo('Garantía', [['', 'Todas'], ['si', 'Sí'], ['no', 'No']].map(([v, t]) => pill('data-h-garantia', v, I18N.t(t), F.garantia === v)).join(''))}
+                    <label class="flex flex-col gap-2 text-sm font-semibold text-gray-700">${T('Cliente')}
+                        <input type="search" data-h-texto="cliente" value="${esc(F.cliente)}" placeholder="${T('Nombre, teléfono o email')}" class="h-11 border border-gray-300 rounded-xl px-3 text-base font-normal"></label>
+                    <label class="flex flex-col gap-2 text-sm font-semibold text-gray-700">${T('Producto')}
+                        <input type="search" data-h-texto="producto" value="${esc(F.producto)}" placeholder="${T('Marca o modelo')}" class="h-11 border border-gray-300 rounded-xl px-3 text-base font-normal"></label>
+                </div>
+                <div class="flex gap-2.5 px-5 pt-3 pb-5 border-t border-gray-200">
+                    <button type="button" data-hoja-limpiar class="h-12 px-4 rounded-xl border border-gray-300 bg-white text-base">${T('Limpiar')}</button>
+                    <button type="button" data-hoja-ver class="flex-1 h-12 rounded-xl bg-blue-600 text-white text-base font-semibold">${esc(I18N.t('Ver {0} tickets', n))}</button>
+                </div>
+            </section>`;
+        }
+
+        function pintar() {
+            if (!ov) return;
+            const scroll = ov.querySelector('.overflow-y-auto')?.scrollTop || 0;
+            const foco = document.activeElement?.dataset?.hTexto;
+            ov.innerHTML = contenido();
+            ov.querySelector('.overflow-y-auto').scrollTop = scroll;
+            if (foco) { const i = ov.querySelector(`[data-h-texto="${foco}"]`); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+        }
+
+        function cerrar() { ov?.remove(); ov = null; volver?.focus?.(); }
+
+        function abrir() {
+            volver = document.activeElement;
+            ov = document.createElement('div');
+            ov.className = 'fixed inset-0 z-50 bg-black/50 flex items-end';
+            document.body.appendChild(ov);
+            pintar();
+            ov.addEventListener('click', e => {
+                if (e.target === ov || e.target.closest('[data-hoja-cerrar],[data-hoja-ver]')) return cerrar();
+                if (e.target.closest('[data-hoja-limpiar]')) return limpiar(true);
+                const b = e.target.closest('button');
+                if (!b) return;
+                const d = b.dataset;
+                if (d.hRapido) return alternar('rapido', d.hRapido);
+                if (d.hEstado) return cambiar({ estado: F.estado === d.hEstado ? '' : d.hEstado });
+                if (d.hPrioridad) return alternar('prioridad', d.hPrioridad);
+                if (d.hTecnico) return cambiar({ tecnico: String(F.tecnico) === d.hTecnico ? '' : d.hTecnico });
+                if (d.hIngreso) return cambiar({ ingreso: F.ingreso === d.hIngreso ? '' : d.hIngreso });
+                if ('hGarantia' in d) return cambiar({ garantia: d.hGarantia });
+            });
+            let espera = null;
+            ov.addEventListener('input', e => {
+                const t = e.target.closest('[data-h-texto]');
+                if (!t) return;
+                clearTimeout(espera);
+                espera = setTimeout(() => cambiar({ [t.dataset.hTexto]: t.value.trim() }), 500);
+            });
+            if (!rapidos.length) contar();
+        }
+
+        return { abrir, pintar, abierta: () => !!ov };
+    })();
 
     // ── Buscador de la lista con atajos ──────────────────────────────────────
     // Texto libre → q (RMA, serie, producto, descripción, comentarios). Atajos que se vuelven filtros:
@@ -391,7 +479,7 @@ const Filtros = (() => {
         return { sincronizar };
     })();
 
-    function render() { renderBarra(); renderPanel(); renderAplicados(); Buscador.sincronizar(); }
+    function render() { renderBarra(); renderPanel(); renderAplicados(); Buscador.sincronizar(); if (Hoja.abierta()) Hoja.pintar(); }
 
     // ── Eventos ──────────────────────────────────────────────────────────────
     let _tiempoTexto = null;
@@ -402,6 +490,7 @@ const Filtros = (() => {
         barra.addEventListener('click', async e => {
             if (e.target.closest('[data-filtros-rapidos]')) { menuAbierto = !menuAbierto; renderBarra(); if (menuAbierto) contar(); return; }
             if (e.target.closest('[data-filtros-panel]')) {
+                if (celular()) { menuAbierto = false; await cargarOpciones(); return Hoja.abrir(); }
                 panelAbierto = !panelAbierto; menuAbierto = false; render();
                 if (panelAbierto && !opciones) { await cargarOpciones(); render(); }
                 return;

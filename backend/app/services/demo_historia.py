@@ -139,6 +139,7 @@ def crear(db: Session, admin: models.Usuario, meses: int | None = None, semilla:
                               en_garantia=garantia, descripcion=r.choice(D["fallas"]), estado=models.TicketStatus.NUEVO.value,
                               prioridad="Alta" if cli.tipo_cliente == "empresa" else r.choice(["Normal", "Normal", "Baja"]),
                               tecnico_asignado=tec.id, fecha_creacion=ingreso, fecha_actualizacion=ingreso, demo=True)
+            t.deadline_sla = ingreso + timedelta(hours=P["sla_horas_por_prioridad"].get(t.prioridad, 72))
             db.add(t)
             db.flush()
             n_tickets += 1
