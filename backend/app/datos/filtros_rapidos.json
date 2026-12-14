@@ -1,0 +1,14 @@
+{
+ "_descripcion": "Filtros rápidos de la lista de tickets (menú «Rápidos»). Cada uno usa una condición de services/filtros.py con sus parámetros; se combinan entre sí y con el resto de los filtros. «activo»: si aparece por defecto en el menú.",
+ "filtros": [
+  {"id": "mios", "nombre": "Mis tickets", "color": "#2563eb", "condicion": "tecnico_yo", "activo": true},
+  {"id": "sin_asignar", "nombre": "Sin asignar", "color": "#6b7280", "condicion": "sin_asignar", "activo": true},
+  {"id": "sla_vencido", "nombre": "SLA vencido", "color": "#dc2626", "condicion": "sla_vencido", "activo": true},
+  {"id": "sla_por_vencer", "nombre": "Por vencer", "color": "#d97706", "condicion": "sla_por_vencer", "activo": true},
+  {"id": "presupuesto_sin_respuesta", "nombre": "Presupuesto sin respuesta", "color": "#7c3aed", "condicion": "presupuesto_sin_respuesta", "horas": 48, "activo": true},
+  {"id": "listos_sin_retirar", "nombre": "Listos sin retirar +7 d", "color": "#0891b2", "condicion": "listo_sin_retirar", "dias": 7, "activo": true},
+  {"id": "reingresos", "nombre": "Reingresos", "color": "#be185d", "condicion": "reingreso", "activo": true},
+  {"id": "hoy", "nombre": "Ingresados hoy", "color": "#059669", "condicion": "ingresado_hoy", "activo": true},
+  {"id": "fuera", "nombre": "Fuera del taller", "color": "#c026d3", "condicion": "fuera_del_taller", "activo": false}
+ ]
+}

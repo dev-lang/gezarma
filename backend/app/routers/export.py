@@ -1,6 +1,6 @@
 """
 export.py — CSV and XLSX export endpoints for all four main entities.
-GET /export/{entidad}?formato=csv|xlsx
+GET /export/{entidad}?formato=csv|xlsx   (tickets: acepta los filtros de la lista, ver services/filtros.py)
 entidad: tickets | productos | repuestos | usuarios
          (English aliases accepted: users | products | parts — used by the admin panel)
 """
@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from .. import database, models, auth
+from ..services import filtros
 from ..timeutils import now_local, utc_to_local
 
 
@@ -75,6 +76,7 @@ def _to_csv(headers: list, rows: list) -> str:
 def export_data(
     entidad: str,
     formato: str = Query("csv", pattern="^(csv|xlsx)$"),
+    f: filtros.Filtros = Depends(filtros.desde_query),
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.check_role([
         models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO
@@ -90,9 +92,9 @@ def export_data(
     if entidad == "tickets":
         from sqlalchemy.orm import joinedload
         T = models.Ticket
-        items = (db.query(T).options(joinedload(T.cliente), joinedload(T.tecnico), joinedload(T.origen),
-                                     joinedload(T.relacionado))
-                 .order_by(T.fecha_creacion.desc()).all())
+        q = db.query(T).options(joinedload(T.cliente), joinedload(T.tecnico), joinedload(T.origen),
+                                joinedload(T.relacionado))
+        items = filtros.aplicar(q, db, f, current_user).order_by(T.fecha_creacion.desc()).all()
         headers = ["ID", "RMA", "Producto", "Nº Serie", "Estado", "Prioridad",
                    "Cliente", "Técnico", "Garantía", "Descripción", "Diagnóstico",
                    "Transporte", "Tracking", "Clonado de", "Relacionado con",

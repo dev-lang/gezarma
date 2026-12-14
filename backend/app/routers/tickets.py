@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session, aliased
-from typing import List, Optional
+from typing import List
 
 from .. import database, models, schemas, auth
 from ..timeutils import utcnow, to_utc_naive, iso_utc
-from ..services import email
+from ..services import email, filtros
 from ..services import sla as sla_service
 from ..services import retiro as retiro_service, avisos
 from .. import ajustes
@@ -90,15 +90,16 @@ def get_dashboard_stats(
 # ── Resumen para las tarjetas del listado (todos los roles) ──────────────────
 @router.get("/stats/resumen")
 def resumen(
+    f: filtros.Filtros = Depends(filtros.desde_query),
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.get_current_user)
 ):
     """Totales reales de las tarjetas del listado (antes se contaban solo los
-    tickets de la página cargada). El cliente ve solo los suyos."""
+    tickets de la página cargada). El cliente ve solo los suyos. Acepta los mismos
+    filtros que la lista, salvo el estado: así cada chip de estado cuenta con el
+    resto de los filtros aplicados."""
     T = models.Ticket
-    q = db.query(T.estado, func.count(T.id))
-    if current_user.rol == models.UserRole.CLIENTE:
-        q = q.filter(T.usuario_id == current_user.id)
+    q = filtros.aplicar(db.query(T.estado, func.count(T.id)), db, f.sin("estado"), current_user)
     por_estado = dict(q.group_by(T.estado).all())
     finales = {e.valor for e in db.query(models.TicketStatusConfig).filter_by(es_final=True).all()} \
               or {models.TicketStatus.CERRADO.value, models.TicketStatus.CANCELADO.value}
@@ -111,6 +112,17 @@ def resumen(
         "cerrados": sum(n for e, n in por_estado.items() if e in finales and e != models.TicketStatus.CANCELADO.value),
         "por_estado": por_estado,
     }
+
+# ── Filtros rápidos: cuántos daría cada uno con los demás filtros ───────────
+@router.get("/filtros/rapidos")
+def filtros_rapidos(
+    f: filtros.Filtros = Depends(filtros.desde_query),
+    db: Session = Depends(database.get_db),
+    current_user: models.Usuario = Depends(auth.check_role([
+        models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO
+    ]))
+):
+    return filtros.contar_rapidos(db, f, current_user)
 
 # ── SLA: vencidos o por vencer (panel de alertas del dashboard) ──────────────
 @router.get("/sla/alertas")
@@ -170,13 +182,6 @@ def retiro_pendientes(
     return out
 
 # ── Global search ─────────────────────────────────────────────────────────────
-def _parecido(columna, q: str):
-    """Contiene `q` sin distinguir mayúsculas (igual en SQLite y en PostgreSQL),
-    tomando % y _ como texto y no como comodines."""
-    texto = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return columna.ilike(f"%{texto}%", escape="\\")
-
-
 @router.get("/search/global")
 def global_search(
     q: str = Query(..., max_length=200),
@@ -192,8 +197,8 @@ def global_search(
     if es_cliente:
         union = union & (C.is_internal == False)  # noqa: E712
     coinciden = (select(T.id).outerjoin(C, union)
-                 .where(_parecido(T.numero_rma, q) | _parecido(T.numero_serie, q) | _parecido(T.producto, q)
-                        | _parecido(T.descripcion, q) | _parecido(C.comentario, q)))
+                 .where(filtros.parecido(T.numero_rma, q) | filtros.parecido(T.numero_serie, q) | filtros.parecido(T.producto, q)
+                        | filtros.parecido(T.descripcion, q) | filtros.parecido(C.comentario, q)))
     if es_cliente:
         coinciden = coinciden.where(T.usuario_id == current_user.id)
     tickets = (con_relaciones(db.query(T)).filter(T.id.in_(coinciden))
@@ -203,23 +208,18 @@ def global_search(
 # ── List ──────────────────────────────────────────────────────────────────────
 @router.get("/", response_model=List[schemas.Ticket])
 def list_tickets(
-    status: Optional[str] = None,
-    tecnico_id: Optional[int] = None,
-    usuario_id: Optional[int] = None,
     skip: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=1000),
     orden: str = Query("fecha_desc", pattern="^(fecha|rma|producto|cliente|tecnico|estado|prioridad|dias)_(asc|desc)$"),
+    f: filtros.Filtros = Depends(filtros.desde_query),
     response: Response = None,
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.get_current_user)
 ):
-    """Lista paginada. `orden` = columna_(asc|desc); el total va en el encabezado X-Total-Count."""
+    """Lista paginada con filtros (ver services/filtros.py: estado, tecnico, prioridad, cliente,
+    categoria, producto, garantia, etiqueta, ubicacion, ingreso/desde/hasta, dias_min, q, rapido).
+    `orden` = columna_(asc|desc); el total va en el encabezado X-Total-Count."""
     T = models.Ticket
-    query = con_relaciones(db.query(T))
-    if current_user.rol == models.UserRole.CLIENTE:
-        query = query.filter(T.usuario_id == current_user.id)
-    if status:     query = query.filter(T.estado     == status)
-    if tecnico_id: query = query.filter(T.tecnico_asignado == tecnico_id)
-    if usuario_id: query = query.filter(T.usuario_id == usuario_id)
+    query = filtros.aplicar(con_relaciones(db.query(T)), db, f, current_user)
     if response is not None:
         response.headers["X-Total-Count"] = str(query.order_by(None).count())
     campo, sentido = orden.rsplit("_", 1)
