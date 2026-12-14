@@ -127,6 +127,7 @@ const ui = {
         if (typeof Tiempo !== 'undefined') { Tiempo.chip(); if (isAdmin) Tiempo.panel(); }
         else { document.getElementById('alertas-panel')?.classList.add('hidden'); document.getElementById('parahoy-panel')?.classList.add('hidden'); }
         if (typeof Filtros !== 'undefined') Filtros.iniciar(isTechOrAdmin);
+        if (typeof Vistas !== 'undefined') await Vistas.iniciar(isTechOrAdmin).catch(() => {});
         this.loadTickets();
         if (typeof Kanban !== 'undefined') Kanban.iniciar(isTechOrAdmin);
         if (typeof Documentos !== 'undefined') Documentos.abrirDesdeHash();
@@ -166,6 +167,7 @@ const ui = {
             if (!items.length && L.pagina > 0) { L.pagina = 0; return this.loadTickets(); }
             tbody?.classList.remove('opacity-60');
             this.renderTicketList(items, conFiltros ? Filtros.hayFiltros() : !!L.status);
+            if (conFiltros && typeof Vistas !== 'undefined') Vistas.actualizar();
             this._renderPaginas();
             // Totales reales (no solo los de esta página): las tarjetas, de todo; los chips de estado,
             // con los demás filtros aplicados

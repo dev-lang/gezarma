@@ -88,6 +88,7 @@ class Usuario(Base):
     idioma          = Column(String, nullable=True)
     # Orden, ancho y bloques ocultos del panel de control (JSON; vacío = el predeterminado). Ver services/panel.py
     panel_config    = Column(Text, nullable=True)
+    vista_defecto_id = Column(Integer, nullable=True)     # vista guardada que se abre al entrar a la lista
     demo = Column(Boolean, nullable=False, default=False, server_default="0")   # datos de ejemplo del setup (se borran juntos)
 
     tickets_creados   = relationship("Ticket", back_populates="cliente",  foreign_keys="Ticket.usuario_id")
@@ -730,3 +731,19 @@ class LoginAttempt(Base):
     username   = Column(String, index=True)
     fecha      = Column(DateTime, default=utcnow)
     exitoso    = Column(Boolean, default=False)
+
+
+class VistaGuardada(Base):
+    """Filtros, búsqueda y orden de la lista de tickets guardados con un nombre (pestañas de la
+    lista). Las compartidas las ve todo el taller y solo un administrador las cambia o borra."""
+    __tablename__ = "vistas_guardadas"
+    id         = Column(Integer, primary_key=True, index=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=False, index=True)
+    nombre     = Column(String(60), nullable=False)
+    filtros    = Column(JSON, nullable=False, default=dict)       # los parámetros de services/filtros.py
+    orden      = Column(String(30), nullable=False, default="fecha_desc", server_default="fecha_desc")
+    compartida = Column(Boolean, nullable=False, default=False, server_default="0", index=True)
+    posicion   = Column(Integer, nullable=False, default=0, server_default="0")
+    fecha_creacion      = Column(DateTime, default=utcnow)
+    fecha_actualizacion = Column(DateTime, default=utcnow, onupdate=utcnow)
+    autor = relationship("Usuario")

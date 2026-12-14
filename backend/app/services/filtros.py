@@ -119,7 +119,31 @@ def _fecha(params, nombre) -> Optional[date]:
 
 def desde_query(request: Request) -> Filtros:
     """Dependencia de FastAPI: los filtros que vienen en la URL."""
-    p = request.query_params
+    return desde_params(request.query_params)
+
+
+CAMPOS_URL = ("estado", "tecnico", "prioridad", "cliente", "cliente_id", "categoria", "producto", "garantia",
+              "etiqueta", "ubicacion", "ingreso", "desde", "hasta", "dias_min", "q", "rapido")
+
+
+def normalizar(d: dict) -> dict:
+    """Filtros guardados (vistas): solo los campos conocidos, como texto, y validados igual que en la URL."""
+    from starlette.datastructures import QueryParams
+    if not isinstance(d, dict):
+        raise HTTPException(400, "Los filtros tienen que ser un objeto.")
+    out = {}
+    for k, v in d.items():
+        if k not in CAMPOS_URL or v in (None, "", []):
+            continue
+        v = ",".join(str(x) for x in v) if isinstance(v, list) else str(v)
+        if len(v) > 500:
+            raise HTTPException(400, f"El filtro «{k}» es demasiado largo.")
+        out[k] = v
+    desde_params(QueryParams(out))          # valida (400 si algo no corresponde)
+    return out
+
+
+def desde_params(p) -> Filtros:
     tecnico = []
     for v in _lista(p, "tecnico", "tecnico_id"):
         tecnico.append(v if v in ("yo", "ninguno") else _entero(v, "tecnico"))

@@ -227,7 +227,7 @@ const Filtros = (() => {
             const f = d => d ? new Date(d + 'T12:00').toLocaleDateString(I18N.locale) : '…';
             out.push({ quitar: { desde: '', hasta: '' }, campo: 'Ingreso', texto: `${f(F.desde)} – ${f(F.hasta)}` });
         }
-        if (F.dias_min) out.push({ quitar: { dias_min: '' }, campo: 'Días en el taller', texto: I18N.t('más de {0}', F.dias_min) });
+        if (F.dias_min) out.push({ quitar: { dias_min: '' }, campo: 'Días en el taller', texto: I18N.t('más de {0} días', F.dias_min) });
         if (F.ubicacion) out.push({ quitar: { ubicacion: '' }, campo: 'Ubicación', texto: (o.ubicaciones.find(u => String(u.id) === String(F.ubicacion)) || {}).ruta || `#${F.ubicacion}` });
         if (F.etiqueta) out.push({ quitar: { etiqueta: '' }, campo: 'Etiqueta', texto: (o.etiquetas.find(e => String(e.id) === String(F.etiqueta)) || {}).nombre || `#${F.etiqueta}` });
         return out;
@@ -243,7 +243,7 @@ const Filtros = (() => {
         el.classList.toggle('flex', ver);
         if (!ver) { el.innerHTML = ''; return; }
         const cuenta = totalFiltrado != null && totalGeneral != null
-            ? `<span class="text-sm text-gray-600 tabular-nums ml-1">${esc(I18N.t('{0} de {1}', totalFiltrado, totalGeneral))}</span>` : '';
+            ? `<span class="text-sm text-gray-600 tabular-nums ml-1">${esc(I18N.t('{0} de {1} tickets', totalFiltrado, totalGeneral))}</span>` : '';
         el.innerHTML = _chips.map((c, i) => c.rapido
             ? `<span class="inline-flex items-center gap-1.5 h-7 pl-2.5 pr-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-900">
                 <span class="w-2 h-2 rounded-full" style="background:${esc(c.color)}"></span>${esc(c.texto)}
@@ -323,6 +323,25 @@ const Filtros = (() => {
         });
     }
 
+    /** Pone todos los filtros de una vez (una vista guardada). `cargar: false` = sin recargar la lista. */
+    function aplicarTodo(guardados, orden, { cargar = true } = {}) {
+        F = desdeTexto(new URLSearchParams(guardados || {}));
+        conFechas = !!(F.desde || F.hasta);
+        if (orden) ui._lista.orden = orden;
+        guardar();
+        render();
+        if (!cargar) return;
+        ui._lista.pagina = 0;
+        ui.loadTickets();
+        if (typeof Kanban !== 'undefined' && Kanban.visible?.()) Kanban.cargar();
+    }
+
+    /** Textos de lo aplicado (para el resumen de «Guardar vista»). */
+    function resumen() {
+        return chips().map(c => c.rapido ? c.texto : `${I18N.t(c.campo)}: ${c.texto}`)
+            .concat(F.estado ? [`${I18N.t('Estado')}: ${I18N.t(F.estado)}`] : []);
+    }
+
     function iniciar(esTaller) {
         activo = !!esTaller;
         if (activo) { restaurar(); conectar(); cargarOpciones().then(() => renderAplicados()); }
@@ -331,7 +350,8 @@ const Filtros = (() => {
     }
 
     return {
-        iniciar, params, hayFiltros, actualizarTotales,
+        iniciar, params, hayFiltros, actualizarTotales, aplicarTodo, resumen,
+        hayHash: () => location.hash.startsWith('#lista?'),
         estado: () => F.estado,
         ponerEstado: e => cambiar({ estado: e || '' }),
         limpiar,
