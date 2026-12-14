@@ -243,9 +243,10 @@ const api = {
     deleteStockMovimiento(id)       { return this.request(`stock/history/${id}`, { method: "DELETE" }); },
 
     // ── Exports (Feature 2) ───────────────────────────────────────────────────
-    async downloadExport(tipo, formato = "csv") {
+    async downloadExport(tipo, formato = "csv", filtros = {}) {
         const token = localStorage.getItem("token");
-        const res   = await fetch(`${this.baseUrl}export/${tipo}?formato=${formato}`, {
+        const qs    = new URLSearchParams({ ...filtros, formato });
+        const res   = await fetch(`${this.baseUrl}export/${tipo}?${qs}`, {
             headers: { "Authorization": `Bearer ${token}` }
         });
         if (!res.ok) throw new Error("Error al exportar");

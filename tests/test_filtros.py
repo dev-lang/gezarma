@@ -112,3 +112,15 @@ def test_exportar_con_filtros(client, admin, make_user, make_ticket):
     assert r.status_code == 200
     filas = [l for l in r.text.splitlines()[1:] if l.strip()]
     assert len(filas) == 1 and f"{marca}-0" in filas[0]
+
+
+def test_opciones_del_panel(client, admin, make_user):
+    _, tec = make_user("tecnico")
+    cli_h, _ = make_user("cliente")
+    r = client.get("/tickets/filtros/opciones", headers=admin)
+    assert r.status_code == 200
+    o = r.json()
+    assert any(t["id"] == tec["id"] for t in o["tecnicos"])
+    assert o["prioridades"][0] == "Urgente" and "30d" in o["ingresos"]
+    assert {"categorias", "etiquetas", "ubicaciones"} <= set(o)
+    assert client.get("/tickets/filtros/opciones", headers=cli_h).status_code == 403

@@ -516,7 +516,10 @@ const app = {
         document.addEventListener('vacio:limpiar', e => {
             const en = id => e.target.closest(`#${id}`);
             const vaciar = ids => ids.forEach(id => { const c = document.getElementById(id); if (c) c.value = ''; });
-            if (en('ticket-list-body'))        ui.loadTickets({ status: '' });
+            if (en('ticket-list-body')) {
+                if (typeof Filtros !== 'undefined' && ui._esTaller()) Filtros.limpiar(true);
+                else ui.loadTickets({ status: '' });
+            }
             if (en('product-list-body'))       { vaciar(['product-search-input', 'product-filter-categoria']); ui.filterProducts(); }
             if (en('admin-product-list-body')) { vaciar(['admin-product-search', 'admin-product-filter-cat']); ui.adminRenderProducts(); }
             if (en('admin-user-list-body'))    { vaciar(['admin-user-filter-rol', 'admin-user-filter-activo']); ui.adminRenderUsers(); }

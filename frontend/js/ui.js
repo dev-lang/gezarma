@@ -126,6 +126,7 @@ const ui = {
         if (user.role === 'cliente' && typeof Portal !== 'undefined') Portal.cargar();
         if (typeof Tiempo !== 'undefined') { Tiempo.chip(); if (isAdmin) Tiempo.panel(); }
         else { document.getElementById('alertas-panel')?.classList.add('hidden'); document.getElementById('parahoy-panel')?.classList.add('hidden'); }
+        if (typeof Filtros !== 'undefined') Filtros.iniciar(isTechOrAdmin);
         this.loadTickets();
         if (typeof Kanban !== 'undefined') Kanban.iniciar(isTechOrAdmin);
         if (typeof Documentos !== 'undefined') Documentos.abrirDesdeHash();
@@ -138,6 +139,8 @@ const ui = {
     _lista: { status: '', orden: 'fecha_desc', pagina: 0, porPagina: 50, total: 0 },
     _estadosOrden: null,
 
+    _esTaller() { return ['administrador', 'tecnico'].includes(auth.getUser()?.role); },
+
     _columnasLista() {
         return ['administrador', 'tecnico'].includes(auth.getUser()?.role) ? components.COLS_TALLER : components.COLS_CLIENTE;
     },
@@ -145,6 +148,8 @@ const ui = {
     async loadTickets(filters) {
         const L = this._lista;
         if (filters && 'status' in filters) { L.status = filters.status || ''; L.pagina = 0; }
+        const conFiltros = typeof Filtros !== 'undefined' && this._esTaller();
+        if (conFiltros) L.status = Filtros.estado();
         const cols = this._columnasLista();
         this._bindLista();
         const head = document.getElementById('ticket-list-head');
@@ -154,16 +159,25 @@ const ui = {
         else skeleton.tableRows('ticket-list-body', 6, cols.length);
         document.querySelectorAll('[data-stat]:empty').forEach(el => { el.innerHTML = skeleton.tarjeta(); });
         try {
-            const params = { skip: L.pagina * L.porPagina, limit: L.porPagina, orden: L.orden };
-            if (L.status) params.status = L.status;
+            const filtros = conFiltros ? Filtros.params() : (L.status ? { estado: L.status } : {});
+            const params = { skip: L.pagina * L.porPagina, limit: L.porPagina, orden: L.orden, ...filtros };
             const { items, total } = await api.getTicketsPagina(params);
             L.total = total;
             if (!items.length && L.pagina > 0) { L.pagina = 0; return this.loadTickets(); }
             tbody?.classList.remove('opacity-60');
-            this.renderTicketList(items, !!L.status);
+            this.renderTicketList(items, conFiltros ? Filtros.hayFiltros() : !!L.status);
             this._renderPaginas();
-            // Totales reales (no solo los de esta página) y contadores de los filtros
-            api.request('tickets/stats/resumen').then(r => { this.renderStats(r); this._renderChips(r); }).catch(() => {});
+            // Totales reales (no solo los de esta página): las tarjetas, de todo; los chips de estado,
+            // con los demás filtros aplicados
+            const sinEstado = { ...filtros }; delete sinEstado.estado;
+            const conOtros = Object.keys(sinEstado).length > 0;
+            Promise.all([api.request('tickets/stats/resumen'),
+                         conOtros ? api.request('tickets/stats/resumen?' + new URLSearchParams(sinEstado)) : null])
+                .then(([todo, filtrado]) => {
+                    this.renderStats(todo);
+                    this._renderChips(filtrado || todo);
+                    if (conFiltros) Filtros.actualizarTotales(total, todo.total);
+                }).catch(() => {});
         } catch (err) {
             toast.error('Error al cargar los tickets.');
             console.error(err);
@@ -239,7 +253,9 @@ const ui = {
         });
         document.getElementById('ticket-chips')?.addEventListener('click', e => {
             const b = e.target.closest('[data-estado]');
-            if (b) this.loadTickets({ status: b.dataset.estado });
+            if (!b) return;
+            if (typeof Filtros !== 'undefined' && this._esTaller()) Filtros.ponerEstado(b.dataset.estado);
+            else this.loadTickets({ status: b.dataset.estado });
         });
         wrap.addEventListener('click', e => {
             const orden = e.target.closest('[data-orden]');

@@ -124,6 +124,16 @@ def filtros_rapidos(
 ):
     return filtros.contar_rapidos(db, f, current_user)
 
+@router.get("/filtros/opciones")
+def filtros_opciones(
+    db: Session = Depends(database.get_db),
+    current_user: models.Usuario = Depends(auth.check_role([
+        models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO
+    ]))
+):
+    """Técnicos, prioridades, categorías, etiquetas y ubicaciones para el panel de filtros."""
+    return filtros.opciones(db)
+
 # ── SLA: vencidos o por vencer (panel de alertas del dashboard) ──────────────
 @router.get("/sla/alertas")
 def sla_alertas(

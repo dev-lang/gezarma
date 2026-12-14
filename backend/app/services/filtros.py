@@ -319,3 +319,22 @@ def contar_rapidos(db: Session, f: Filtros, usuario: models.Usuario) -> list:
     fila = q.one()
     return [{"id": d["id"], "nombre": d["nombre"], "color": d["color"], "activo": d.get("activo", True),
              "n": int(n or 0)} for d, n in zip(defs, fila)]
+
+
+def opciones(db: Session) -> dict:
+    """Lo que ofrece el panel de filtros: técnicos (y administradores con tickets), categorías
+    de producto, etiquetas y ubicaciones activas."""
+    from . import ubicaciones
+    from ..schemas import PRIORIDADES
+    U, P, T = models.Usuario, models.Producto, models.Ticket
+    con_tickets = select(T.tecnico_asignado).where(T.tecnico_asignado.isnot(None))
+    tecnicos = (db.query(U.id, U.nombre)
+                .filter(or_(and_(U.rol == models.UserRole.TECNICO, U.activo == True), U.id.in_(con_tickets)))  # noqa: E712
+                .order_by(func.lower(U.nombre)).all())
+    categorias = [c for (c,) in db.query(P.categoria).filter(P.categoria.isnot(None), P.categoria != "")
+                  .distinct().order_by(P.categoria).all()]
+    etiquetas = db.query(models.Tag.id, models.Tag.nombre, models.Tag.color).order_by(func.lower(models.Tag.nombre)).all()
+    ubics = [{"id": u["id"], "ruta": u["ruta"]} for u in ubicaciones.lista(db) if u["activa"]]
+    return {"tecnicos": [{"id": i, "nombre": n} for i, n in tecnicos], "prioridades": list(reversed(PRIORIDADES)),
+            "categorias": categorias, "etiquetas": [{"id": i, "nombre": n, "color": c} for i, n, c in etiquetas],
+            "ubicaciones": ubics, "ingresos": list(INGRESOS)}

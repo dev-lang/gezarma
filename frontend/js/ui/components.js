@@ -170,7 +170,7 @@ const components = (() => {
     // ── Ticket table empty state ─────────────────────────────────────────────
     function ticketEmptyState(filtered = false) {
         if (filtered) {
-            return vacioFila(8, { icono: 'buscar', titulo: 'Sin resultados para ese filtro', texto: 'Probá con otro estado o limpiá el filtro.',
+            return vacioFila(8, { icono: 'buscar', titulo: 'Sin resultados para ese filtro', texto: 'Probá con otro estado o limpiá los filtros.',
                                   acciones: [{ texto: 'Ver todos los tickets', limpiar: true }] });
         }
         const rol = auth.getUser()?.role || '';

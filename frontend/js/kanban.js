@@ -107,7 +107,7 @@ const Kanban = (() => {
         const cont = document.getElementById('kanban-board');
         if (cont) cont.innerHTML = '<p class="text-gray-400 italic text-sm p-4">Cargando tablero…</p>';
         try {
-            const [estados, tickets] = await Promise.all([api.getEstadosConfig(), api.getTickets({ limit: 1000 })]);
+            const [estados, tickets] = await Promise.all([api.getEstadosConfig(), api.getTickets({ limit: 1000, ...(typeof Filtros !== 'undefined' ? Filtros.params({ sin: ['estado'] }) : {}) })]);
             _estados = estados.filter(e => e.activo).sort((a, b) => a.orden - b.orden);
             // Tickets con un estado que ya no está activo: se muestran igual, en su propia columna
             const conocidos = new Set(_estados.map(e => e.valor));
@@ -126,7 +126,9 @@ const Kanban = (() => {
         const tablero = v === 'tablero';
         document.getElementById('kanban-wrap')?.classList.toggle('hidden', !tablero);
         document.getElementById('ticket-list-wrap')?.classList.toggle('hidden', tablero);
-        document.getElementById('ticket-filters')?.classList.toggle('hidden', tablero);
+        // En el tablero los estados son las columnas: quedan los rápidos y el panel de filtros
+        document.getElementById('ticket-chips')?.classList.toggle('hidden', tablero);
+        document.getElementById('ticket-densidad')?.classList.toggle('hidden', tablero);
         document.querySelectorAll('[data-vista]').forEach(b => {
             const activo = b.dataset.vista === v;
             b.classList.toggle('bg-white', activo);
@@ -145,6 +147,8 @@ const Kanban = (() => {
         mostrar(esTaller ? vista() : 'lista');
     }
 
-    return { iniciar, cargar, mostrar };
+    const visible = () => !document.getElementById('kanban-wrap')?.classList.contains('hidden');
+
+    return { iniciar, cargar, mostrar, visible };
 })();
 window.Kanban = Kanban;

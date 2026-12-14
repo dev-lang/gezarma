@@ -88,19 +88,24 @@
             <button type="button" data-vista="tablero" class="px-4 py-1.5 rounded-md text-sm font-semibold transition inline-flex items-center gap-1.5"><i data-icono="tablero" class="w-4 h-4"></i> Tablero</button>
         </div>
 
-        <!-- Kanban -->
-        <div id="kanban-wrap" class="hidden mb-6">
-            <p class="text-xs text-gray-400 mb-2">Arrastrá una tarjeta a otra columna para cambiarle el estado. Click para abrir el ticket.</p>
-            <div id="kanban-board" class="flex gap-3 overflow-x-auto pb-3"></div>
-        </div>
-
         <!-- Lista de tickets: estados con contador (filtran al instante), orden por columna, páginas (js/ui.js → loadTickets) -->
         <div id="ticket-filters" class="flex flex-wrap items-center gap-2 mb-3">
             <div id="ticket-chips" class="flex flex-wrap items-center gap-1.5 min-w-0" role="group" aria-label="Filtrar por estado"></div>
+            <!-- Rápidos y panel de filtros (solo taller; js/filtros.js) -->
+            <div id="filtros-barra" class="hidden items-center gap-2"></div>
             <button type="button" id="ticket-densidad" aria-pressed="false" title="Ver más filas en pantalla"
                 class="ml-auto inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-800 border border-gray-200 bg-white rounded-lg px-3 py-1.5 transition">
                 <i data-icono="lista" class="w-4 h-4"></i><span>Vista compacta</span>
             </button>
+        </div>
+
+        <div id="filtros-panel" class="hidden mb-3"></div>
+        <div id="filtros-aplicados" class="hidden flex-wrap items-center gap-2 mb-3" aria-live="polite"></div>
+
+        <!-- Kanban -->
+        <div id="kanban-wrap" class="hidden mb-6">
+            <p class="text-xs text-gray-400 mb-2">Arrastrá una tarjeta a otra columna para cambiarle el estado. Click para abrir el ticket.</p>
+            <div id="kanban-board" class="flex gap-3 overflow-x-auto pb-3"></div>
         </div>
 
         <!-- Ticket Table -->

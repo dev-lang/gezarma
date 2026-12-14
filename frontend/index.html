@@ -170,8 +170,10 @@
         #ticket-tabla.compacta td { padding-top: .45rem; padding-bottom: .45rem; }
         #ticket-tabla.compacta td .t-sub { display: none; }
         @media (max-width: 639px) {
-            #ticket-filters { flex-wrap: nowrap; }
-            #ticket-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
+            /* estados en su renglón (se deslizan de costado); abajo, Rápidos · Filtros y la densidad */
+            #ticket-filters { flex-wrap: wrap; }
+            #filtros-barra { flex: 1 1 auto; }
+            #ticket-chips { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
             #ticket-chips > * { flex-shrink: 0; }
             #ticket-densidad span { display: none; }
             #ticket-tabla { min-width: 0; }
@@ -344,6 +346,7 @@
     <script src="js/proveedores.js"></script>
     <script src="js/cotizaciones.js"></script>
     <script src="js/bi.js"></script>
+    <script src="js/filtros.js"></script>
     <script src="js/kanban.js"></script>
     <script src="js/adjuntos.js"></script>
     <script src="js/busqueda.js"></script>
