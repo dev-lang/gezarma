@@ -83,9 +83,13 @@
     <!-- Tickets: lista o tablero (no se puede ocultar) -->
     <div id="panel-tickets" data-bloque="tickets" class="min-w-0">
         <!-- Lista / Tablero (solo taller; frontend/js/kanban.js) -->
-        <div id="vista-selector" class="hidden items-center gap-1 bg-gray-200 rounded-lg p-1 w-fit mb-4">
+        <div class="flex flex-wrap items-center gap-3 mb-4">
+        <div id="vista-selector" class="hidden items-center gap-1 bg-gray-200 rounded-lg p-1 w-fit">
             <button type="button" data-vista="lista" class="px-4 py-1.5 rounded-md text-sm font-semibold transition inline-flex items-center gap-1.5"><i data-icono="lista" class="w-4 h-4"></i> Lista</button>
             <button type="button" data-vista="tablero" class="px-4 py-1.5 rounded-md text-sm font-semibold transition inline-flex items-center gap-1.5"><i data-icono="tablero" class="w-4 h-4"></i> Tablero</button>
+        </div>
+        <!-- Buscador de la lista con atajos (solo taller; js/filtros.js) -->
+        <div id="filtros-buscar" class="hidden relative flex-1 min-w-[16rem] max-w-xl"></div>
         </div>
 
         <!-- Lista de tickets: estados con contador (filtran al instante), orden por columna, páginas (js/ui.js → loadTickets) -->

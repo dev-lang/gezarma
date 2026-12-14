@@ -19,9 +19,9 @@ const Filtros = (() => {
     const CLAVE = 'gezarma-filtros';
     const LISTAS = ['prioridad', 'rapido'];
     const CAMPOS = ['estado', 'tecnico', 'prioridad', 'cliente', 'categoria', 'producto', 'garantia', 'etiqueta',
-                    'ubicacion', 'ingreso', 'desde', 'hasta', 'dias_min', 'rapido'];
+                    'ubicacion', 'ingreso', 'desde', 'hasta', 'dias_min', 'rapido', 'q'];
     const vacio = () => ({ estado: '', tecnico: '', prioridad: [], cliente: '', categoria: '', producto: '', garantia: '',
-                           etiqueta: '', ubicacion: '', ingreso: '', desde: '', hasta: '', dias_min: '', rapido: [] });
+                           etiqueta: '', ubicacion: '', ingreso: '', desde: '', hasta: '', dias_min: '', rapido: [], q: '' });
     let F = vacio();
     let activo = false;              // solo el taller (el cliente ve sus tickets sin estos filtros)
     let opciones = null, rapidos = [], menuAbierto = false, panelAbierto = false, conFechas = false;
@@ -38,7 +38,7 @@ const Filtros = (() => {
         return p;
     }
     const hayFiltros = () => Object.keys(params()).length > 0;
-    const cantidadPanel = () => Object.keys(params({ sin: ['estado', 'rapido'] }))
+    const cantidadPanel = () => Object.keys(params({ sin: ['estado', 'rapido', 'q'] }))
         .filter(k => !(k === 'hasta' && F.desde)).length;      // desde + hasta cuentan como uno
 
     function desdeTexto(qs) {
@@ -238,7 +238,7 @@ const Filtros = (() => {
         const el = $('filtros-aplicados');
         if (!el) return;
         _chips = activo ? chips() : [];
-        const ver = _chips.length > 0;
+        const ver = _chips.length > 0 || (activo && !!F.q);
         el.classList.toggle('hidden', !ver);
         el.classList.toggle('flex', ver);
         if (!ver) { el.innerHTML = ''; return; }
@@ -257,7 +257,141 @@ const Filtros = (() => {
                <button type="button" data-exportar="xlsx" class="text-sm text-gray-600 hover:text-gray-900 inline-flex items-center gap-1 px-1.5">${icono('descargar', 'w-4 h-4')}${T('Exportar lo filtrado')}</button>`;
     }
 
-    function render() { renderBarra(); renderPanel(); renderAplicados(); }
+
+    // ── Buscador de la lista con atajos ──────────────────────────────────────
+    // Texto libre → q (RMA, serie, producto, descripción, comentarios). Atajos que se vuelven filtros:
+    //   @nombre → técnico · #urgente/#alta/… → prioridad · #etiqueta · estado:reparado · cliente:gómez
+    //   serie:ABC / rma:0012 → texto · >7d → más de 7 días en el taller
+    const Buscador = (() => {
+        const norm = x => (x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        let input = null, caja = null, sugerencias = [], sel = 0, espera = null;
+        const AYUDA = [['@', 'técnico'], ['#', 'prioridad o etiqueta'], ['estado:', 'estado'], ['cliente:', 'cliente'],
+                       ['serie:', 'número de serie'], ['>7d', 'más de 7 días en el taller']];
+
+        function token() {
+            const pos = input.selectionStart ?? input.value.length;
+            const antes = input.value.slice(0, pos);
+            const m = antes.match(/(\S+)$/);
+            return m ? { texto: m[1], ini: pos - m[1].length, fin: pos } : null;
+        }
+
+        function opcionesDe(tk) {
+            if (!tk) return [];
+            const o = opciones || { tecnicos: [], prioridades: [], etiquetas: [] };
+            const t = tk.texto, low = norm(t);
+            if (t.startsWith('@')) {
+                const q = norm(t.slice(1));
+                return [['yo', I18N.t('Yo')], ['ninguno', I18N.t('Sin asignar')], ...o.tecnicos.map(x => [String(x.id), x.nombre])]
+                    .filter(([, n]) => norm(n).includes(q)).slice(0, 6)
+                    .map(([v, n]) => ({ texto: n, tipo: I18N.t('Técnico'), aplicar: { tecnico: v } }));
+            }
+            if (t.startsWith('#')) {
+                const q = norm(t.slice(1));
+                return [...o.prioridades.filter(p => norm(p).startsWith(q) || norm(I18N.t(p)).startsWith(q))
+                            .map(p => ({ texto: I18N.t(p), tipo: I18N.t('Prioridad'), aplicar: { prioridad: [...new Set([...F.prioridad, p])] } })),
+                        ...o.etiquetas.filter(e => norm(e.nombre).includes(q))
+                            .map(e => ({ texto: e.nombre, tipo: I18N.t('Etiqueta'), aplicar: { etiqueta: String(e.id) } }))].slice(0, 6);
+            }
+            if (low.startsWith('estado:')) {
+                const q = norm(t.slice(7));
+                return (ui._estadosOrden || []).filter(e => norm(e).includes(q) || norm(I18N.t(e)).includes(q)).slice(0, 6)
+                    .map(e => ({ texto: I18N.t(e), tipo: I18N.t('Estado'), aplicar: { estado: e } }));
+            }
+            if (low.startsWith('cliente:') && t.length > 8)
+                return [{ texto: t.slice(8), tipo: I18N.t('Cliente'), aplicar: { cliente: t.slice(8) } }];
+            const dias = low.match(/^>(\d{1,4})d?$/);
+            if (dias) return [{ texto: I18N.t('más de {0} días', dias[1]), tipo: I18N.t('Días en el taller'), aplicar: { dias_min: dias[1] } }];
+            return [];
+        }
+
+        /** El texto libre (sin atajos; serie: y rma: se buscan como texto). */
+        function textoLibre() {
+            return input.value.split(/\s+/).filter(Boolean)
+                .map(w => w.replace(/^(serie|rma):/i, ''))
+                .filter(w => w && !/^[@#]/.test(w) && !/^(estado|cliente):/i.test(w) && !/^>\d+d?$/i.test(w))
+                .join(' ');
+        }
+
+        function pintar() {
+            const tk = token();
+            sugerencias = opcionesDe(tk);
+            if (sel >= sugerencias.length) sel = 0;
+            const ayuda = !input.value.trim();
+            if (!sugerencias.length && !ayuda) { caja.classList.add('hidden'); input.setAttribute('aria-expanded', 'false'); return; }
+            caja.innerHTML = sugerencias.length
+                ? sugerencias.map((x, i) => `<button type="button" role="option" data-sug="${i}" aria-selected="${i === sel}"
+                    class="w-full flex items-center gap-2.5 min-h-[38px] px-2.5 rounded-lg text-sm text-left ${i === sel ? 'bg-blue-50' : 'hover:bg-gray-50'}">
+                    <span class="flex-1 min-w-0 truncate"><b class="font-semibold">${esc(x.texto)}</b></span>
+                    <span class="text-xs text-gray-500">${esc(I18N.t('filtro «{0}»', x.tipo))}</span>
+                    ${i === sel ? '<kbd class="text-[11px] font-mono bg-gray-100 border border-gray-300 rounded px-1">Enter</kbd>' : ''}</button>`).join('')
+                : `<p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider px-2.5 pt-1.5 pb-1">${T('Atajos (opcionales: el texto libre busca igual)')}</p>
+                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-3 px-1 pb-1">${AYUDA.map(([k, d]) => `<button type="button" data-atajo="${esc(k)}"
+                    class="flex items-center gap-2 min-h-[34px] px-1.5 rounded-lg text-sm text-left hover:bg-gray-50">
+                    <kbd class="text-xs font-mono bg-gray-100 border border-gray-300 rounded px-1.5">${esc(k)}</kbd><span class="text-gray-700">${T(d)}</span></button>`).join('')}</div>`;
+            caja.classList.remove('hidden');
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function aplicarSugerencia(i) {
+            const x = sugerencias[i], tk = token();
+            if (!x || !tk) return;
+            input.value = (input.value.slice(0, tk.ini) + input.value.slice(tk.fin)).replace(/\s+/g, ' ').trimStart();
+            caja.classList.add('hidden');
+            cambiar({ ...x.aplicar, q: textoLibre() });
+            input.focus();
+        }
+
+        function conectar() {
+            const cont = $('filtros-buscar');
+            if (!cont || cont.dataset.conectado) return;
+            cont.dataset.conectado = '1';
+            cont.innerHTML = `<label class="relative flex items-center">
+                    <span class="absolute left-3 text-gray-500 pointer-events-none">${icono('buscar', 'w-4 h-4')}</span>
+                    <input type="search" id="lista-buscar" role="combobox" aria-expanded="false" aria-controls="lista-buscar-sug" autocomplete="off"
+                        placeholder="${T('Buscar en la lista… @técnico, #urgente, cliente:')}" aria-label="${T('Buscar en la lista')}"
+                        class="h-10 w-full pl-9 pr-3 border border-gray-300 rounded-xl bg-white text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none">
+                </label>
+                <div id="lista-buscar-sug" role="listbox" class="hidden absolute z-30 left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg p-1.5"></div>`;
+            input = $('lista-buscar'); caja = $('lista-buscar-sug');
+            input.value = F.q;
+            input.addEventListener('focus', () => { cargarOpciones().then(pintar); });
+            input.addEventListener('input', () => {
+                sel = 0; pintar();
+                clearTimeout(espera);
+                espera = setTimeout(() => { const q = textoLibre(); if (q !== F.q) cambiar({ q }); }, 400);
+            });
+            input.addEventListener('keydown', e => {
+                if (e.key === 'ArrowDown' && sugerencias.length) { e.preventDefault(); sel = (sel + 1) % sugerencias.length; pintar(); }
+                else if (e.key === 'ArrowUp' && sugerencias.length) { e.preventDefault(); sel = (sel - 1 + sugerencias.length) % sugerencias.length; pintar(); }
+                else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (sugerencias.length && !caja.classList.contains('hidden')) aplicarSugerencia(sel);
+                    else { clearTimeout(espera); cambiar({ q: textoLibre() }); }
+                } else if (e.key === 'Escape') caja.classList.add('hidden');
+            });
+            caja.addEventListener('mousedown', e => e.preventDefault());       // no pierde el foco al elegir
+            caja.addEventListener('click', e => {
+                const b = e.target.closest('[data-sug]');
+                if (b) return aplicarSugerencia(+b.dataset.sug);
+                const a = e.target.closest('[data-atajo]');
+                if (a) { input.value = a.dataset.atajo === '>7d' ? '>7d ' : a.dataset.atajo; input.focus(); pintar(); }
+            });
+            input.addEventListener('blur', () => setTimeout(() => caja.classList.add('hidden'), 120));
+        }
+
+        function sincronizar() {
+            const cont = $('filtros-buscar');
+            if (!cont) return;
+            cont.classList.toggle('hidden', !activo);
+            if (!activo) return;
+            conectar();
+            if (input && document.activeElement !== input && textoLibre() !== F.q) input.value = F.q;
+        }
+
+        return { sincronizar };
+    })();
+
+    function render() { renderBarra(); renderPanel(); renderAplicados(); Buscador.sincronizar(); }
 
     // ── Eventos ──────────────────────────────────────────────────────────────
     let _tiempoTexto = null;
@@ -339,7 +473,8 @@ const Filtros = (() => {
     /** Textos de lo aplicado (para el resumen de «Guardar vista»). */
     function resumen() {
         return chips().map(c => c.rapido ? c.texto : `${I18N.t(c.campo)}: ${c.texto}`)
-            .concat(F.estado ? [`${I18N.t('Estado')}: ${I18N.t(F.estado)}`] : []);
+            .concat(F.estado ? [`${I18N.t('Estado')}: ${I18N.t(F.estado)}`] : [])
+            .concat(F.q ? [`${I18N.t('Texto')}: «${F.q}»`] : []);
     }
 
     function iniciar(esTaller) {
