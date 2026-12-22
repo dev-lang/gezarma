@@ -9,7 +9,7 @@ Los datos de ejemplo de cada rubro (productos, repuestos y fallas) están en
 datos_demo/base.json.
 """
 
-# Plantillas de diagnóstico que trae una instalación nueva (main.seed_data).
+# Plantillas de diagnóstico que trae una instalación nueva (services/semilla.py).
 # Si el taller no eligió Computación y siguen sin tocar, el setup las quita.
 SEMILLA_PLANTILLAS = [
     ("No enciende",  "No enciende. Se verificó fuente de alimentación y placa base. Sin tensión en conector de batería."),
@@ -21,7 +21,7 @@ SEMILLA_PLANTILLAS = [
     ("Sin falla",    "Equipo revisado. No se detectaron fallas de hardware. Se realizó reinstalación de sistema operativo y actualización de drivers."),
 ]
 
-# Estados que algunos rubros suman: (color, orden). Los de siempre ya están en main.seed_data.
+# Estados que algunos rubros suman: (color, orden). Los de siempre ya están en services/semilla.py.
 ESTADOS_EXTRA = {
     "Respaldo de datos": ("#0891b2", 4),
     "En prueba":         ("#65a30d", 6),

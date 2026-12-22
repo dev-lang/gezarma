@@ -47,3 +47,41 @@ def test_cliente_solo_aprueba_o_rechaza(client, ticket_con_presupuesto):
     assert client.patch(url, headers=a, json={"estado": "borrador"}).status_code == 403
     r = client.patch(url, headers=a, json={"estado": "aprobado"})
     assert r.status_code == 200 and r.json()["ganancia"] is None
+
+
+# ── El servicio, sin pasar por HTTP ───────────────────────────────────────────
+
+def test_servicio_estadisticas_coinciden_con_el_endpoint(client, admin, ticket_con_presupuesto):
+    from backend.app.database import SessionLocal
+    from backend.app.services import presupuestos
+    _, tid = ticket_con_presupuesto
+    with SessionLocal() as db:
+        antes = presupuestos.estadisticas_financieras(db)
+    r = client.patch(f"/budget/tickets/{tid}/presupuesto/estado", headers=admin, json={"estado": "aprobado"})
+    assert r.status_code == 200
+    with SessionLocal() as db:
+        despues = presupuestos.estadisticas_financieras(db)
+    assert despues["tickets_con_presupuesto"] == antes["tickets_con_presupuesto"] + 1
+    assert round(despues["ingreso_total"] - antes["ingreso_total"], 2) == 150
+    assert round(despues["costo_total"] - antes["costo_total"], 2) == 80
+    assert round(despues["ganancia_total"] - antes["ganancia_total"], 2) == 70
+    assert client.get("/budget/stats/financiero", headers=admin).json() == despues
+
+
+def test_servicio_guarda_version_sin_commit(ticket_con_presupuesto):
+    from backend.app import models
+    from backend.app.database import SessionLocal
+    from backend.app.services import presupuestos
+    _, tid = ticket_con_presupuesto
+    with SessionLocal() as db:
+        p = db.query(models.Presupuesto).filter_by(ticket_id=tid).first()
+        cuantas = len(p.versiones)
+        presupuestos.guardar_version(db, p, p.creado_por)
+        db.flush()
+        db.refresh(p)
+        assert len(p.versiones) == cuantas + 1
+        nueva = max(p.versiones, key=lambda v: v.id)
+        assert nueva.items_snapshot[0]["precio_total"] == 150 and nueva.version == p.version
+        db.rollback()
+        db.refresh(p)
+        assert len(p.versiones) == cuantas   # quien llama decide el commit

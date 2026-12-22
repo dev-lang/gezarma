@@ -26,7 +26,7 @@ from . import datos_demo, rubros as R
 
 PASOS = ("taller", "cuenta", "rubro", "equipo", "catalogo", "impresion", "avisos")
 
-# Lo que trae una instalación nueva y no es del taller (main.seed_data)
+# Lo que trae una instalación nueva y no es del taller (services/semilla.py)
 PRODUCTOS_SEMILLA = {("ASUS", "X515 Laptop"), ("Logitech", "G502 Hero"), ("Samsung", "Odyssey G5")}
 REPUESTOS_SEMILLA = {"LCD-156-01", "BAT-AS-515"}
 

@@ -1,0 +1,155 @@
+"""
+presupuestos.py — Lógica de presupuestos, reutilizable fuera del router.
+
+Versiones, ítems vinculados a repuestos, descuento de stock al aprobar y
+estadísticas financieras. Lo usa routers/budget.py. Ninguna función hace commit:
+lo decide quien llama.
+"""
+from fastapi import HTTPException
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from .. import models
+from ..timeutils import utc_to_local
+from . import stock_service
+from .cotizaciones import Conversor
+from .ticket_service import log_event
+
+
+def _snapshot_items(items) -> list:
+    return [
+        {
+            "descripcion":    i.descripcion,
+            "cantidad":       i.cantidad,
+            "costo_interno":  i.costo_interno,
+            "precio_cliente": i.precio_cliente,
+            "costo_total":    i.cantidad * i.costo_interno,
+            "precio_total":   i.cantidad * i.precio_cliente,
+            "repuesto_id":    i.repuesto_id,
+        }
+        for i in items
+    ]
+
+
+def guardar_version(db: Session, presupuesto: models.Presupuesto, usuario_id: int):
+    """Snapshot the current state of a presupuesto before modifying it."""
+    version = models.PresupuestoVersion(
+        presupuesto_id=presupuesto.id,
+        version=presupuesto.version,
+        estado=presupuesto.estado,
+        notas=presupuesto.notas,
+        items_snapshot=_snapshot_items(presupuesto.items),
+        usuario_id=usuario_id,
+    )
+    db.add(version)
+
+
+# ── Ítems vinculados a repuestos ─────────────────────────────────────────────
+
+def crear_items(db: Session, presupuesto: models.Presupuesto, items) -> None:
+    for item in items:
+        data = item.model_dump()
+        if data.get("repuesto_id"):
+            rep = db.query(models.Repuesto).filter_by(id=data["repuesto_id"]).first()
+            if not rep:
+                raise HTTPException(400, f"Repuesto inexistente (id {data['repuesto_id']})")
+            if data["cantidad"] < 1 or float(data["cantidad"]) != int(data["cantidad"]):
+                raise HTTPException(400, f"La cantidad de «{rep.nombre}» debe ser un número entero mayor a 0")
+            data["descripcion"] = data["descripcion"] or rep.nombre
+        elif not (data.get("descripcion") or "").strip():
+            raise HTTPException(400, "Cada ítem necesita una descripción")
+        db.add(models.PresupuestoItem(presupuesto_id=presupuesto.id, **data))
+
+
+def descontar_repuestos(db: Session, ticket: models.Ticket, presupuesto: models.Presupuesto,
+                        usuario_id: int) -> None:
+    """Al aprobarse: los ítems vinculados a repuestos se agregan al ticket y se
+    descuentan del stock. Si no alcanza, el stock queda negativo y se avisa
+    (no se le rechaza la aprobación al cliente).
+
+    Si el técnico ya había cargado ese repuesto en el ticket, se descuenta solo
+    lo que falta: el presupuesto dice cuántos lleva la reparación en total, no
+    cuántos más (antes se descontaba dos veces)."""
+    pedidos = {}
+    for item in presupuesto.items:
+        if item.repuesto_id and item.repuesto:
+            r = pedidos.setdefault(item.repuesto_id, [item.repuesto, 0])
+            r[1] += int(item.cantidad)
+    for repuesto_id, (repuesto, cantidad) in pedidos.items():
+        assoc = db.query(models.TicketRepuesto).filter_by(ticket_id=ticket.id, repuesto_id=repuesto_id).first()
+        ya = assoc.cantidad if assoc else 0
+        falta = cantidad - ya
+        if falta > 0:
+            stock_service.agregar_al_ticket(
+                db, ticket, repuesto, falta, usuario_id, permitir_negativo=True,
+                nota=f"Presupuesto aprobado ({ticket.numero_rma})" + (f"; ya había {ya} en el ticket" if ya else ""))
+        else:
+            log_event(db, ticket.id, usuario_id, models.EventoHistorial.REPUESTO_AGREGADO,
+                      detalle=f"Presupuesto aprobado: {repuesto.nombre} × {cantidad} ya estaba cargado en el ticket")
+
+
+# ── Estadísticas financieras ──────────────────────────────────────────────────
+
+def estadisticas_financieras(db: Session, moneda: str = "ARS") -> dict:
+    """Totales y evolución mensual de los presupuestos aprobados (los campos de
+    schemas.FinancialStats). En USD, cada uno se convierte con la cotización de su
+    fecha; los que no tienen cotización no suman y se cuentan en `sin_cotizacion`."""
+    # Totales por presupuesto aprobado sumados en la base (una consulta, sin cargar
+    # cada presupuesto con sus ítems). El agrupado por mes queda en Python porque
+    # el mes es el de la hora local del negocio.
+    P, I = models.Presupuesto, models.PresupuestoItem
+    filas = (db.query(P.id, P.fecha_actualizacion,
+                      func.coalesce(func.sum(I.cantidad * I.costo_interno), 0.0),
+                      func.coalesce(func.sum(I.cantidad * I.precio_cliente), 0.0))
+             .join(models.Ticket, P.ticket_id == models.Ticket.id)
+             .outerjoin(I, I.presupuesto_id == P.id)
+             .filter(P.estado == models.PresupuestoEstado.APROBADO)
+             .group_by(P.id, P.fecha_actualizacion).all())
+
+    total_ganancia = 0.0
+    total_costo = 0.0
+    total_ingreso = 0.0
+    ganancias_por_mes: dict = {}
+    ingresos_por_mes: dict = {}
+    costos_por_mes: dict = {}
+
+    conv = None
+    sin_cotizacion = 0
+    if moneda == "USD":
+        conv = Conversor(db)
+    contados = 0
+    for _id, fecha, c, i in filas:
+        if conv is not None:
+            v = conv.valor(utc_to_local(fecha).date())
+            if not v:
+                sin_cotizacion += 1
+                continue
+            c, i = c / v, i / v
+        contados += 1
+        g = i - c
+        total_ganancia += g
+        total_costo += c
+        total_ingreso += i
+
+        mes_key = utc_to_local(fecha).strftime("%Y-%m")
+        ganancias_por_mes[mes_key] = ganancias_por_mes.get(mes_key, 0.0) + g
+        ingresos_por_mes[mes_key] = ingresos_por_mes.get(mes_key, 0.0) + i
+        costos_por_mes[mes_key] = costos_por_mes.get(mes_key, 0.0) + c
+
+    n = contados or 1
+    margen = (total_ganancia / total_ingreso * 100) if total_ingreso else 0.0
+
+    return dict(
+        ganancia_total=round(total_ganancia, 2),
+        costo_total=round(total_costo, 2),
+        ingreso_total=round(total_ingreso, 2),
+        margen_promedio=round(margen, 2),
+        ganancia_promedio_ticket=round(total_ganancia / n, 2),
+        costo_promedio_ticket=round(total_costo / n, 2),
+        tickets_con_presupuesto=contados,
+        moneda=moneda,
+        sin_cotizacion=sin_cotizacion,
+        ganancias_por_mes={k: round(v, 2) for k, v in sorted(ganancias_por_mes.items())},
+        ingresos_por_mes={k: round(v, 2) for k, v in sorted(ingresos_por_mes.items())},
+        costos_por_mes={k: round(v, 2) for k, v in sorted(costos_por_mes.items())},
+    )

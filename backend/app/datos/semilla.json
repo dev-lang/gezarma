@@ -1,0 +1,43 @@
+{
+  "productos": [
+    {"marca": "ASUS", "modelo": "X515 Laptop", "categoria": "Notebooks", "periodo_garantia_meses": 12},
+    {"marca": "Logitech", "modelo": "G502 Hero", "categoria": "Periféricos", "periodo_garantia_meses": 24},
+    {"marca": "Samsung", "modelo": "Odyssey G5", "categoria": "Monitores", "periodo_garantia_meses": 36}
+  ],
+  "repuestos": [
+    {"nombre": "Pantalla LED 15.6", "codigo": "LCD-156-01", "stock": 5, "proveedor": "ImportGZ", "precio": 120.0},
+    {"nombre": "Batería ASUS X515", "codigo": "BAT-AS-515", "stock": 10, "proveedor": "ASUS Latam", "precio": 45.0}
+  ],
+  "etiquetas": [
+    {"nombre": "Garantía", "color": "#3b82f6"},
+    {"nombre": "DOA", "color": "#ef4444"},
+    {"nombre": "Falla Intermitente", "color": "#f59e0b"},
+    {"nombre": "Daño Físico", "color": "#8b5cf6"},
+    {"nombre": "Error Firmware", "color": "#06b6d4"},
+    {"nombre": "Líquido", "color": "#0ea5e9"},
+    {"nombre": "Sin falla", "color": "#22c55e"}
+  ],
+  "estados": [
+    {"valor": "Nuevo", "etiqueta": "Nuevo", "color": "#3b82f6", "orden": 0, "es_final": false},
+    {"valor": "En revisión", "etiqueta": "En revisión", "color": "#f59e0b", "orden": 1, "es_final": false},
+    {"valor": "Aprobado para RMA", "etiqueta": "Aprobado para RMA", "color": "#10b981", "orden": 2, "es_final": false},
+    {"valor": "Equipo recibido", "etiqueta": "Equipo recibido", "color": "#6366f1", "orden": 3, "es_final": false},
+    {"valor": "En diagnóstico", "etiqueta": "En diagnóstico", "color": "#06b6d4", "orden": 4, "es_final": false},
+    {"valor": "En reparación", "etiqueta": "En reparación", "color": "#8b5cf6", "orden": 5, "es_final": false},
+    {"valor": "Esperando repuestos", "etiqueta": "Esperando repuestos", "color": "#f97316", "orden": 6, "es_final": false},
+    {"valor": "En servicio técnico oficial", "etiqueta": "En servicio técnico oficial", "color": "#d946ef", "orden": 6, "es_final": false},
+    {"valor": "Reparado", "etiqueta": "Reparado", "color": "#14b8a6", "orden": 7, "es_final": false},
+    {"valor": "Enviado al cliente", "etiqueta": "Enviado al cliente", "color": "#0ea5e9", "orden": 8, "es_final": false},
+    {"valor": "Cerrado", "etiqueta": "Cerrado", "color": "#6b7280", "orden": 9, "es_final": true},
+    {"valor": "Cancelado", "etiqueta": "Cancelado", "color": "#ef4444", "orden": 10, "es_final": true}
+  ],
+  "plantillas_presupuesto": [
+    {"nombre": "Diagnóstico", "descripcion": "Diagnóstico técnico del equipo", "costo_interno": 15.0, "precio_cliente": 30.0, "categoria": "Servicio", "orden": 0},
+    {"nombre": "Limpieza general", "descripcion": "Limpieza interna y externa del equipo", "costo_interno": 10.0, "precio_cliente": 25.0, "categoria": "Servicio", "orden": 1},
+    {"nombre": "Cambio de pantalla", "descripcion": "Reemplazo de módulo LCD/pantalla", "costo_interno": 80.0, "precio_cliente": 150.0, "categoria": "Repuesto", "orden": 2},
+    {"nombre": "Cambio de batería", "descripcion": "Reemplazo de batería", "costo_interno": 30.0, "precio_cliente": 70.0, "categoria": "Repuesto", "orden": 3},
+    {"nombre": "Mano de obra", "descripcion": "Mano de obra por hora técnica", "costo_interno": 20.0, "precio_cliente": 50.0, "categoria": "Servicio", "orden": 4},
+    {"nombre": "Cambio de teclado", "descripcion": "Reemplazo de teclado", "costo_interno": 25.0, "precio_cliente": 60.0, "categoria": "Repuesto", "orden": 5},
+    {"nombre": "Reinstalación SO", "descripcion": "Reinstalación de sistema operativo", "costo_interno": 5.0, "precio_cliente": 40.0, "categoria": "Servicio", "orden": 6}
+  ]
+}

@@ -2,7 +2,7 @@
 stock_service.py — Consumo de repuestos y alertas de stock mínimo.
 
 Lo usan "agregar repuesto al ticket" (tickets.py) y la aprobación de un
-presupuesto con ítems vinculados a repuestos (budget.py).
+presupuesto con ítems vinculados a repuestos (services/presupuestos.py).
 """
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
