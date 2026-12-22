@@ -9,7 +9,7 @@ GET /public/seguimiento?rma=...&serie=...
 """
 import threading
 import time
-from collections import defaultdict, deque
+from collections import deque
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
@@ -24,7 +24,9 @@ router = APIRouter(prefix="/public", tags=["público"])
 # ── Límite de consultas fallidas por IP (en memoria, por proceso) ────────────
 MAX_FALLOS = 10
 VENTANA_SEG = 10 * 60
-_fallos = defaultdict(deque)
+LIMPIEZA_SEG = 60          # cada cuánto se sacan, como mucho, las IPs ya vencidas
+_fallos = {}               # ip → deque con el momento de cada fallo (solo IPs con fallos vigentes)
+_proxima_limpieza = 0.0
 _lock = threading.Lock()
 
 
@@ -32,23 +34,40 @@ def _ip(request: Request) -> str:
     return request.client.host if request.client else "desconocida"
 
 
+def _limpiar_vencidas(ahora: float) -> None:
+    """Saca las IPs cuyo último fallo ya venció. Se llama con el _lock tomado."""
+    global _proxima_limpieza
+    if ahora < _proxima_limpieza:
+        return
+    _proxima_limpieza = ahora + LIMPIEZA_SEG
+    for ip in [ip for ip, q in _fallos.items() if ahora - q[-1] > VENTANA_SEG]:
+        del _fallos[ip]
+
+
 def _bloqueada(ip: str) -> bool:
-    ahora = time.monotonic()
     with _lock:
-        q = _fallos[ip]
+        ahora = time.monotonic()
+        _limpiar_vencidas(ahora)
+        q = _fallos.get(ip)
+        if q is None:
+            return False
         while q and ahora - q[0] > VENTANA_SEG:
             q.popleft()
+        if not q:
+            del _fallos[ip]
         return len(q) >= MAX_FALLOS
 
 
 def _registrar_fallo(ip: str) -> None:
     with _lock:
-        _fallos[ip].append(time.monotonic())
+        _fallos.setdefault(ip, deque()).append(time.monotonic())
 
 
 def reiniciar_limites() -> None:   # para tests
+    global _proxima_limpieza
     with _lock:
         _fallos.clear()
+        _proxima_limpieza = 0.0
 
 
 NO_ENCONTRADO = "No encontramos una reparación con ese N° de RMA y N° de serie. Revisá los datos de tu orden de ingreso."

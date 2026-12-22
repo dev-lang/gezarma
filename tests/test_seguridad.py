@@ -4,10 +4,14 @@ import os
 import subprocess
 import sys
 import uuid
+from types import SimpleNamespace
 
+import pytest
+from fastapi import HTTPException
 from openpyxl import load_workbook
 
 from backend.app.config import ROOT_DIR
+from backend.app.routers import auth as auth_router
 from backend.app.routers import ticket_adjuntos as tickets_router
 from conftest import login
 
@@ -121,6 +125,26 @@ def test_limite_de_altas_publicas(client):
         assert client.post("/register", json={"username": n, "nombre": n, "email": f"{n}@t.com", "password": "secret1"}).status_code == 200
     n = f"alta_{uuid.uuid4().hex[:6]}"
     assert client.post("/register", json={"username": n, "nombre": n, "email": f"{n}@t.com", "password": "secret1"}).status_code == 429
+
+
+def test_altas_publicas_vencidas_no_quedan_en_memoria(monkeypatch):
+    reloj = {"t": 1000.0}
+    monkeypatch.setattr(auth_router, "time", SimpleNamespace(monotonic=lambda: reloj["t"]))
+    auth_router.reiniciar_limites()
+    for i in range(200):
+        auth_router._check_registro(f"10.2.0.{i}")
+    reloj["t"] += auth_router._REGISTROS_VENTANA - 1
+    for _ in range(auth_router._REGISTROS_MAX):
+        auth_router._check_registro("10.9.9.9")
+    with pytest.raises(HTTPException) as e:
+        auth_router._check_registro("10.9.9.9")
+    assert e.value.status_code == 429
+    reloj["t"] += auth_router._REGISTROS_LIMPIEZA
+    auth_router._check_registro("10.8.8.8")                 # otra IP dispara la limpieza
+    assert set(auth_router._registros) == {"10.9.9.9", "10.8.8.8"}
+    with pytest.raises(HTTPException):                      # la que sigue vigente no se liberó
+        auth_router._check_registro("10.9.9.9")
+    auth_router.reiniciar_limites()
 
 
 def test_limite_de_intentos_por_cuenta(client, admin, make_user):

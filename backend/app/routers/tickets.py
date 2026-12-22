@@ -1,3 +1,5 @@
+from collections import Counter
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session, aliased
@@ -49,6 +51,26 @@ def create_ticket(
     return schemas.Ticket.for_viewer(created, current_user)
 
 # ── Dashboard stats ───────────────────────────────────────────────────────────
+MAX_PRODUCTOS_PANEL = 10   # barras del gráfico de fallas; el resto se suma en "Otros"
+
+def _fallas_por_producto(filas):
+    """Los productos con más tickets, de mayor a menor, y el resto junto en "Otros" (al final)."""
+    juntas = Counter()   # un ticket cargado por la API puede no tener nombre de producto
+    for nombre, n in filas:
+        juntas[(nombre or "").strip() or "Sin producto"] += n
+    filas = sorted(juntas.items(), key=lambda f: (-f[1], f[0]))
+    out = dict(filas[:MAX_PRODUCTOS_PANEL])
+    resto = sum(n for _, n in filas[MAX_PRODUCTOS_PANEL:])
+    if resto:
+        # Si hay un producto que se llama "Otros", se suma ahí para no pisarlo
+        out["Otros"] = out.pop("Otros", 0) + resto
+    return out
+
+def _tickets_por_tecnico(filas):
+    """Un técnico por clave: si dos se llaman igual, se distinguen por su usuario."""
+    veces = Counter(nombre for nombre, _, _ in filas)
+    return {f"{nombre} ({usuario})" if veces[nombre] > 1 else nombre: n for nombre, usuario, n in filas}
+
 @router.get("/stats/dashboard", response_model=schemas.DashboardStats)
 def get_dashboard_stats(
     db: Session = Depends(database.get_db),
@@ -59,10 +81,15 @@ def get_dashboard_stats(
     finales   = {e.valor for e in db.query(models.TicketStatusConfig).filter_by(es_final=True).all()} \
                 or {models.TicketStatus.CERRADO.value, models.TicketStatus.CANCELADO.value}
     cancelado = models.TicketStatus.CANCELADO.value
-    total     = db.query(models.Ticket).count()
-    abiertos  = db.query(models.Ticket).filter(models.Ticket.estado.notin_(finales)).count()
-    cerrados  = db.query(models.Ticket).filter(models.Ticket.estado.in_(finales - {cancelado})).count()
-    reparacion= db.query(models.Ticket).filter(models.Ticket.estado == models.TicketStatus.REPARACION).count()
+    T = models.Ticket
+    # Los cuatro conteos en una sola consulta (sin tickets, SUM devuelve NULL)
+    contar = lambda condicion: func.coalesce(func.sum(case((condicion, 1), else_=0)), 0)  # noqa: E731
+    total, abiertos, cerrados, reparacion = db.query(
+        func.count(T.id),
+        contar(T.estado.notin_(finales)),
+        contar(T.estado.in_(finales - {cancelado})),
+        contar(T.estado == models.TicketStatus.REPARACION.value),
+    ).one()
     # Promedio de reparación: solo los terminados (un cancelado no es una reparación)
     # Solo las dos fechas (no los tickets enteros); la resta en Python funciona
     # igual en SQLite y PostgreSQL
@@ -73,18 +100,20 @@ def get_dashboard_stats(
     if closed:
         total_time = sum((cierre - creacion).total_seconds() for creacion, cierre in closed)
         avg_time   = (total_time / len(closed)) / 3600
-    products  = db.query(models.Ticket.producto, func.count(models.Ticket.id)).group_by(models.Ticket.producto).all()
+    products  = db.query(T.producto, func.count(T.id)).group_by(T.producto)\
+                  .order_by(func.count(T.id).desc(), T.producto).all()
     states    = db.query(models.Ticket.estado, func.count(models.Ticket.id)).group_by(models.Ticket.estado).all()
-    techs     = db.query(models.Usuario.nombre, func.count(models.Ticket.id))\
+    techs     = db.query(models.Usuario.nombre, models.Usuario.username, func.count(models.Ticket.id))\
                   .join(models.Ticket, models.Usuario.id == models.Ticket.tecnico_asignado)\
-                  .group_by(models.Usuario.nombre).all()
+                  .group_by(models.Usuario.id, models.Usuario.nombre, models.Usuario.username)\
+                  .order_by(models.Usuario.nombre, models.Usuario.id).all()
     return {
         "total_tickets": total, "abiertos": abiertos,
         "cerrados": cerrados,   "en_reparacion": reparacion,
         "tiempo_promedio_reparacion_horas": round(avg_time, 2),
-        "fallas_por_producto":  {p[0]: p[1] for p in products},
+        "fallas_por_producto":  _fallas_por_producto([tuple(p) for p in products]),
         "tickets_por_estado":   {s[0]: s[1] for s in states},
-        "tickets_por_tecnico":  {t[0]: t[1] for t in techs},
+        "tickets_por_tecnico":  _tickets_por_tecnico(techs),
     }
 
 # ── Resumen para las tarjetas del listado (todos los roles) ──────────────────
@@ -158,10 +187,11 @@ def presupuestos_pendientes(
     ]))
 ):
     """Presupuestos enviados que el cliente todavía no aprobó ni rechazó, del más viejo al más nuevo."""
-    from sqlalchemy.orm import joinedload
+    from sqlalchemy.orm import joinedload, selectinload
     P = models.Presupuesto
     ahora = utcnow()
-    filas = (db.query(P).options(joinedload(P.ticket).joinedload(models.Ticket.cliente))
+    filas = (db.query(P).options(joinedload(P.ticket).joinedload(models.Ticket.cliente),
+                                 selectinload(P.items))
              .filter(P.estado == models.PresupuestoEstado.ENVIADO.value)
              .order_by(P.fecha_actualizacion.asc()).limit(100).all())
     return [{"id": p.ticket_id, "numero_rma": p.ticket.numero_rma, "producto": p.ticket.producto,

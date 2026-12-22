@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi import Request
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -37,6 +38,12 @@ if config.CORS_ORIGINS:
         allow_origins=config.CORS_ORIGINS, allow_credentials=True,
         allow_methods=["*"], allow_headers=["*"],
     )
+
+# Pantallas, scripts y JSON viajan comprimidos si el navegador lo acepta. Va antes
+# (= más adentro) que el middleware de abajo: ese pasa las respuestas en partes, y
+# así la compresión no podría saber el tamaño ni saltear las chicas. Nivel 6: casi
+# el mismo tamaño que el 9, con menos procesador.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
 @app.middleware("http")
 async def _recordar_base_url(request, call_next):
@@ -100,10 +107,15 @@ def lista_idiomas():
 
 
 @app.get("/i18n/{codigo}.js")
-def diccionario_js(codigo: str):
+def diccionario_js(codigo: str, request: Request):
     cod = idiomas.normalizar(codigo) or idiomas.BASE
-    return Response(idiomas.js(cod), media_type="application/javascript",
-                    headers={"Cache-Control": "no-cache"})
+    texto, etag = idiomas.js_con_etag(cod)
+    cabeceras = {"Cache-Control": "no-cache", "ETag": etag}
+    # Si el navegador ya tiene esta misma versión, 304 y no se baja de nuevo
+    pedidos = [e.strip() for e in request.headers.get("if-none-match", "").split(",")]
+    if etag in pedidos or "*" in pedidos:
+        return Response(status_code=304, headers=cabeceras)
+    return Response(texto, media_type="application/javascript", headers=cabeceras)
 
 
 @app.get("/")

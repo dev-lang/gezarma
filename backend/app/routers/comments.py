@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List
 from .. import database, models, schemas, auth
 from ..services.ticket_service import log_event, notify_ticket_actors
@@ -66,7 +66,10 @@ def list_comments(
         raise HTTPException(status_code=404, detail="Ticket not found")
     if current_user.rol == models.UserRole.CLIENTE and ticket.usuario_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
-    query = db.query(models.Comentario).filter(models.Comentario.ticket_id == ticket_id)
+    query = (db.query(models.Comentario)
+             .options(joinedload(models.Comentario.usuario))   # el nombre del autor, sin una consulta por cada uno
+             .filter(models.Comentario.ticket_id == ticket_id))
     if current_user.rol == models.UserRole.CLIENTE:
         query = query.filter(models.Comentario.is_internal == False)
+    query = query.order_by(models.Comentario.fecha, models.Comentario.id)   # del más viejo al más nuevo
     return [schemas.Comment.from_orm_with_nombre(c) for c in query.all()]

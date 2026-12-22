@@ -1,3 +1,6 @@
+import threading
+import time
+
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
@@ -74,22 +77,39 @@ def _check_cuenta(db: Session, username: str):
 
 # Altas públicas por IP (en memoria, por proceso): frena la creación masiva de cuentas
 _REGISTROS_MAX, _REGISTROS_VENTANA = 10, 3600
+_REGISTROS_LIMPIEZA = 60   # cada cuántos segundos se sacan, como mucho, las IPs ya vencidas
 _registros = {}
+_proxima_limpieza = 0.0
+_registros_lock = threading.Lock()
+
+
+def _limpiar_registros(ahora: float) -> None:
+    """Saca las IPs cuya última alta ya venció. Se llama con el lock tomado."""
+    global _proxima_limpieza
+    if ahora < _proxima_limpieza:
+        return
+    _proxima_limpieza = ahora + _REGISTROS_LIMPIEZA
+    for ip in [ip for ip, altas in _registros.items() if ahora - altas[-1] >= _REGISTROS_VENTANA]:
+        del _registros[ip]
 
 
 def _check_registro(ip: str):
-    import time
-    ahora = time.monotonic()
-    recientes = [t for t in _registros.get(ip, []) if ahora - t < _REGISTROS_VENTANA]
-    if len(recientes) >= _REGISTROS_MAX:
-        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                            detail="Demasiadas cuentas creadas desde esta conexión. Probá más tarde.")
-    recientes.append(ahora)
-    _registros[ip] = recientes
+    with _registros_lock:
+        ahora = time.monotonic()
+        _limpiar_registros(ahora)
+        recientes = [t for t in _registros.get(ip, []) if ahora - t < _REGISTROS_VENTANA]
+        if len(recientes) >= _REGISTROS_MAX:
+            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                                detail="Demasiadas cuentas creadas desde esta conexión. Probá más tarde.")
+        recientes.append(ahora)
+        _registros[ip] = recientes
 
 
 def reiniciar_limites() -> None:   # para tests
-    _registros.clear()
+    global _proxima_limpieza
+    with _registros_lock:
+        _registros.clear()
+        _proxima_limpieza = 0.0
 
 
 def _record_attempt(db: Session, ip: str, username: str, success: bool):

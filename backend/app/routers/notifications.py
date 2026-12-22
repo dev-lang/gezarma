@@ -6,7 +6,7 @@ notifications.py — In-app notification system.
   DELETE /notifications/{nid}   — delete one notification
 """
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List
 
 from .. import database, models, schemas, auth
@@ -38,11 +38,16 @@ def list_notifications(
     # Build all filters BEFORE applying limit (SQLAlchemy requirement)
     q = (
         db.query(models.Notificacion)
+        # El RMA y el nombre del origen vienen en la misma consulta (sin una por aviso)
+        .options(
+            joinedload(models.Notificacion.ticket).load_only(models.Ticket.numero_rma),
+            joinedload(models.Notificacion.origen_usuario).load_only(models.Usuario.nombre),
+        )
         .filter(models.Notificacion.usuario_id == current_user.id)
     )
     if not all:
         q = q.filter(models.Notificacion.leida == False)
-    q = q.order_by(models.Notificacion.fecha.desc()).limit(limit)
+    q = q.order_by(models.Notificacion.fecha.desc(), models.Notificacion.id.desc()).limit(limit)
     return [_serialize(n) for n in q.all()]
 
 

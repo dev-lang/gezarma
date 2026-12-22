@@ -14,6 +14,7 @@ Lo usan:
 
 Lo que no está en el diccionario queda en español: nunca se rompe nada.
 """
+import hashlib
 import html as _html
 import json
 import re
@@ -143,11 +144,34 @@ def traducir_html(doc: str, idioma: str | None) -> str:
     return _TEXTO_HTML.sub(cambiar, doc)
 
 
+_js_memoria = {}   # código → (firma del archivo, script, etag)
+
+
+def js_con_etag(codigo: str) -> tuple[str, str]:
+    """El diccionario como script para el navegador y su ETag.
+
+    Queda en memoria hasta que cambia el archivo, así editar una traducción
+    se ve sin reiniciar. El ETag es débil (W/) porque el mismo contenido puede
+    viajar comprimido o no.
+    """
+    ruta = _DIR / f"{codigo}.json"
+    firma = None
+    if codigo != BASE and ruta.exists():
+        st = ruta.stat()   # antes de leer: si lo editan justo ahora, se relee la próxima
+        firma = (st.st_mtime_ns, st.st_size)
+    guardado = _js_memoria.get(codigo)
+    if guardado and guardado[0] == firma:
+        return guardado[1], guardado[2]
+    datos = ruta.read_text(encoding="utf-8") if firma else "{}"
+    texto = f"window.I18N_IDIOMA={json.dumps(codigo)};window.I18N_DICT={datos};\n"
+    etag = f'W/"{hashlib.sha256(texto.encode("utf-8")).hexdigest()[:32]}"'
+    _js_memoria[codigo] = (firma, texto, etag)
+    return texto, etag
+
+
 def js(codigo: str) -> str:
     """El diccionario como script para el navegador."""
-    ruta = _DIR / f"{codigo}.json"
-    datos = ruta.read_text(encoding="utf-8") if codigo != BASE and ruta.exists() else "{}"
-    return f"window.I18N_IDIOMA={json.dumps(codigo)};window.I18N_DICT={datos};\n"
+    return js_con_etag(codigo)[0]
 
 
 def de_usuario(db, usuario) -> str:

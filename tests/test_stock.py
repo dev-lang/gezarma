@@ -1,7 +1,25 @@
 """Stock mínimo, alertas y descuento de repuestos al aprobar un presupuesto."""
+import contextlib
 import uuid
+from datetime import timedelta
 
 import pytest
+from sqlalchemy import event
+
+from backend.app import database, models
+
+
+@contextlib.contextmanager
+def contar_consultas():
+    n = {"total": 0}
+
+    def contar(*_a, **_k):
+        n["total"] += 1
+    event.listen(database.engine, "before_cursor_execute", contar)
+    try:
+        yield n
+    finally:
+        event.remove(database.engine, "before_cursor_execute", contar)
 
 
 @pytest.fixture
@@ -110,3 +128,56 @@ def test_agregado_manual_sin_stock_sigue_rechazandose(client, make_part, make_us
     t = make_ticket(cli)
     r = client.post(f"/tickets/{t['id']}/parts", headers=tec, json={"part_id": p["id"], "cantidad": 2})
     assert r.status_code == 400 and "insuficiente" in r.json()["detail"]
+
+
+def test_historial_consultas_constantes(client, admin, make_part, make_user, make_ticket):
+    """Cada movimiento con otro repuesto, ticket y técnico: las consultas no crecen."""
+    cli, _ = make_user()
+    esperados = {}
+
+    def mover(n):
+        for _ in range(n):
+            p = make_part(stock=5)
+            tec, u = make_user("tecnico")
+            t = make_ticket(cli)
+            assert client.post(f"/tickets/{t['id']}/parts", headers=tec,
+                               json={"part_id": p["id"], "cantidad": 1}).status_code == 200
+            esperados[p["id"]] = (p["nombre"], t["id"], t["numero_rma"], u["nombre"], -1, 5, 4)
+
+    def pedir():
+        with contar_consultas() as n:
+            r = client.get("/stock/history", headers=admin)
+        assert r.status_code == 200
+        vistos = {m["repuesto_id"]: (m["repuesto_nombre"], m["ticket_id"], m["ticket_rma"], m["usuario_nombre"],
+                                     m["cantidad"], m["stock_anterior"], m["stock_nuevo"])
+                  for m in r.json() if m["ticket_id"] and m["repuesto_id"] in esperados}
+        assert vistos == esperados
+        return n["total"]
+
+    mover(5)
+    con_5 = pedir()
+    mover(20)
+    con_25 = pedir()
+    assert con_5 == con_25, f"consultas con 5: {con_5}, con 25: {con_25}"
+
+
+def test_historial_orden_estable_y_sin_ticket(client, admin, make_part):
+    """Del más nuevo al más viejo; con la misma fecha, primero el último cargado."""
+    p = make_part(stock=5)
+    ids = [client.post("/stock/reposicion", headers=admin,
+                       params={"repuesto_id": p["id"], "cantidad": 1}).json()["id"] for _ in range(4)]
+    db = database.SessionLocal()
+    try:
+        movs = [db.get(models.StockMovimiento, i) for i in ids]
+        misma = movs[0].fecha
+        for m in movs:
+            m.fecha = misma
+        movs[1].fecha = misma + timedelta(minutes=5)      # el más nuevo, aunque no sea el último id
+        db.commit()
+    finally:
+        db.close()
+    lista = [m for m in client.get("/stock/history", headers=admin, params={"repuesto_id": p["id"]}).json()
+             if m["id"] in ids]
+    assert [m["id"] for m in lista] == [ids[1], ids[3], ids[2], ids[0]]
+    assert all(m["ticket_id"] is None and m["ticket_rma"] is None for m in lista)
+    assert all(m["repuesto_nombre"] == p["nombre"] and m["usuario_nombre"] for m in lista)

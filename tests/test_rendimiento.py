@@ -119,3 +119,114 @@ def test_resumen_cuenta_todo_y_respeta_al_cliente(client, admin, make_user, make
     assert despues["cerrados"] - antes["cerrados"] == 1
     assert client.get("/tickets/stats/resumen", headers=h).json() == {"total": 3, "nuevos": 2, "en_proceso": 0, "cerrados": 1,
                                                                          "por_estado": {"Nuevo": 2, "Cerrado": 1}}
+
+
+def test_presupuestos_pendientes_sin_una_consulta_por_presupuesto(client, admin, make_user, make_ticket):
+    h, _ = make_user()
+
+    def crear(n):
+        ids = []
+        for i in range(n):
+            t = make_ticket(h, serie=f"PRE-{i}")
+            r = client.post(f"/budget/tickets/{t['id']}/presupuesto", headers=admin, json={"items": [
+                {"descripcion": "Pantalla", "cantidad": 2, "costo_interno": 1, "precio_cliente": 1000},
+                {"descripcion": "Mano de obra", "cantidad": 1, "costo_interno": 0, "precio_cliente": 500 + i}]})
+            assert r.status_code == 200, r.text
+            r = client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=admin, json={"estado": "enviado"})
+            assert r.status_code == 200, r.text
+            ids.append(t["id"])
+        return ids
+
+    def totales():
+        with contar_consultas() as c:
+            filas = client.get("/tickets/presupuestos/pendientes", headers=admin).json()
+        return c["total"], {f["id"]: f["total"] for f in filas}
+
+    crear(2)
+    pocos, _ = totales()
+    nuevos = crear(8)
+    muchos, por_id = totales()
+    assert muchos == pocos, (pocos, muchos)
+    assert [por_id[i] for i in nuevos] == [2500 + i for i in range(8)]
+
+
+def test_panel_cuenta_en_una_consulta_y_coincide_con_el_resumen(client, admin, make_user, make_ticket):
+    h, _ = make_user()
+    for i, estado in enumerate(["Cerrado", "Cancelado", "En reparación", None]):
+        t = make_ticket(h, serie=f"PAN-{i}")
+        if estado:
+            r = client.put(f"/tickets/{t['id']}/status", headers=admin, json={"estado": estado})
+            assert r.status_code == 200, r.text
+    with contar_consultas() as c:
+        d = client.get("/tickets/stats/dashboard", headers=admin).json()
+    assert c["total"] <= 7, c        # usuario, estados finales, conteos, promedio y los tres gráficos
+    r = client.get("/tickets/stats/resumen", headers=admin).json()
+    assert d["total_tickets"] == r["total"] == sum(d["tickets_por_estado"].values())
+    assert d["abiertos"] == r["nuevos"] + r["en_proceso"]
+    assert d["cerrados"] == r["cerrados"]
+    assert d["en_reparacion"] == r["por_estado"]["En reparación"]
+    assert d["tickets_por_estado"] == r["por_estado"]
+
+
+def test_panel_muestra_los_diez_productos_con_mas_tickets(client, admin, make_user):
+    h, _ = make_user()
+    marca = f"TOP{uuid.uuid4().hex[:5]}"
+    # 12 productos nuevos: seguro hay más de 10, sin importar lo que dejaron otros tests
+    for i in range(12):
+        for j in range(2 if i == 0 else 1):
+            r = client.post("/tickets/", headers=h, json={
+                "producto": f"{marca}-{i}", "numero_serie": f"{marca}-{i}-{j}",
+                "fecha_compra": "2026-01-01T00:00:00", "descripcion": "x"})
+            assert r.status_code == 200, r.text
+    d = client.get("/tickets/stats/dashboard", headers=admin).json()
+    nombres, cantidades = list(d["fallas_por_producto"]), list(d["fallas_por_producto"].values())
+    assert len(nombres) == 11 and nombres[-1] == "Otros"
+    assert cantidades[:-1] == sorted(cantidades[:-1], reverse=True)
+    assert sum(cantidades) == d["total_tickets"]                    # no se pierde ninguno
+
+
+def test_otros_solo_si_hay_mas_de_diez_productos():
+    from backend.app.routers.tickets import _fallas_por_producto
+    diez = [(f"P{i}", 20 - i) for i in range(10)]
+    assert _fallas_por_producto([]) == {}
+    assert list(_fallas_por_producto(diez).items()) == diez
+    assert list(_fallas_por_producto(diez + [("A", 2), ("B", 1)]).items()) == diez + [("Otros", 3)]
+    # Un producto que se llama "Otros" entre los primeros no se pisa
+    con_otros = [("Otros", 50)] + diez
+    assert list(_fallas_por_producto(con_otros).items()) == diez[:9] + [("Otros", 50 + 11)]
+
+
+def test_panel_no_junta_tecnicos_con_el_mismo_nombre(client, admin, make_user, make_ticket):
+    h, _ = make_user()
+    nombre = f"Homónimo {uuid.uuid4().hex[:6]}"
+    tecnicos = []
+    for _i in range(2):
+        u = f"tec_{uuid.uuid4().hex[:8]}"
+        r = client.post("/register", headers=admin, json={"username": u, "nombre": nombre, "email": f"{u}@test.com",
+                                                         "password": "secret1", "rol": "tecnico"})
+        assert r.status_code == 200, r.text
+        tecnicos.append(r.json())
+    _, unico = make_user(rol="tecnico")
+    for tec, n in ((tecnicos[0], 1), (tecnicos[1], 2), (unico, 1)):
+        for i in range(n):
+            t = make_ticket(h, serie=f"HOM-{i}")
+            assert client.put(f"/tickets/{t['id']}/assign", headers=admin, json={"tecnico_id": tec["id"]}).status_code == 200
+    d = client.get("/tickets/stats/dashboard", headers=admin).json()["tickets_por_tecnico"]
+    assert d[f"{nombre} ({tecnicos[0]['username']})"] == 1
+    assert d[f"{nombre} ({tecnicos[1]['username']})"] == 2
+    assert nombre not in d
+    assert d[unico["nombre"]] == 1                                  # sin homónimo, queda solo el nombre
+
+
+def test_panel_con_tickets_sin_producto(client, admin, make_user):
+    """Un ticket sin nombre de producto (la API lo permite) no rompe las estadísticas."""
+    from backend.app.routers.tickets import _fallas_por_producto
+    assert _fallas_por_producto([("A", 3), (None, 2), ("", 1), ("  ", 1)]) == {"Sin producto": 4, "A": 3}
+    h, _ = make_user()
+    r = client.post("/tickets/", headers=h, json={"numero_serie": f"SINPROD-{uuid.uuid4().hex[:6]}",
+                                                   "fecha_compra": "2026-01-01T00:00:00", "descripcion": "no enciende"})
+    assert r.status_code == 200, r.text
+    assert r.json()["producto"] is None
+    r = client.get("/tickets/stats/dashboard", headers=admin)
+    assert r.status_code == 200, r.text
+    assert all(isinstance(k, str) and k for k in r.json()["fallas_por_producto"])

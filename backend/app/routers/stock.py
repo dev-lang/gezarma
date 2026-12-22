@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query as QParam
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List, Optional
 from .. import database, models, schemas, auth
 from ..services import stock_service
@@ -28,9 +28,16 @@ def get_stock_history(
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.check_role(STAFF))
 ):
-    q = db.query(models.StockMovimiento).order_by(models.StockMovimiento.fecha.desc())
+    M = models.StockMovimiento
+    # Lo que lee _enrich viene en la misma consulta (si no, son hasta tres más por movimiento);
+    # el id desempata los movimientos de la misma fecha
+    q = db.query(M).options(
+        joinedload(M.repuesto).load_only(models.Repuesto.nombre),
+        joinedload(M.ticket).load_only(models.Ticket.numero_rma),
+        joinedload(M.usuario).load_only(models.Usuario.nombre),
+    ).order_by(M.fecha.desc(), M.id.desc())
     if repuesto_id:
-        q = q.filter(models.StockMovimiento.repuesto_id == repuesto_id)
+        q = q.filter(M.repuesto_id == repuesto_id)
     return [_enrich(m) for m in q.limit(300).all()]
 
 @router.patch("/{mov_id}", response_model=schemas.StockMovimientoOut)

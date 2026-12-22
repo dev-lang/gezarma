@@ -1,4 +1,6 @@
 """Seguimiento público de reparaciones (sin login)."""
+from types import SimpleNamespace
+
 import pytest
 
 from backend.app.routers import public
@@ -46,6 +48,46 @@ def test_limite_de_intentos_fallidos(client, make_user, make_ticket):
     for _ in range(public.MAX_FALLOS):
         assert _consulta(client, t["numero_rma"], "mal").status_code == 404
     assert _consulta(client, t["numero_rma"], "LIM-1").status_code == 429   # bloqueado aunque ahora acierte
+
+
+@pytest.fixture
+def reloj(monkeypatch):
+    """Reloj falso para el límite: se adelanta con reloj["t"] += segundos."""
+    r = {"t": 1000.0}
+    monkeypatch.setattr(public, "time", SimpleNamespace(monotonic=lambda: r["t"]))
+    return r
+
+
+def test_consulta_correcta_no_deja_rastro_en_memoria(client, make_user, make_ticket):
+    cli, _ = make_user()
+    t = make_ticket(cli, serie="MEM-1")
+    assert _consulta(client, t["numero_rma"], "MEM-1").status_code == 200
+    assert public._fallos == {}
+
+
+def test_bloqueo_dura_toda_la_ventana_y_despues_se_olvida(client, make_user, make_ticket, reloj):
+    cli, _ = make_user()
+    t = make_ticket(cli, serie="VEN-1")
+    for _ in range(public.MAX_FALLOS):
+        assert _consulta(client, t["numero_rma"], "mal").status_code == 404
+    reloj["t"] += public.VENTANA_SEG            # justo en el borde sigue bloqueada, aunque ya hubo limpieza
+    assert _consulta(client, t["numero_rma"], "VEN-1").status_code == 429
+    reloj["t"] += 1
+    assert _consulta(client, t["numero_rma"], "VEN-1").status_code == 200
+    assert public._fallos == {}
+
+
+def test_la_limpieza_saca_solo_las_ips_vencidas(reloj):
+    for i in range(300):
+        public._registrar_fallo(f"10.1.{i // 256}.{i % 256}")
+    reloj["t"] += public.VENTANA_SEG - 10
+    for _ in range(public.MAX_FALLOS):
+        public._registrar_fallo("10.9.9.9")
+    assert len(public._fallos) == 301
+    reloj["t"] += 11
+    assert public._bloqueada("10.8.8.8") is False      # otra IP cualquiera dispara la limpieza
+    assert set(public._fallos) == {"10.9.9.9"}
+    assert public._bloqueada("10.9.9.9") is True
 
 
 def test_presupuesto_pendiente_sin_montos(client, admin, make_user, make_ticket):
