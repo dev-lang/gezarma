@@ -191,7 +191,13 @@ Se ejecuta desde la raíz del repo. Por defecto la base (`rma_system.db`) y los 
 
 > El navegador no necesita internet: los estilos, la letra y los gráficos los sirve la propia app.
 
-#### En Windows (PowerShell)
+#### En Windows, con doble clic
+
+Doble clic en **`GEZARMA.bat`**: arranca el servidor y abre el navegador cuando está listo. La primera vez arma el entorno solo (hace falta Python 3.12 o más nuevo, e internet). Después de un `git pull` instala lo que haya cambiado, y si el servidor ya estaba andando solo abre el navegador. Para frenarlo, `Ctrl + C` o cerrar la ventana.
+
+Para tenerlo a mano: clic derecho sobre `GEZARMA.bat` → *Enviar a* → *Escritorio (crear acceso directo)*. Para usar otro puerto: `GEZARMA.bat 8080`.
+
+#### En Windows, a mano (PowerShell)
 
 La primera vez, **parado en la carpeta del repo** (la que tiene `backend`, `frontend` y este README):
 
