@@ -13,15 +13,12 @@
             if (pref === '1') document.documentElement.classList.add('dark');
         })();
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Todo lo sirve la propia app: el taller puede trabajar sin internet (herramientas/estilos.py) -->
+    <link rel="preload" href="/css/fuentes/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/inter.css">
     <link rel="stylesheet" href="/css/oscuro.css">
     <link rel="icon" id="favicon" type="image/svg+xml" href="/favicon.svg">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Versión fija: al cambiarla hay que recalcular integrity (sha384 del mismo archivo) -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"
-        integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="js/externos/chart-4.6.3.min.js"></script>
     <style>
         /* Ajustes: campo que coincide con la búsqueda (js/ajustes.js) */
         .aj-coincide { background: #fef9c3; border-radius: .5rem; box-shadow: 0 0 0 6px #fef9c3; }
@@ -215,6 +212,8 @@
             #ticket-tabla td[data-col=dias] .t-dias::after { content: " d"; }
         }
     </style>
+    <!-- Después del <style> de arriba, para que las clases le ganen -->
+    <link rel="stylesheet" href="/css/tailwind.css">
 </head>
 <body class="bg-gray-50 text-gray-900 min-h-screen transition-colors duration-200">
 

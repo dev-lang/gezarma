@@ -2,7 +2,7 @@
 
 Sistema de gestión de **RMA** (devoluciones, garantías y reparaciones) para un servicio técnico: los clientes cargan sus reclamos y siguen el estado del equipo, y el taller diagnostica, repara, presupuesta y despacha, con historial completo de cada caso.
 
-Backend en **FastAPI** + SQLAlchemy (SQLite por defecto) y frontend en HTML/JS sin build, servido por la misma app.
+Backend en **FastAPI** + SQLAlchemy (SQLite por defecto) y frontend en HTML/JS sin build, servido por la misma app: funciona sin internet.
 
 ![Panel de control](docs/capturas/01-panel.png)
 
@@ -189,7 +189,7 @@ uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 
 Se ejecuta desde la raíz del repo. Por defecto la base (`rma_system.db`) y los adjuntos (`uploads/`) quedan en esa misma carpeta.
 
-> El frontend carga Tailwind CSS y Chart.js desde CDN, así que el navegador necesita acceso a internet.
+> El navegador no necesita internet: los estilos, la letra y los gráficos los sirve la propia app.
 
 #### En Windows (PowerShell)
 
@@ -424,6 +424,18 @@ pytest
 
 Usan una base y una carpeta de adjuntos temporales: no tocan los datos locales. Cubren permisos por rol, adjuntos, presupuestos, stock, pedidos a proveedor, ingreso en mostrador (clientes sin clave, checklist, firmas), ubicaciones y envíos al fabricante, configuración inicial (rubros, datos de ejemplo), retiro, encuestas, portal del cliente, garantía de la reparación, tiempos de trabajo, documentos, seguimiento público, email (contra un servidor SMTP de prueba), SLA, fechas, contraseñas y migraciones, más regresiones de la revisión de seguridad (XSS, sesiones, permisos) e integridad (N° de RMA con altas simultáneas, stock, estados, garantía). Las etiquetas y los comprobantes se pasan a imagen a la resolución de cada impresora, en blanco y negro puro como una térmica, y se comprueba con un lector real que el QR y el código de barras se lean.
 
+### Estilos (sin internet)
+
+La app no pide nada afuera: los estilos, la letra (Inter) y los gráficos (Chart.js) los sirve ella misma, así que en el taller se puede trabajar sin internet mientras se llegue al servidor. Solo necesitan conexión los mails, el dólar del BCRA y los links de WhatsApp.
+
+`frontend/css/tailwind.css` se genera con las clases de Tailwind que usa el frontend. Después de usar una clase nueva (hace falta Node, solo para esto):
+
+```bash
+python herramientas/estilos.py
+```
+
+Si te olvidás, `tests/test_estilos.py` falla y dice cuál falta. El mismo test revisa que ninguna página pida algo a otro sitio.
+
 ### Modo oscuro
 
 Los colores del modo oscuro están en `frontend/css/oscuro.css`, que se genera solo: el script recorre el frontend, junta cada clase de color de Tailwind que se usa (con sus variantes `hover:`, `has-[:checked]:`, `peer-checked:` y su opacidad `/50`) y escribe la versión oscura de cada una. Después de usar un color nuevo:
@@ -456,6 +468,8 @@ backend/
   migrations/          migraciones de Alembic
 frontend/
   index.html, seguimiento.html (página pública), partials/ (pantallas en HTML)
+  css/tailwind.css     estilos (generado por herramientas/estilos.py); css/fuentes/ y js/externos/:
+                       la letra y Chart.js, servidas por la app
   css/oscuro.css       colores del modo oscuro (generado por herramientas/modo_oscuro.py)
   js/                  un módulo por área (kanban, recepción, pedidos, adjuntos, búsqueda, …)
   js/ui.js, app.js     pantallas y eventos generales; Administración y el detalle del ticket, en
@@ -465,7 +479,7 @@ frontend/
                        confirm.js (confirmDialog/promptDialog), modales.js (Escape, foco
                        y role="dialog" para todos los modales), components.js, toast.js
 tests/                 tests de pytest
-herramientas/          modo_oscuro.py (genera css/oscuro.css)
+herramientas/          estilos.py (genera css/tailwind.css), modo_oscuro.py (genera css/oscuro.css)
 docs/capturas/         capturas de este README
 ```
 

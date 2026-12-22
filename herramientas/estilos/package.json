@@ -1,0 +1,8 @@
+{
+  "name": "gezarma-estilos",
+  "private": true,
+  "description": "Solo para generar frontend/css/tailwind.css (python herramientas/estilos.py). La app no necesita Node.",
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}
