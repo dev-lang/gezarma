@@ -231,7 +231,17 @@ def lineas_de(texto: str, ancho_mm: float, fuente_pt: float) -> int:
     chars = max(8, int(ancho_mm / (_pt_a_mm(fuente_pt) * 0.62)))
     total = 0
     for parrafo in (texto or "").splitlines() or [""]:
-        total += max(1, math.ceil(len(parrafo) / chars))
+        # Corta por palabras, como el PDF: una palabra que no entra pasa entera al renglón
+        # siguiente (contar solo letras se quedaba corto y la firma caía en otra hoja)
+        renglones, usado = 1, 0
+        for palabra in parrafo.split():
+            largo = len(palabra)
+            if usado and usado + 1 + largo > chars:   # no entra: renglón nuevo
+                renglones, usado = renglones + 1, 0
+            while largo > chars:                      # más larga que un renglón entero: se parte
+                renglones, largo = renglones + 1, largo - chars
+            usado += (1 if usado else 0) + largo
+        total += renglones
     return total
 
 

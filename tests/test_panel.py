@@ -70,10 +70,15 @@ def test_accesos_del_panel(client, admin, make_user, make_ticket):
     assert set(antes) == {"abiertos", "sla_vencidos", "favoritos", "horas_hoy_min", "afuera", "atrasados"}
     client.post(f"/favorites/{t['id']}", headers=tec)
     from backend.app.services import horas
-    r = client.post("/tiempo", headers=tec, json={"ticket_id": t["id"], "fecha": horas.hoy().isoformat(), "minutos": 45})
-    assert r.status_code == 201, r.text
+    from backend.app.timeutils import utcnow
+    # Lo que entra en el día hasta ahora (pasada la medianoche todavía no hay 45 minutos)
+    desde_medianoche = int((utcnow() - horas.limites_dia(horas.hoy())[0]).total_seconds() // 60)
+    cargar = min(45, desde_medianoche - 1)
+    if cargar >= 1:
+        r = client.post("/tiempo", headers=tec, json={"ticket_id": t["id"], "fecha": horas.hoy().isoformat(), "minutos": cargar})
+        assert r.status_code == 201, r.text
     r = client.get("/users/me/accesos", headers=tec).json()
-    assert r["favoritos"] == antes["favoritos"] + 1 and r["horas_hoy_min"] >= antes["horas_hoy_min"] + 45
+    assert r["favoritos"] == antes["favoritos"] + 1 and r["horas_hoy_min"] >= antes["horas_hoy_min"] + max(cargar, 0)
     assert client.get("/users/me/accesos", headers=cli).status_code == 403
     # el acceso a Tickets: abiertos y con el SLA vencido (los mismos que el rápido)
     from backend.app import database, models
