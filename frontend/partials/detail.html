@@ -30,22 +30,23 @@
                 </div>
 
                 <!-- Two-tab: Datos del Ticket / Datos del Cliente -->
-                <div class="flex border-b mb-5 space-x-5 text-sm">
-                    <button type="button" id="tab-ticket-data"
+                <div class="flex border-b mb-5 space-x-5 text-sm" role="tablist">
+                    <button type="button" id="tab-ticket-data" role="tab" aria-controls="ticket-data-panel" aria-selected="true"
                         class="pb-2 border-b-2 border-blue-600 font-bold text-blue-600">
                         <i data-icono="portapapeles" class="w-4 h-4 mr-1.5"></i>Datos del Ticket
                     </button>
-                    <button type="button" id="tab-client-data"
+                    <button type="button" id="tab-client-data" role="tab" aria-controls="client-data-panel" aria-selected="false"
                         class="pb-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700">
                         <i data-icono="usuario" class="w-4 h-4 mr-1.5"></i>Datos del Cliente
                     </button>
                 </div>
 
                 <!-- Tab 1: Ticket data -->
-                <div id="ticket-data-panel">
+                <div id="ticket-data-panel" role="tabpanel" aria-labelledby="tab-ticket-data">
                     <div class="grid grid-cols-2 gap-y-4 text-sm border-t pt-6">
                         <div><p class="text-gray-500 font-medium">Nº Serie</p><p id="detail-serial" class="font-semibold"></p></div>
                         <div><p class="text-gray-500 font-medium">Compra</p><p id="detail-compra" class="font-semibold"></p></div>
+                        <div class="col-span-2"><p class="text-gray-500 font-medium">Garantía</p><p id="detail-garantia" class="font-semibold flex flex-wrap items-center gap-x-2 gap-y-1"></p></div>
                         <div><p class="text-gray-500 font-medium">Prioridad</p><p id="detail-priority" class="font-semibold"></p></div>
                         <div><p class="text-gray-500 font-medium">Técnico</p><p id="detail-tecnico" class="font-semibold"></p></div>
                     </div>
@@ -97,7 +98,7 @@
                 </div>
 
                 <!-- Tab 2: Client data -->
-                <div id="client-data-panel" class="hidden">
+                <div id="client-data-panel" role="tabpanel" aria-labelledby="tab-client-data" class="hidden">
                     <div class="space-y-3 pt-4">
                         <div class="flex items-start gap-3 p-3 bg-gray-50 rounded-xl">
                             <span class="text-gray-400 mt-0.5"><i data-icono="usuario" class="w-5 h-5"></i></span>
@@ -119,6 +120,7 @@
                                 <p class="text-[10px] text-gray-400 uppercase font-bold tracking-widest">Teléfono</p>
                                 <p id="client-telefono" class="font-semibold text-gray-800 text-sm">—</p>
                             </div>
+                            <div id="client-whatsapp" class="ml-auto self-center"></div>
                         </div>
                         <div class="flex items-start gap-3 p-3 bg-gray-50 rounded-xl">
                             <span class="text-gray-400 mt-0.5"><i data-icono="etiqueta" class="w-5 h-5"></i></span>
@@ -240,7 +242,7 @@
 
                     <!-- ── Sección colapsable: Editar campos del ticket ── -->
                     <div class="pt-3 border-t">
-                        <button type="button" id="toggle-edit-fields-btn"
+                        <button type="button" id="toggle-edit-fields-btn" aria-expanded="false" aria-controls="edit-fields-body"
                             class="w-full flex items-center justify-between text-left py-1">
                             <span class="font-bold text-gray-700 uppercase text-xs tracking-widest"><i data-icono="lapiz" class="w-3.5 h-3.5 mr-1.5"></i>Editar Campos del Ticket</span>
                             <svg id="edit-fields-chevron" class="w-4 h-4 text-gray-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -256,6 +258,11 @@
                             <div>
                                 <label for="ef-numero_serie" class="block text-[10px] font-bold text-gray-400 uppercase">Nº de Serie</label>
                                 <input type="text" id="ef-numero_serie" autocomplete="off" class="w-full px-3 py-2 border rounded-md text-sm mt-1 bg-white">
+                            </div>
+                            <div>
+                                <label for="ef-fecha_compra" class="block text-[10px] font-bold text-gray-400 uppercase">Fecha de compra</label>
+                                <input type="date" id="ef-fecha_compra" required min="1990-01-01" aria-describedby="ef-fecha_compra-hint" class="w-full px-3 py-2 border rounded-md text-sm mt-1 bg-white">
+                                <p id="ef-fecha_compra-hint" class="text-[10px] text-gray-400 mt-1">Al cambiarla se vuelve a calcular si ingresó en garantía.</p>
                             </div>
                             <div>
                                 <label for="ef-prioridad" class="block text-[10px] font-bold text-gray-400 uppercase">Prioridad</label>

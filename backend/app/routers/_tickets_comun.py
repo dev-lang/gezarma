@@ -10,6 +10,7 @@ T = models.Ticket
 RELACIONES_TICKET = (
     joinedload(T.tecnico), joinedload(T.cliente), joinedload(T.origen), joinedload(T.relacionado),
     joinedload(T.reingreso_origen), joinedload(T.encuesta), joinedload(T.ubicacion),
+    joinedload(T.producto_obj),
     selectinload(T.favoritos), selectinload(T.tags), selectinload(T.firmas),
     selectinload(T.repuestos_usados_assoc).joinedload(models.TicketRepuesto.repuesto),
 )

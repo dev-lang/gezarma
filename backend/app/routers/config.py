@@ -267,6 +267,11 @@ def ajustes_publicos(db: Session = Depends(database.get_db),
             "encuesta_activa": ajustes_mod.get(db, "encuesta_activa"),
             "precios_con_iva": ajustes_mod.get(db, "precios_con_iva") == "con",
             "alicuota_iva": ajustes_mod.get(db, "alicuota_iva"),
+            "whatsapp_activo": ajustes_mod.get(db, "whatsapp_activo"),
+            "whatsapp_prefijo": ajustes_mod.get(db, "whatsapp_prefijo"),
+            "impresion_automatica": ajustes_mod.get(db, "impresion_automatica"),
+            # El estado «listo para retirar»: el detalle elige con él el mensaje de WhatsApp
+            "retiro_estado": ajustes_mod.get(db, "retiro_estado"),
             # Checklist de ingreso y categorías (cambian con el rubro elegido en el setup)
             "checklist_accesorios": _lineas(ajustes_mod.get(db, "checklist_accesorios")),
             "checklist_controles": _lineas(ajustes_mod.get(db, "checklist_controles")),

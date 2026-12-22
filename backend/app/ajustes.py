@@ -11,6 +11,7 @@ Uso en el código:  ajustes.get(db, "pdf_modo")
 import base64
 import contextvars
 import hashlib
+import re
 
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.orm import Session
@@ -68,6 +69,14 @@ DEFS = {
     "ticketera_dpi": dict(grupo="impresion", tipo="choice", default="203",
                           opciones={"203": "203 dpi (la mayoría de las ticketeras)", "300": "300 dpi"},
                           label="Resolución de la ticketera"),
+    # Apagada de fábrica: el mostrador sigue igual hasta que el taller la elija.
+    "impresion_automatica": dict(grupo="impresion", tipo="choice", default="no",
+                                 opciones={"no": "No abrir nada", "etiqueta": "Solo la etiqueta",
+                                           "comprobante": "Solo el comprobante de ingreso",
+                                           "ambos": "La etiqueta y el comprobante"},
+                                 label="Al registrar un ingreso en el mostrador, abrir para imprimir",
+                                 ayuda="Se abren solos en otra pestaña. El navegador tiene que permitir las ventanas "
+                                       "emergentes de este sitio."),
     # ── Email ────────────────────────────────────────────────────────────────
     "email_activo": dict(grupo="email", tipo="bool", default=False, label="Enviar notificaciones por email"),
     "smtp_origen": dict(grupo="email", tipo="choice", default="env",
@@ -119,6 +128,25 @@ DEFS = {
                                     "Pasado ese plazo se aplica la política de guarda del taller.",
                             label="Texto sobre el plazo de retiro",
                             ayuda="Sale en la orden de ingreso, el comprobante y los avisos. {dias} se reemplaza por el plazo."),
+    # ── Presupuesto sin respuesta ────────────────────────────────────────────
+    # Apagado de fábrica: actualizar el sistema no puede empezar a mandar mails solo.
+    "presupuesto_recordatorio_dias": dict(grupo="retiro", tipo="int", default=0, minimo=0,
+                                          label="Presupuesto sin respuesta: recordarle al cliente cada (días)",
+                                          ayuda="0 = sin recordatorios. Se mandan mientras el presupuesto siga enviado, "
+                                                "sin aprobar ni rechazar."),
+    "presupuesto_recordatorio_max": dict(grupo="retiro", tipo="int", default=3, minimo=1, maximo=10,
+                                         label="Presupuesto sin respuesta: cantidad máxima de recordatorios",
+                                         ayuda="Con el último se avisa al técnico asignado y a los administradores, y no "
+                                               "se insiste más. Si se vuelve a enviar el presupuesto, la cuenta empieza "
+                                               "de nuevo."),
+    # ── WhatsApp (link wa.me: el mensaje lo manda la persona, no el sistema) ──
+    "whatsapp_activo": dict(grupo="retiro", tipo="bool", default=True,
+                            label="Botón para avisar por WhatsApp",
+                            ayuda="En las alertas del panel, abre WhatsApp con el mensaje para el cliente ya escrito. "
+                                  "No se envía nada solo."),
+    "whatsapp_prefijo": dict(grupo="retiro", tipo="str", default="549",
+                             label="WhatsApp: código de país",
+                             ayuda="Se antepone a los teléfonos cargados sin +. Celulares de Argentina: 549."),
     # ── Encuesta ─────────────────────────────────────────────────────────────
     "encuesta_activa": dict(grupo="retiro", tipo="bool", default=True,
                             label="Encuesta de satisfacción al cerrar",
@@ -252,6 +280,8 @@ def _validate(clave: str, value) -> str:
     value = "" if value is None else str(value).strip()
     if clave == "public_url" and value and not value.startswith(("http://", "https://")):
         raise ValueError("Debe empezar con http:// o https://")
+    if clave == "whatsapp_prefijo" and not re.fullmatch(r"[0-9]{1,5}", value):
+        raise ValueError("Tienen que ser entre 1 y 5 números, sin + ni espacios")
     return value.rstrip("/") if clave == "public_url" else value
 
 

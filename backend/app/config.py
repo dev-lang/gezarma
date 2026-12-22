@@ -41,6 +41,10 @@ def _carpeta_de_datos() -> Path:
     return ROOT_DIR
 
 
+def _archivo_secret_key() -> Path:
+    return Path(os.getenv("SECRET_KEY_FILE") or (_carpeta_de_datos() / "secret_key"))
+
+
 def _secret_key():
     """SECRET_KEY del entorno; si no hay (o es la clave histórica del repo), una
     clave aleatoria guardada junto a la base, que se genera la primera vez.
@@ -48,7 +52,7 @@ def _secret_key():
     valor = os.getenv("SECRET_KEY")
     if valor and valor != _DEFAULT_SECRET_KEY:
         return valor, "env"
-    archivo = Path(os.getenv("SECRET_KEY_FILE") or (_carpeta_de_datos() / "secret_key"))
+    archivo = _archivo_secret_key()
     try:
         if archivo.exists() and archivo.read_text().strip():
             return archivo.read_text().strip(), "archivo"
@@ -66,6 +70,7 @@ def _secret_key():
 
 
 # ── Seguridad ────────────────────────────────────────────────────────────────
+SECRET_KEY_ARCHIVO = _archivo_secret_key()
 SECRET_KEY, SECRET_KEY_ORIGEN = _secret_key()
 SECRET_KEY_LEGADA = os.getenv("SECRET_KEY") == _DEFAULT_SECRET_KEY
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 60 * 24))
@@ -101,6 +106,14 @@ SMTP_FROM = os.getenv("SMTP_FROM", "")
 # o si se corre más de un proceso de la app (para que no avisen dos veces).
 TAREAS_PERIODICAS = (os.getenv("TAREAS_PERIODICAS", "1").strip().lower() not in ("0", "false", "no"))
 
+# ── Copias de seguridad ──────────────────────────────────────────────────────
+# Un zip por día con la base (solo SQLite) y los adjuntos. Se conservan las de los
+# últimos BACKUP_DIARIOS días y una por semana de las últimas BACKUP_SEMANALES.
+BACKUP_DIR = Path(os.getenv("BACKUP_DIR") or (_carpeta_de_datos() / "backups")).expanduser().resolve()
+BACKUP_DIARIOS = max(1, int(os.getenv("BACKUP_DIARIOS") or 7))
+BACKUP_SEMANALES = max(0, int(os.getenv("BACKUP_SEMANALES") or 4))
+BACKUP_AUTOMATICO = (os.getenv("BACKUP_AUTOMATICO") or "1").strip().lower() not in ("0", "false", "no")
+
 USING_DEFAULT_ADMIN_PASSWORD = ADMIN_PASSWORD == _DEFAULT_ADMIN_PASSWORD
 
 
@@ -111,8 +124,8 @@ def warn_insecure_defaults() -> None:
                     "contraseña SMTP estaba cargada en el panel, hay que volver a cargarla).")
     if SECRET_KEY_ORIGEN == "generada":
         log.warning("No había SECRET_KEY: se generó una aleatoria y se guardó junto a la base. "
-                    "Incluila en los backups (sin ella se cierran las sesiones y hay que volver a "
-                    "cargar la contraseña SMTP del panel).")
+                    "Guardala aparte: las copias de seguridad no la incluyen (sin ella se cierran las "
+                    "sesiones y hay que volver a cargar la contraseña SMTP del panel).")
     if "*" in CORS_ORIGINS:
         log.warning("CORS_ORIGINS='*': cualquier sitio puede llamar a la API. "
                     "Si el frontend se sirve desde la misma app, podés dejarlo vacío.")

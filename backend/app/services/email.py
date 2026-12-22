@@ -289,6 +289,29 @@ def cliente_presupuesto(db: Session, ticket: models.Ticket) -> None:
     programar(db, trabajo)
 
 
+def cliente_presupuesto_recordatorio(db: Session, ticket: models.Ticket) -> None:
+    """El presupuesto sigue enviado y el cliente todavía no lo aprobó ni lo rechazó."""
+    if not evento_activo(db, "email_cliente_presupuesto"):
+        return
+    if not ticket.cliente or ticket.cliente.rol != models.UserRole.CLIENTE:
+        return
+    ticket_id, base = ticket.id, ajustes.public_url(db)
+
+    def trabajo(s):
+        t = s.get(models.Ticket, ticket_id)
+        if not t.presupuesto or t.presupuesto.estado != models.PresupuestoEstado.ENVIADO:
+            return   # lo respondió justo antes de que saliera el mail
+        from . import documentos
+        enviar(s, [_mail_usuario(t.cliente)], f"{t.numero_rma}: recordatorio, tu presupuesto espera respuesta",
+               "Tu presupuesto espera respuesta",
+               [f"Hola {t.cliente.nombre},",
+                f"Te recordamos que el presupuesto para tu equipo {t.producto} (RMA {t.numero_rma}) sigue sin "
+                f"respuesta. El total es {documentos._pesos(t.presupuesto.precio_total)}.",
+                "Ingresá al sistema para aprobarlo o rechazarlo. Hasta que lo apruebes no avanzamos con la reparación."],
+               ("Ver y aprobar", f"{base}/#ticket={t.id}"), idioma=idiomas.de_usuario(s, t.cliente))
+    programar(db, trabajo)
+
+
 def tecnico_asignado(db: Session, ticket: models.Ticket, tecnico_id: int, asignado_por: str) -> None:
     if not evento_activo(db, "email_tecnico_asignacion") or not tecnico_id:
         return

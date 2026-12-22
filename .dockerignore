@@ -10,6 +10,7 @@ docker-compose.yml
 # Datos locales: nunca dentro de la imagen
 *.db
 uploads/
+backups/
 data/
 
 # Python / tests / docs

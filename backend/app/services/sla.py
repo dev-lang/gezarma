@@ -82,11 +82,14 @@ def _una_vuelta() -> int:
     """Una revisión completa (corre en un hilo aparte). Cada tarea tiene su propia
     sesión y su propio manejo de errores: si una falla, las otras igual corren.
     Devuelve los minutos a esperar hasta la próxima."""
-    from . import costos, cotizaciones, retiro
+    from . import backups, costos, cotizaciones, presupuesto_recordatorio, retiro
     tareas = (("SLA", revisar, "se avisó sobre %d ticket(s)"),
               ("Retiro", retiro.revisar, "%d aviso(s) de equipos sin retirar"),
+              ("Presupuestos", presupuesto_recordatorio.revisar, "%d recordatorio(s) de presupuestos sin respuesta"),
               ("Stock diario", costos.foto_stock, "foto del stock de %d repuesto(s)"),
-              ("Cotización", cotizaciones.tarea_diaria, "%d cotización(es) del dólar nuevas"))
+              ("Cotización", cotizaciones.tarea_diaria, "%d cotización(es) del dólar nuevas"),
+              # Al final: con muchos adjuntos puede tardar, y no demora a las demás
+              ("Backups", backups.tarea_diaria, "%d copia(s) de seguridad creada(s)"))
     for nombre, tarea, mensaje in tareas:
         db = database.SessionLocal()
         try:

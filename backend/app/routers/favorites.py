@@ -5,11 +5,12 @@ favorites.py — Ticket bookmarks per user.
   DELETE /favorites/{ticket_id} — remove from favourites
 """
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List
 from sqlalchemy.exc import IntegrityError
 
 from .. import database, models, schemas, auth
+from ._tickets_comun import RELACIONES_TICKET
 
 router = APIRouter(prefix="/favorites", tags=["favorites"])
 
@@ -23,6 +24,8 @@ def list_favourites(
 ):
     favs = (
         db.query(models.TicketFavorito)
+        # Con todo lo que se serializa: si no, son ~9 consultas por cada favorito
+        .options(joinedload(models.TicketFavorito.ticket).options(*RELACIONES_TICKET))
         .filter_by(usuario_id=current_user.id)
         .order_by(models.TicketFavorito.fecha.desc())
         .all()

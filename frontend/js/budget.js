@@ -27,6 +27,8 @@ let _currentBudget   = null;
 let _editingBudget   = false;  // false = create, true = edit
 let _plantillas      = [];
 let _repuestos       = [];   // catálogo (solo taller), para vincular ítems a repuestos
+let _esTaller        = false;
+let _tiempo          = null; // tiempo registrado en el ticket (GET /tickets/{id}/tiempo), para la mano de obra
 
 let _productoTicket = null;   // producto_id del ticket: sus plantillas se sugieren primero
 
@@ -34,6 +36,7 @@ export async function initPresupuestoCard(ticketId, userRole, productoId = null)
     _currentTicketId = ticketId;
     _productoTicket  = productoId;
     _editingBudget   = false;
+    _esTaller        = ["tecnico", "administrador"].includes(userRole);
 
     // Load templates (for the picker) — only tech/admin edit budgets
     _plantillas = [];
@@ -140,6 +143,8 @@ function bindCardEvents(userRole) {
             _currentBudget = await api.updateEstadoPresupuesto(_currentTicketId, "aprobado");
             renderPresupuestoCard(_currentBudget, userRole);
             showToast("Presupuesto aprobado.", "success");
+            // Al aprobar se descuenta stock: el select de repuestos del detalle quedó viejo
+            if (_esTaller && typeof ui !== "undefined") { ui.olvidarListas?.("repuestos"); ui.loadPartsSelect?.(); }
         } catch (e) { showToast(e.message || "Error", "error"); }
     };
 
@@ -187,10 +192,122 @@ function openBudgetModal(editing) {
     renderRepuestoPicker();
     recalcTotals();
     $("presupuesto-modal").classList.remove("hidden");
+    prepararManoObra();
 }
 
 function closeBudgetModal() {
     $("presupuesto-modal").classList.add("hidden");
+}
+
+/** Si la única fila está vacía, se reemplaza en lugar de dejarla en blanco. */
+function quitarFilaVacia() {
+    const filas = [...$("presupuesto-items-body").querySelectorAll("tr")];
+    if (filas.length === 1 && !filas[0].querySelector(".item-desc").value.trim()) filas[0].remove();
+}
+
+/* ── Mano de obra desde el tiempo registrado (solo taller) ──────────────────
+   El ítem se llama "Mano de obra" a secas: la descripción la lee el cliente y
+   las horas son internas. Con ese nombre también se lo reconoce al reabrir. */
+const MANO_OBRA = "Mano de obra";
+const esManoObra   = tr => !tr.dataset.repuestoId
+    && (tr.dataset.manoObra === "1" || /^mano de obra(\s|$)/i.test(tr.querySelector(".item-desc").value.trim()));
+const filaManoObra = () => [...$("presupuesto-items-body").querySelectorAll("tr")].find(esManoObra);
+
+function duracion(min) {   // igual que en la tarjeta de tiempo
+    const m = Math.round(min), h = Math.floor(m / 60);
+    return h ? `${h} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`;
+}
+
+async function prepararManoObra() {
+    _tiempo = null;
+    if (!_esTaller) return;
+    if (!$("mano-obra-wrap")) {
+        $("template-picker-wrap").insertAdjacentHTML("afterend", `
+            <div id="mano-obra-wrap" class="hidden">
+                <button type="button" id="mano-obra-btn" aria-describedby="mano-obra-hint"
+                    class="px-3 py-1 rounded-full text-xs font-semibold border transition border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50"></button>
+                <p id="mano-obra-hint" class="text-[11px] text-gray-500 mt-1"></p>
+            </div>`);
+        $("mano-obra-btn").onclick = ponerManoObra;
+    }
+    $("mano-obra-wrap").classList.add("hidden");
+    await leerTiempo().catch(() => { /* sin el dato no se ofrece; el presupuesto se arma igual */ });
+}
+
+/** Pide el tiempo del ticket y actualiza el botón. Devuelve false si se cambió de ticket mientras tanto. */
+async function leerTiempo() {
+    const ticketId = _currentTicketId;
+    const datos = await api.request(`tickets/${ticketId}/tiempo`);
+    if (ticketId !== _currentTicketId || !$("mano-obra-wrap")) return false;
+    _tiempo = datos;
+    renderManoObra();
+    return true;
+}
+
+function renderManoObra() {
+    const wrap = $("mano-obra-wrap");
+    if (!wrap || !_tiempo) return;
+    const btn = $("mano-obra-btn"), hint = $("mano-obra-hint");
+    const hayTiempo = Math.round(_tiempo.total_minutos) > 0;
+    const hayMonto  = hayTiempo && _tiempo.costo !== null;
+    const tiempo    = duracion(_tiempo.total_minutos);
+    btn.textContent = !hayTiempo ? "Agregar mano de obra registrada"
+        : filaManoObra() ? `Actualizar mano de obra registrada (${tiempo})`
+        : `Agregar mano de obra registrada (${tiempo})`;
+    btn.disabled = !hayMonto;
+    hint.textContent = !hayTiempo ? "Este ticket todavía no tiene tiempo de trabajo registrado."
+        : !hayMonto ? "Sin monto: cargá el costo de la hora de trabajo en Ajustes → Gestión del taller."
+        : "El cliente ve «Mano de obra» y el precio; las horas y el costo son solo del taller.";
+    wrap.classList.remove("hidden");
+}
+
+async function ponerManoObra() {
+    const btn = $("mano-obra-btn");
+    btn.disabled = true;
+    try {
+        if (!await leerTiempo()) return;   // pudo correr el reloj o cargarse más tiempo
+    } catch (e) {
+        btn.disabled = false;
+        showToast(e.message || "Error", "error");
+        return;
+    }
+    if (btn.disabled) return;   // ya no hay tiempo o monto: la ayuda explica por qué
+    const costo = _tiempo.costo;
+    let tr = filaManoObra();
+    if (tr) {
+        const valor = c => parseFloat(tr.querySelector(c).value) || 0;
+        const cant = parseInt(tr.querySelector(".item-qty").value) || 1;
+        // Un precio ya puesto a mano se respeta (el total de la fila); si era el costo, sigue al costo nuevo
+        const precio = valor(".item-price") === valor(".item-cost") ? costo : valor(".item-price") * cant;
+        tr.querySelector(".item-qty").value   = 1;
+        tr.querySelector(".item-cost").value  = costo;
+        tr.querySelector(".item-price").value = +precio.toFixed(2);
+    } else {
+        quitarFilaVacia();
+        tr = addItemRow({ descripcion: MANO_OBRA, cantidad: 1, costo_interno: costo, precio_cliente: costo });
+    }
+    tr.dataset.manoObra = "1";
+    updateRowTotal(tr);
+    recalcTotals();
+    tr.querySelector(".item-price").focus();
+    tr.querySelector(".item-price").select();
+}
+
+/** Resalta el precio de la mano de obra mientras no supere al costo (arranca igual). */
+function avisarPrecioManoObra(tr) {
+    const inp = tr.querySelector(".item-price");
+    const costo = parseFloat(tr.querySelector(".item-cost").value) || 0;
+    const revisar = esManoObra(tr) && costo > 0 && (parseFloat(inp.value) || 0) <= costo;
+    inp.classList.toggle("bg-amber-50", revisar);
+    inp.classList.toggle("border-amber-500", revisar);
+    let nota = tr.querySelector(".item-price-warn");
+    if (revisar && !nota) {
+        nota = document.createElement("p");
+        nota.className = "item-price-warn text-[10px] mt-0.5 text-amber-700 font-semibold";
+        nota.setAttribute("role", "status");
+        nota.textContent = "Revisá el precio: no supera el costo";
+        inp.after(nota);
+    } else if (!revisar) nota?.remove();
 }
 
 function renderTemplatePills() {
@@ -200,9 +317,7 @@ function renderTemplatePills() {
     const delModelo = activas.filter(p => _productoTicket && p.producto_id === _productoTicket);
     const generales = activas.filter(p => !p.producto_id);   // las de otros modelos no se muestran
     const agregar = p => {
-        // Si la única fila está vacía, se reemplaza en lugar de dejarla en blanco
-        const filas = [...$("presupuesto-items-body").querySelectorAll("tr")];
-        if (filas.length === 1 && !filas[0].querySelector(".item-desc").value.trim()) filas[0].remove();
+        quitarFilaVacia();
         addItemRow({ descripcion: p.descripcion, cantidad: 1, costo_interno: p.costo_interno, precio_cliente: p.precio_cliente });
         recalcTotals();
     };
@@ -259,19 +374,19 @@ function addItemRow(data = {}) {
     tr.innerHTML = `
         <td class="px-1 py-1">
             <input type="text" class="item-desc w-full px-2 py-1 border rounded text-xs focus:ring-1 focus:ring-blue-400 outline-none"
-                value="${escHtml(data.descripcion || "")}" placeholder="Descripción">${repBadge}
+                value="${escHtml(data.descripcion || "")}" placeholder="Descripción" aria-label="Descripción">${repBadge}
         </td>
         <td class="px-1 py-1">
             <input type="number" class="item-qty w-16 px-2 py-1 border rounded text-xs text-right focus:ring-1 focus:ring-blue-400 outline-none"
-                value="${data.cantidad ?? 1}" min="1" step="1">
+                value="${data.cantidad ?? 1}" min="1" step="1" aria-label="Cantidad">
         </td>
         <td class="px-1 py-1">
             <input type="number" class="item-cost w-24 px-2 py-1 border rounded text-xs text-right focus:ring-1 focus:ring-blue-400 outline-none"
-                value="${data.costo_interno ?? 0}" min="0" step="0.01">
+                value="${data.costo_interno ?? 0}" min="0" step="0.01" aria-label="Costo c/u">
         </td>
         <td class="px-1 py-1">
             <input type="number" class="item-price w-24 px-2 py-1 border rounded text-xs text-right focus:ring-1 focus:ring-blue-400 outline-none"
-                value="${data.precio_cliente ?? 0}" min="0" step="0.01">
+                value="${data.precio_cliente ?? 0}" min="0" step="0.01" aria-label="Precio c/u">
         </td>
         <td class="px-1 py-1 text-right">
             <span class="item-total text-xs font-semibold text-blue-700">$0.00</span>
@@ -288,6 +403,7 @@ function addItemRow(data = {}) {
     }));
     tr.querySelector(".remove-item-btn").onclick = () => { tr.remove(); recalcTotals(); };
     updateRowTotal(tr);
+    return tr;
 }
 
 function updateRowTotal(tr) {
@@ -298,6 +414,7 @@ function updateRowTotal(tr) {
     if (warn && tr.dataset.stock !== "") {
         warn.textContent = qty > parseInt(tr.dataset.stock) ? " · stock insuficiente" : "";
     }
+    avisarPrecioManoObra(tr);
 }
 
 function recalcTotals() {
@@ -312,6 +429,7 @@ function recalcTotals() {
     $("modal-costo-total").textContent  = fmt(costo);
     $("modal-precio-total").textContent = fmt(precio);
     $("modal-ganancia").textContent     = fmt(precio - costo);
+    renderManoObra();   // "Agregar" o "Actualizar", según haya o no una fila de mano de obra
 }
 
 function collectItems() {
@@ -332,6 +450,14 @@ function collectItems() {
 }
 
 async function saveBudget(userRole) {
+    // La mano de obra arranca al costo: que no se guarde así sin que alguien lo decida
+    const alCosto = $("presupuesto-items-body").querySelector(".item-price-warn")?.closest("tr");
+    if (alCosto && !await confirmDialog(I18N.t("La mano de obra está al costo"),
+            I18N.t("El precio no supera el costo interno: el taller no gana nada por ese trabajo. ¿Guardar igual?"),
+            I18N.t("Guardar igual"), { peligro: false })) {
+        alCosto.querySelector(".item-price").focus();
+        return;
+    }
     const items = collectItems();
     const notas = $("presupuesto-notas").value.trim() || null;
     const payload = { items, notas };

@@ -37,10 +37,17 @@ const ui = {
 
     async loadPartial(name) {
         if (this._partials.has(name)) return this._partials.get(name);
-        const res = await fetch(`/partials/${name}.html`);
+        // `pantalla`: si nadie muestra el error, sale un aviso (ver el final del archivo)
+        const falla = texto => Object.assign(new Error(texto), { pantalla: true });
+        let res, html;
+        try {
+            res = await fetch(`/partials/${name}.html`);
+            html = await res.text();
+        } catch {
+            throw falla(I18N.t('No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo.'));
+        }
         // Sin esto, un 404/500 se inyectaba como si fuera la pantalla
-        if (!res.ok) throw new Error(`No se pudo cargar la pantalla (${res.status})`);
-        const html = await res.text();
+        if (!res.ok) throw falla(`No se pudo cargar la pantalla (${res.status})`);
         this._partials.set(name, html);
         return html;
     },
@@ -146,6 +153,7 @@ const ui = {
         try {
             const pub = await api.request('config/ajustes/publicos');
             components.setSlaAvisoHoras(pub.sla_aviso_horas);
+            if (pub.retiro_estado) this._estadoRetiro = pub.retiro_estado;
         } catch { /* se usa el valor por defecto */ }
     },
 
@@ -417,6 +425,8 @@ const ui = {
     },
 
     _renderTicketTags(tags, removable = false) {
+        const guardado = this._ticketCache[this.currentTicketId];
+        if (guardado) guardado.tags = tags;   // «Editar campos» parte de estas etiquetas
         const el = document.getElementById('detail-tags');
         if (!el) return;
         if (!tags.length) {
@@ -457,18 +467,82 @@ const ui = {
 
     // ── Ticket detail ──────────────────────────────────────────────────────
 
+    // El ticket abierto, por id: de acá salen los valores de «Editar campos» (gestion.js y ubicaciones.js lo actualizan)
+    _ticketCache: {},
+    _estadoRetiro: 'Reparado',   // el estado «listo para retirar» (Ajustes → Retiro)
+
+    /** 'YYYY-MM-DD…' como fecha de calendario: sin pasar por UTC, que en Argentina mostraría el día anterior. */
+    _dia(texto) {
+        const [a, m, d] = String(texto || '').slice(0, 10).split('-').map(Number);
+        return a && m && d ? new Date(a, m - 1, d).toLocaleDateString(I18N.locale) : '—';
+    },
+
+    /** Compra y garantía. `en_garantia` es del día del ingreso; `garantia_vence`, el último día cubierto. */
+    _pintarGarantia(t) {
+        const compra = document.getElementById('detail-compra'), garantia = document.getElementById('detail-garantia');
+        if (compra) compra.innerText = this._dia(t.fecha_compra);
+        if (!garantia) return;
+        const cobertura = t.garantia_meses === 0 ? 'El producto no tiene garantía'
+            : t.garantia_vence ? I18N.t('cubierto hasta el {0}', this._dia(t.garantia_vence)) : '';
+        garantia.innerHTML = components.badge(t.en_garantia ? 'Ingresó en garantía' : 'Ingresó fuera de garantía',
+            t.en_garantia ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600') + `<span>${esc(cobertura)}</span>`;
+    },
+
+    /** Fecha de compra en «Editar campos»: no puede ser futura. El valor y el guardado van con los demás campos (app-detalle.js). */
+    _conectarFechaCompra() {
+        const campo = document.getElementById('ef-fecha_compra');
+        if (!campo) return;
+        const hoy = new Date();
+        campo.max = [hoy.getFullYear(), hoy.getMonth() + 1, hoy.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    },
+
+    /** Botón de WhatsApp junto al teléfono del cliente (solo taller; whatsapp.js es opcional). */
+    async _botonWhatsApp(ticket) {
+        const caja = document.getElementById('client-whatsapp');
+        if (!caja || !window.WhatsApp || !this._esTaller()) return;
+        await WhatsApp.preparar();
+        const texto = () => {
+            const t = this._ticketCache[ticket.id] || ticket;
+            const acciones = document.getElementById('client-presupuesto-actions');   // a la vista = presupuesto enviado
+            const cual = t.estado === this._estadoRetiro ? 'retiro'
+                : acciones && !acciones.classList.contains('hidden') ? 'presupuesto' : 'saludo';
+            return WhatsApp.mensajes[cual](t);
+        };
+        caja.innerHTML = WhatsApp.boton(ticket.usuario_telefono, texto());
+        // El estado y el presupuesto cambian sin redibujar la pantalla: el mensaje se arma de nuevo al tocarlo
+        const link = caja.querySelector('a');
+        link?.addEventListener('click', () => { link.href = WhatsApp.link(ticket.usuario_telefono, texto()); });
+    },
+
+    /** Pestañas: la activa queda marcada y es la única a la que llega Tab; a la otra se va con las flechas. */
+    _marcarPestana(btn, activa) {
+        btn.setAttribute('aria-selected', String(activa));
+        btn.tabIndex = activa ? 0 : -1;
+    },
+    _flechasPestanas(lista) {
+        lista.addEventListener('keydown', e => {
+            const tabs = [...lista.querySelectorAll('[role="tab"]')], i = tabs.indexOf(e.target);
+            const destino = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+            if (i < 0 || destino === undefined || e.ctrlKey || e.altKey || e.metaKey) return;
+            e.preventDefault();
+            const tab = tabs[(destino + tabs.length) % tabs.length];
+            tab.click();
+            tab.focus();
+        });
+    },
+
     async showTicketDetail(ticket) {
         // El stock cambia al agregar repuestos o aprobar un presupuesto: siempre el actual
         this.olvidarListas('repuestos');
         this.currentTicketId = ticket.id;
-        this._ticketCache = { [ticket.id]: ticket };   // «Editar campos» parte de estos valores (sin esto abría vacío)
+        this._ticketCache = { [ticket.id]: ticket };
         await this.showSection('detail');
         if (this.currentTicketId !== ticket.id) return;   // se abrió otro mientras cargaba
 
         document.getElementById('detail-rma-id').innerText  = ticket.numero_rma;
         document.getElementById('detail-product').innerText = ticket.producto;
         document.getElementById('detail-serial').innerText  = ticket.numero_serie;
-        document.getElementById('detail-compra').innerText  = new Date(ticket.fecha_compra).toLocaleDateString(I18N.locale);
+        this._pintarGarantia(ticket);
         document.getElementById('detail-priority').innerText = ticket.prioridad;
         document.getElementById('detail-tecnico').innerText = ticket.tecnico_nombre || 'Sin asignar';
         document.getElementById('detail-description').innerText = ticket.descripcion;
@@ -518,6 +592,7 @@ const ui = {
                 btnTicket.classList.toggle('border-transparent', !isTicket);
                 btnTicket.classList.toggle('text-gray-500',    !isTicket);
                 btnTicket.classList.toggle('font-normal',      !isTicket);
+                this._marcarPestana(btnTicket, isTicket);
             }
             if (btnClient) {
                 btnClient.classList.toggle('border-blue-600', !isTicket);
@@ -526,11 +601,13 @@ const ui = {
                 btnClient.classList.toggle('border-transparent', isTicket);
                 btnClient.classList.toggle('text-gray-500',    isTicket);
                 btnClient.classList.toggle('font-normal',      isTicket);
+                this._marcarPestana(btnClient, !isTicket);
             }
         };
         switchDetailTab('ticket');
         document.getElementById('tab-ticket-data')?.addEventListener('click', () => switchDetailTab('ticket'));
         document.getElementById('tab-client-data')?.addEventListener('click',  () => switchDetailTab('client'));
+        document.querySelectorAll('#detail-section [role="tablist"]').forEach(lista => this._flechasPestanas(lista));
 
         // ── Populate client tab ────────────────────────────────────────────────
         const rolLabels = { cliente: 'Cliente', tecnico: 'Técnico', administrador: 'Administrador' };
@@ -538,6 +615,7 @@ const ui = {
         document.getElementById('client-email').innerText     = ticket.usuario_email    || '—';
         document.getElementById('client-telefono').innerText  = ticket.usuario_telefono || 'Sin registrar';
         document.getElementById('client-rol').innerText       = rolLabels[ticket.usuario_rol] || ticket.usuario_rol || '—';
+        this._botonWhatsApp(ticket);
 
         // Tags
         const tagsEl = document.getElementById('detail-tags');
@@ -640,6 +718,7 @@ const ui = {
             // ── Store original values for dirty-checking on save ──────────────
             mgmtCard.dataset.origEstado  = ticket.estado;
             mgmtCard.dataset.origTecnico = ticket.tecnico_asignado ?? '';
+            this._conectarFechaCompra(ticket);
             this.loadPartsSelect();   // sin esperar: los comentarios y el historial no dependen de los selects
             this.toggleShippingFields(null);   // se muestra al elegir "Enviado al cliente" (gestion.js)
             const techContainer = document.getElementById('assign-tech-container');
@@ -785,6 +864,7 @@ const ui = {
                 btn.classList.toggle('text-blue-600',   isActive);
                 btn.classList.toggle('border-transparent', !isActive);
                 btn.classList.toggle('text-gray-500',   !isActive);
+                this._marcarPestana(btn, isActive);
             }
         });
     },
@@ -1224,7 +1304,7 @@ const ui = {
             else {
             window.myChart2 = new Chart(document.getElementById('chart-products').getContext('2d'), {
                 type: 'bar',
-                data: { labels: Object.keys(stats.fallas_por_producto).map(l => l === 'Otros' ? I18N.tr('Otros') : l), datasets: [{ label: I18N.tr('Fallas'), data: Object.values(stats.fallas_por_producto), backgroundColor: '#3b82f6', borderRadius: 4, maxBarThickness: 18 }] },
+                data: { labels: Object.keys(stats.fallas_por_producto).map(l => l === 'Otros' || l === 'Sin producto' ? I18N.tr(l) : l), datasets: [{ label: I18N.tr('Fallas'), data: Object.values(stats.fallas_por_producto), backgroundColor: '#3b82f6', borderRadius: 4, maxBarThickness: 18 }] },
                 options: { ...opts, indexAxis: 'y', plugins: { legend: { display: false } },
                     scales: { y: { grid: { display: false }, ticks: { font: { size: 11 }, callback(v) { return corto(this.getLabelForValue(v)); } } },
                               x: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: 'rgba(148,163,184,.2)' } } } },
@@ -1265,4 +1345,11 @@ window.addEventListener('popstate', () => {
     const enLista = location.hash.startsWith('#lista');
     if (enLista && !document.getElementById('tickets-section') && !document.getElementById('detail-section')) ui.abrirTickets({ historial: false });
     else if (!enLista && document.getElementById('tickets-section')) ui.initDashboard();
+});
+
+// Una pantalla que no se pudo cargar y que nadie avisó (los botones del menú no esperan el resultado)
+window.addEventListener('unhandledrejection', e => {
+    if (!e.reason?.pantalla) return;
+    e.preventDefault();
+    toast.error(e.reason.message);
 });

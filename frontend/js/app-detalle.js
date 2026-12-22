@@ -55,6 +55,8 @@ Object.assign(app, {
                     body.dataset.origDesc  = t.descripcion || '';
                     body.dataset.origSerie = t.numero_serie || '';
                     body.dataset.origPrio  = t.prioridad || 'Normal';
+                    const compra = document.getElementById('ef-fecha_compra');
+                    if (compra) compra.value = body.dataset.origCompra = String(t.fecha_compra || '').slice(0, 10);
                     body.dataset.tagsDirty = 'false';  // reset dirty flag on open
                 }
                 ui.loadTagsIntoDetail();
@@ -83,6 +85,12 @@ Object.assign(app, {
             if (desc  !== (body?.dataset.origDesc  ?? '')) changedFields.descripcion   = desc;
             if (serie !== (body?.dataset.origSerie ?? '')) changedFields.numero_serie  = serie;
             if (prio  !== (body?.dataset.origPrio  ?? 'Normal')) changedFields.prioridad = prio;
+            // La fecha de compra va en el mismo pedido que los demás campos: un solo aviso de "Ticket modificado"
+            const compra = document.getElementById('ef-fecha_compra');
+            if (compra && body?.dataset.origCompra !== undefined) {
+                if (!compra.reportValidity()) return;
+                if (compra.value !== body.dataset.origCompra) changedFields.fecha_compra = compra.value + 'T00:00:00';
+            }
 
             // Only sync tags if they were explicitly modified (dirty flag set by add/remove)
             const tagsDirty = body?.dataset.tagsDirty === 'true';
@@ -231,6 +239,8 @@ Object.assign(app, {
             try {
                 await api.editTicketFields(ui.currentTicketId, { descripcion: val });
                 document.getElementById('detail-description').innerText = val;
+                const guardado = ui._ticketCache[ui.currentTicketId];
+                if (guardado) guardado.descripcion = val;   // «Editar campos» parte de este valor
                 document.getElementById('edit-description-form').classList.add('hidden');
                 document.getElementById('detail-description').classList.remove('hidden');
                 document.getElementById('edit-description-btn').classList.remove('hidden');

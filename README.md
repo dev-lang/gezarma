@@ -19,9 +19,13 @@ Backend en **FastAPI** + SQLAlchemy (SQLite por defecto) y frontend en HTML/JS s
 - **Seguimiento público** sin login: el cliente consulta el estado con su N° de RMA y N° de serie (o escaneando el QR de su orden de ingreso).
 - **Portal del cliente** (*Mis equipos*): sus equipos con todas las reparaciones, los documentos para bajar y lo que tiene pendiente (aprobar un presupuesto, retirar el equipo, calificar la reparación).
 - **Listo para retirar**: aviso al cliente con la fecha límite, recordatorios y alerta al taller cuando vence el plazo de guarda.
+- **Recordatorio de presupuesto sin respuesta** (apagado de fábrica): cada N días al cliente y, con el último, aviso al taller. Se activa en *Ajustes → Retiro y encuesta*; al activarlo no se le escribe a quien ya esperaba hace mucho.
+- **Garantía del equipo a la vista**: el mostrador la calcula al cargar la fecha de compra y el ticket muestra hasta cuándo está cubierto; si se corrige la fecha, se vuelve a calcular al día del ingreso.
+- **Avisos por WhatsApp**: un botón en el ticket y en las alertas del panel abre el chat con el mensaje ya escrito (no se envía nada solo). El teléfono necesita código de área.
+- **Copias de seguridad** diarias de la base y los adjuntos, con rotación, y pantalla para crearlas, descargarlas y borrarlas (ver *Backups*).
 - **Encuesta de satisfacción** al cerrar (de 1 a 5, desde la cuenta o el seguimiento público), con promedio y comentarios en el panel.
 - **Garantía de la reparación**: si el mismo equipo vuelve dentro del plazo, el ticket se marca como reingreso, sube de prioridad y se avisa al técnico que lo reparó.
-- **Tiempo de trabajo** por técnico (iniciar / pausar o cargar a mano), con costo de mano de obra y horas por técnico.
+- **Tiempo de trabajo** por técnico (iniciar / pausar o cargar a mano), con costo de mano de obra y horas por técnico. El presupuesto puede sumar la mano de obra registrada con un botón; el cliente ve el precio, nunca las horas ni el costo.
 - **Horas** (atajo `G H`): calendario de horas de cada técnico por día, semana o mes; cargar a mano, mover entre días (arrastrando, o *Mover a…* en el celular), corregir y borrar con registro de cambios, tareas del taller sin ticket y exportación a Excel/CSV.
 - **Ubicaciones**: dónde está guardado cada equipo y cada repuesto (depósito › estante › cajón), con etiqueta para escanear; escanear el equipo y después el estante lo guarda ahí. Historial de por dónde pasó cada equipo y avisos de equipos sin ubicación o quietos.
 - **Envíos a la garantía del fabricante** o a un servicio oficial: N° de caso, guía, accesorios y fecha estimada; el ticket pasa solo a *En servicio técnico oficial* y, al volver, se registra el resultado (reparado, reemplazado con serie nueva, rechazado o sin falla). Pantalla *Fuera del taller* (atajo `G F`) con los días afuera, los atrasados y exportación a Excel/CSV.
@@ -251,6 +255,9 @@ Todo se configura con variables de entorno o con un archivo `.env` en la raíz (
 | `TIMEZONE` | `America/Argentina/Buenos_Aires` | Zona horaria del negocio (nombre IANA). Las fechas se guardan en UTC y cada navegador las muestra en su hora local; esta zona se usa para las exportaciones a CSV/Excel. |
 | `DATABASE_URL` | `sqlite:///./rma_system.db` | Base de datos (cualquier URL de SQLAlchemy). En Docker está fija a `/data`. |
 | `UPLOAD_DIR` | `uploads` | Carpeta de adjuntos. En Docker está fija a `/data/uploads`. |
+| `BACKUP_DIR` | `backups` junto a la base | Carpeta de las copias de seguridad (solo SQLite). Conviene apuntarla a otro disco. |
+| `BACKUP_AUTOMATICO` | `1` | Copia automática una vez por día. `0` la apaga (se pueden seguir haciendo a mano). |
+| `BACKUP_DIARIOS` / `BACKUP_SEMANALES` | `7` / `4` | Cuántas copias automáticas se conservan. Las hechas a mano no se borran solas. |
 | `PUBLIC_URL` | (vacía) | Dirección pública del sistema, para los QR y los links de los mails (ej. `https://rma.tuempresa.com`). Vacía = la dirección con la que se accede. También se puede cargar en *Ajustes*. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | (vacías), `587`, `starttls` | Servidor de correo, si en *Ajustes* elegís tomar la configuración SMTP del `.env` (la otra opción es cargarla en el panel). |
 | `TAREAS_PERIODICAS` | `1` | Revisión automática de SLA y recordatorios de equipos para retirar. Poné `0` si corrés más de un proceso de la app (así no avisa dos veces). |
@@ -324,7 +331,7 @@ Desde el panel, **🧾 Ingreso en mostrador** (técnicos y administradores):
 4. **Fotos** (opcional): desde el celular abre la cámara. Se achican en el navegador antes de subir, así no se come el espacio de adjuntos del ticket, y quedan marcadas como *Ingreso*.
 5. **Firma** (opcional): el cliente firma con el dedo, un lápiz o el mouse.
 
-Al registrar, se imprimen la etiqueta, el comprobante de ticketera o la orden de ingreso A4. El checklist y la firma salen en la orden de ingreso y en el comprobante; la **firma de entrega** (desde la tarjeta *Recepción* del ticket) sale en el remito y en el comprobante de entrega. Las firmas se guardan recortadas y en blanco y negro, listas para imprimir en una térmica. Los tickets cargados de la forma habitual también pueden completar su checklist, fotos y firmas desde esa tarjeta.
+Con el ajuste *Al registrar un ingreso en el mostrador, abrir para imprimir* (*Ajustes → Impresoras térmicas*) la etiqueta, el comprobante o los dos se abren solos al registrar (para los dos hay que permitir una vez las ventanas emergentes del sitio en el navegador). Al registrar, se imprimen la etiqueta, el comprobante de ticketera o la orden de ingreso A4. El checklist y la firma salen en la orden de ingreso y en el comprobante; la **firma de entrega** (desde la tarjeta *Recepción* del ticket) sale en el remito y en el comprobante de entrega. Las firmas se guardan recortadas y en blanco y negro, listas para imprimir en una térmica. Los tickets cargados de la forma habitual también pueden completar su checklist, fotos y firmas desde esa tarjeta.
 
 **Lector de código de barras**: con un lector USB (funciona como un teclado), escanear la etiqueta en cualquier pantalla abre el ticket; si después se escanea la etiqueta de un estante, el equipo queda guardado ahí (ver *Ubicaciones*). Lo que tipea el lector nunca dispara un atajo de teclado (tampoco las letras de Administración). En el buscador, un N° de RMA exacto + Enter también lo abre directo.
 
@@ -375,7 +382,11 @@ Checklist:
 
 ### Backups
 
-Hay que respaldar la base y los adjuntos. Con Docker (frená la app para que la copia de SQLite sea consistente):
+Con SQLite, la app hace sola una copia por día (base y adjuntos) en `backups/`, junto a la base (en Docker, `/data/backups`), y conserva 7 diarias y 4 semanales. En *Administración → Copias de seguridad* se ve cuánto ocupan y se pueden crear, descargar y borrar. El zip trae un `LEEME.txt` con los pasos para restaurar. No incluye la `secret_key`, el `.env` ni la contraseña SMTP del panel: guardalos aparte.
+
+**Las copias quedan en el mismo disco que los datos**: bajá una cada tanto y guardala fuera de la PC del taller, o apuntá `BACKUP_DIR` a otro disco.
+
+También se puede respaldar a mano. Con Docker (frená la app para que la copia de SQLite sea consistente):
 
 ```bash
 docker compose stop
@@ -428,7 +439,8 @@ Si te olvidás, `tests/test_modo_oscuro.py` falla y lo avisa. El mismo test revi
 ```
 backend/
   app/
-    main.py            arranque, rutas estáticas, datos iniciales
+    main.py            arranque y rutas estáticas
+    datos/             datos de fábrica en JSON (semilla.json, filtros rápidos)
     config.py          configuración (variables de entorno / .env)
     database.py        conexión y migraciones al arrancar
     models.py          modelos SQLAlchemy
@@ -439,13 +451,15 @@ backend/
     idiomas.py         traducción (interfaz, mails, documentos, errores)
     traducciones/      diccionarios por idioma (en, pt-BR, es-ES)
     services/          lógica: tickets, recepción, retiro, encuestas, garantía, stock, pedidos,
-                       documentos, impresión térmica, email, SLA, avisos
+                       presupuestos, documentos, impresión térmica, email, SLA, avisos, backups
     templates/         plantillas de documentos (PDF/impresión) y de mails
   migrations/          migraciones de Alembic
 frontend/
   index.html, seguimiento.html (página pública), partials/ (pantallas en HTML)
   css/oscuro.css       colores del modo oscuro (generado por herramientas/modo_oscuro.py)
   js/                  un módulo por área (kanban, recepción, pedidos, adjuntos, búsqueda, …)
+  js/ui.js, app.js     pantallas y eventos generales; Administración y el detalle del ticket, en
+                       ui-admin.js, app-admin.js y app-detalle.js
   js/i18n.js           idioma de la interfaz (traduce la pantalla con el diccionario del servidor)
   js/ui/               piezas comunes: escape.js (esc() para todo texto que va a HTML),
                        confirm.js (confirmDialog/promptDialog), modales.js (Escape, foco

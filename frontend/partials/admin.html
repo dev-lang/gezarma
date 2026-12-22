@@ -102,6 +102,11 @@
                     <span class="w-5 h-5 shrink-0 flex items-center justify-center text-gray-400 tab-icon"><i data-icono="descargar" class="w-[18px] h-[18px]"></i></span>
                     <span>Exportar</span>
                 </button>
+                <button type="button" data-tab="backups"
+                    class="admin-tab-btn shrink-0 lg:w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition text-left text-gray-600 hover:bg-gray-50">
+                    <span class="w-5 h-5 shrink-0 flex items-center justify-center text-gray-400 tab-icon"><i data-icono="escudo" class="w-[18px] h-[18px]"></i></span>
+                    <span>Copias de seguridad</span>
+                </button>
                 <button type="button" data-tab="bi"
                     class="admin-tab-btn shrink-0 lg:w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition text-left text-gray-600 hover:bg-gray-50">
                     <span class="w-5 h-5 shrink-0 flex items-center justify-center text-gray-400 tab-icon"><i data-icono="barras" class="w-[18px] h-[18px]"></i></span>
@@ -558,6 +563,15 @@
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <!-- BACKUPS TAB (frontend/js/backups.js) -->
+            <div id="admin-tab-backups" class="admin-tab-content hidden">
+                <div class="mb-4">
+                    <h2 class="text-lg font-bold text-gray-800">Copias de seguridad</h2>
+                    <p class="text-sm text-gray-500 mt-0.5">Un archivo .zip con los datos del taller, para recuperarlos si algo falla.</p>
+                </div>
+                <div id="backups-root"></div>
             </div>
 
             <!-- ── Tab: Seguridad / Rate limit ── -->

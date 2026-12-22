@@ -43,37 +43,53 @@ const Alertas = (() => {
         return h < 0 ? `vencido hace ${txt}` : `vence en ${txt}`;
     }
 
-    function filaSla(t) {
-        const vencido = t.horas_restantes < 0;
+    /**
+     * Fila que abre un ticket: con un click en cualquier parte, o con Enter o Espacio (ver conectar()).
+     * En el celular, si no entra todo en un renglón, lo de la derecha baja. `accion` va aparte del botón de la fila.
+     */
+    function filaTicket(t, detalle, color, derecha, accion = '') {
         return `
-        <li class="px-5 py-2.5 flex items-center justify-between gap-3 text-sm hover:bg-gray-50 cursor-pointer"
-            onclick="api.getTicket(${t.id}).then(tk => ui.showTicketDetail(tk))">
-            <span class="min-w-0"><span class="font-semibold text-blue-700">${esc(t.numero_rma)}</span>
-                <span class="text-gray-500 truncate"> · ${esc(t.estado)}${t.tecnico_nombre ? ' · ' + esc(t.tecnico_nombre) : ' · sin técnico'}</span></span>
-            <span class="shrink-0 text-xs font-bold ${vencido ? 'text-red-600' : 'text-amber-600'}">${horas(t.horas_restantes)}</span>
+        <li class="px-5 py-2.5 flex items-center gap-3 text-sm hover:bg-gray-50 cursor-pointer" data-ticket="${t.id}">
+            <div role="button" tabindex="0"
+                class="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
+                <span class="min-w-0 break-words"><span class="font-semibold text-blue-700">${esc(t.numero_rma)}</span>
+                    <span class="text-gray-500"> · ${detalle}</span></span>
+                <span class="shrink-0 text-xs font-bold ${color}">${derecha}</span>
+            </div>${accion}
         </li>`;
+    }
+
+    const contacto = t => `${esc(t.cliente || '')}${t.telefono ? ' · ' + esc(t.telefono) : ''}`;
+    // whatsapp.js es opcional: sin él, la fila queda sin botón
+    const whatsapp = (t, mensaje) => window.WhatsApp?.boton(t.telefono, WhatsApp.mensajes[mensaje](t), { compacto: true }) || '';
+
+    function filaSla(t) {
+        return filaTicket(t, `${esc(t.estado)}${t.tecnico_nombre ? ' · ' + esc(t.tecnico_nombre) : ' · sin técnico'}`,
+            t.horas_restantes < 0 ? 'text-red-600' : 'text-amber-600', horas(t.horas_restantes));
     }
 
     function filaRetiro(t) {
-        return `
-        <li class="px-5 py-2.5 flex items-center justify-between gap-3 text-sm hover:bg-gray-50 cursor-pointer"
-            onclick="api.getTicket(${t.id}).then(tk => ui.showTicketDetail(tk))">
-            <span class="min-w-0"><span class="font-semibold text-blue-700">${esc(t.numero_rma)}</span>
-                <span class="text-gray-500 truncate"> · ${esc(t.cliente || '')}${t.telefono ? ' · ' + esc(t.telefono) : ''}</span></span>
-            <span class="shrink-0 text-xs font-bold ${t.vencido ? 'text-red-600' : 'text-emerald-700'}">
-                ${t.vencido ? `plazo vencido · ${t.dias_esperando} días` : `${t.dias_esperando} días · quedan ${t.dias_restantes}`}</span>
-        </li>`;
+        return filaTicket(t, contacto(t), t.vencido ? 'text-red-600' : 'text-emerald-700',
+            t.vencido ? `plazo vencido · ${t.dias_esperando} días` : `${t.dias_esperando} días · quedan ${t.dias_restantes}`,
+            whatsapp(t, 'retiro'));
     }
 
     function filaPresupuesto(t) {
-        return `
-        <li class="px-5 py-2.5 flex items-center justify-between gap-3 text-sm hover:bg-gray-50 cursor-pointer"
-            onclick="api.getTicket(${t.id}).then(tk => ui.showTicketDetail(tk))">
-            <span class="min-w-0"><span class="font-semibold text-blue-700">${esc(t.numero_rma)}</span>
-                <span class="text-gray-500 truncate"> · ${esc(t.cliente || '')}${t.telefono ? ' · ' + esc(t.telefono) : ''}</span></span>
-            <span class="shrink-0 text-xs font-bold ${t.dias_esperando >= 3 ? 'text-red-600' : 'text-blue-700'}">${
-                t.dias_esperando === 0 ? 'enviado hoy' : t.dias_esperando === 1 ? 'hace 1 día' : `hace ${t.dias_esperando} días`}</span>
-        </li>`;
+        return filaTicket(t, contacto(t), t.dias_esperando >= 3 ? 'text-red-600' : 'text-blue-700',
+            t.dias_esperando === 0 ? 'enviado hoy' : t.dias_esperando === 1 ? 'hace 1 día' : `hace ${t.dias_esperando} días`,
+            whatsapp(t, 'presupuesto'));
+    }
+
+    /** Abrir el ticket de una fila. Los links y botones de adentro (WhatsApp) hacen lo suyo y no lo abren. */
+    function conectar(panel) {
+        const abrir = e => {
+            const fila = e.target.closest('[data-ticket]');
+            if (!fila || e.target.closest('a, button')) return false;
+            app.viewTicket(Number(fila.dataset.ticket));
+            return true;
+        };
+        panel.onclick = e => { abrir(e); };   // sin devolver nada: un false acá cancelaría el link
+        panel.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && abrir(e)) e.preventDefault(); };
     }
 
     /** Fila de contadores de arriba: lo que hay que mirar hoy */
@@ -106,6 +122,7 @@ const Alertas = (() => {
             api.request('tickets/retiro/pendientes').catch(() => []),
             api.request('tickets/presupuestos/pendientes').catch(() => []),
             taller ? api.request('envios?estado=enviado&atrasados=true').catch(() => null) : null,
+            window.WhatsApp?.preparar(),
         ]);
         const vencidos = sla.filter(t => t.horas_restantes < 0).length;
         const hoy = paraHoy([
@@ -130,6 +147,7 @@ const Alertas = (() => {
         const cajaHoy = document.getElementById('parahoy-panel');
         if (cajaHoy) { cajaHoy.innerHTML = hoy; cajaHoy.classList.remove('hidden'); }
         panel.innerHTML = bloques.join('');
+        conectar(panel);
         panel.classList.toggle('hidden', !bloques.length);
         cajaHoy?.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => {
             if (b.dataset.ir === 'externos') { window.Envios?.abrir(); return; }

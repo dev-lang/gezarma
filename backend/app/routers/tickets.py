@@ -1,4 +1,5 @@
 from collections import Counter
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import case, func
@@ -6,14 +7,15 @@ from sqlalchemy.orm import Session, aliased
 from typing import List
 
 from .. import database, models, schemas, auth
-from ..timeutils import utcnow, to_utc_naive, iso_utc
+from ..timeutils import utcnow, to_utc_naive, iso_utc, utc_to_local
 from ..services import email, filtros
 from ..services import sla as sla_service
 from ..services import retiro as retiro_service, avisos
 from .. import ajustes
 from ._tickets_comun import con_relaciones, ticket_o_404
 from ..services.ticket_service import (
-    process_ticket_creation, calculate_sla_deadline, log_event, notify_ticket_actors
+    process_ticket_creation, calculate_sla_deadline, log_event, notify_ticket_actors,
+    garantia_de_compra, validar_fecha_compra
 )
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
@@ -283,6 +285,22 @@ def list_tickets(
     tickets = query.offset(skip).limit(limit).all()
     return [schemas.Ticket.for_viewer(t, current_user) for t in tickets]
 
+# ── Garantía de compra: vista previa del mostrador ───────────────────────────
+@router.get("/garantia/calculo", response_model=schemas.GarantiaCalculo)
+def calculo_garantia(
+    fecha_compra: datetime,
+    producto_id: int = None,
+    db: Session = Depends(database.get_db),
+    current_user: models.Usuario = Depends(auth.check_role([
+        models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO
+    ]))
+):
+    """La garantía que tendría hoy un equipo, con la misma cuenta que el alta. Sin producto, 12 meses."""
+    if producto_id is not None and not db.get(models.Producto, producto_id):
+        raise HTTPException(status_code=400, detail="El producto elegido no existe")
+    meses, vence, en_garantia = garantia_de_compra(db, producto_id, validar_fecha_compra(fecha_compra))
+    return {"meses": meses, "vence": vence, "en_garantia": en_garantia}
+
 # ── Get single ────────────────────────────────────────────────────────────────
 @router.get("/{ticket_id}", response_model=schemas.Ticket)
 def get_ticket(
@@ -294,6 +312,21 @@ def get_ticket(
     if current_user.rol == models.UserRole.CLIENTE and ticket.usuario_id != current_user.id:
         raise HTTPException(status_code=403, detail="Acceso denegado")
     return schemas.Ticket.for_viewer(ticket, current_user)
+
+def _corregir_fecha_compra(db, ticket, compra, usuario):
+    """Cambia la fecha de compra y recalcula la garantía al día en que ingresó el equipo
+    (no al de la corrección). La prioridad no se toca."""
+    dia = lambda f: f.strftime("%d/%m/%Y") if f else None  # noqa: E731
+    si_no = lambda v: "Sí" if v else "No"  # noqa: E731
+    _, _, en_garantia = garantia_de_compra(db, ticket.producto_id, compra, utc_to_local(ticket.fecha_creacion))
+    cambios = [("fecha_compra", dia(ticket.fecha_compra), dia(compra))]
+    if bool(ticket.en_garantia) != en_garantia:
+        cambios.append(("en_garantia", si_no(ticket.en_garantia), si_no(en_garantia)))
+    for campo, antes, despues in cambios:
+        log_event(db, ticket.id, usuario.id, models.EventoHistorial.CAMPO_EDITADO,
+                  detalle=f"Campo '{campo}' modificado", campo=campo, val_ant=antes, val_nuevo=despues)
+    ticket.fecha_compra = compra
+    ticket.en_garantia = en_garantia
 
 # ── Edit core fields (Feature 3) ──────────────────────────────────────────────
 @router.patch("/{ticket_id}/fields", response_model=schemas.Ticket)
@@ -308,6 +341,11 @@ def edit_ticket_fields(
     ticket = ticket_o_404(db, ticket_id)
     data = fields.model_dump(exclude_unset=True)
     changed_labels = []
+    if "fecha_compra" in data:
+        compra = validar_fecha_compra(data.pop("fecha_compra"))
+        if ticket.fecha_compra is None or ticket.fecha_compra.date() != compra.date():
+            _corregir_fecha_compra(db, ticket, compra, current_user)
+            changed_labels.append("fecha_compra")
     for campo, valor_nuevo in data.items():
         valor_anterior = getattr(ticket, campo, None)
         if valor_anterior != valor_nuevo:

@@ -631,6 +631,9 @@ class Presupuesto(Base):
     fecha_actualizacion = Column(DateTime, default=utcnow, onupdate=utcnow)
     creado_por      = Column(Integer, ForeignKey("usuarios.id"))
     actualizado_por = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
+    # Recordatorios al cliente mientras sigue enviado sin respuesta (services/presupuesto_recordatorio.py)
+    recordatorios       = Column(Integer, nullable=False, default=0, server_default="0")
+    recordatorio_ultimo = Column(DateTime, nullable=True)
 
     ticket      = relationship("Ticket", back_populates="presupuesto")
     items       = relationship("PresupuestoItem", back_populates="presupuesto",

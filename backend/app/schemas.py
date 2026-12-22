@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
 from typing import Annotated, Optional, List, Dict
-from datetime import datetime
+from datetime import date, datetime
 
 from .timeutils import iso_utc
 
@@ -276,11 +276,18 @@ class TicketEditFields(BaseModel):
     numero_serie: Optional[str] = None
     prioridad:    Optional[str] = None
     diagnostico:  Optional[str] = None
+    fecha_compra: Optional[datetime] = None   # al corregirla se recalcula la garantía
 
     @field_validator("prioridad")
     @classmethod
     def _v_prioridad(cls, v):
         return _prioridad_valida(v)
+
+class GarantiaCalculo(BaseModel):
+    """Garantía de compra de un equipo; `vence` es el último día cubierto."""
+    meses:       int
+    vence:       date
+    en_garantia: bool
 
 class TicketClone(BaseModel):
     """Clone a ticket, optionally linking it (Feature 11)."""
@@ -305,7 +312,9 @@ class Ticket(TicketBase):
     fecha_actualizacion:  UTCDateTime
     fecha_cierre:         Optional[UTCDateTime] = None
     deadline_sla:         Optional[UTCDateTime] = None
-    en_garantia:          bool
+    en_garantia:          bool            # al ingresar el equipo (no cambia con el paso del tiempo)
+    garantia_meses:       Optional[int]  = None
+    garantia_vence:       Optional[date] = None   # último día cubierto
     diagnostico:          Optional[str] = None
     empresa_transporte:   Optional[str] = None
     tracking_number:      Optional[str] = None
@@ -331,6 +340,8 @@ class Ticket(TicketBase):
     @classmethod
     def from_orm_with_tecnico(cls, obj, current_user_id: int = None):
         data = cls.model_validate(obj)
+        from .services.ticket_service import calcular_garantia
+        data.garantia_meses, data.garantia_vence, _ = calcular_garantia(obj.producto_obj, obj.fecha_compra)
         if obj.ubicacion:
             from .services.ubicaciones import ruta
             data.ubicacion_ruta = ruta(obj.ubicacion)

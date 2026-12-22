@@ -30,7 +30,8 @@ const Documentos = (() => {
         return abrirUrl(`/tickets/${ticketId}/documentos/${tipo}`);
     }
 
-    /** Abre un documento del servidor (con el token, que no va en la URL) en otra pestaña. */
+    /** Abre un documento del servidor (con el token, que no va en la URL) en otra pestaña.
+     *  La pestaña se abre apenas se llama; la promesa da false si el navegador la bloqueó. */
     async function abrirUrl(ruta) {
         // La pestaña se abre en el mismo click (si no, el navegador la bloquea)
         const w = window.open('', '_blank');
@@ -38,11 +39,14 @@ const Documentos = (() => {
         try {
             const res = await api.fetchAutenticado(ruta, { siFalla: 'No se pudo generar el documento.' });
             const url = URL.createObjectURL(await res.blob());
-            if (w) w.location.href = url; else window.open(url, '_blank');
+            const abierta = w || window.open(url, '_blank');
+            if (w) w.location.href = url;
             setTimeout(() => URL.revokeObjectURL(url), 120000);
+            return !!abierta;
         } catch (e) {
             if (w) w.close();
             toast.error(e.message);
+            return !!w;   // falló el documento (ya se avisó), no la pestaña
         }
     }
 

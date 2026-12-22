@@ -74,6 +74,40 @@ def sumar_meses(fecha: datetime, meses: int) -> datetime:
     return fecha.replace(year=anio, month=mes, day=min(fecha.day, calendar.monthrange(anio, mes)[1]))
 
 
+# ── Garantía de compra ───────────────────────────────────────────────────────
+MESES_GARANTIA = 12          # sin producto (o producto sin período cargado)
+MAX_MESES_GARANTIA = 1200    # tope para la cuenta: un período absurdo no rompe el listado
+
+
+def calcular_garantia(producto, fecha_compra: datetime, ahora: datetime = None):
+    """(meses, vence, en_garantia) con el producto ya cargado (o None): no consulta la base.
+    `vence` es el último día cubierto; `ahora` es hora local (por defecto, la actual)."""
+    meses = MESES_GARANTIA
+    if producto is not None and producto.periodo_garantia_meses is not None:
+        meses = producto.periodo_garantia_meses
+    vence = sumar_meses(fecha_compra, max(0, min(meses, MAX_MESES_GARANTIA))).date()
+    return meses, vence, meses > 0 and (ahora or now_local()).date() <= vence
+
+
+def garantia_de_compra(db: Session, producto_id: int, fecha_compra: datetime, ahora: datetime = None):
+    """Igual que calcular_garantia, buscando el producto por id."""
+    producto = db.get(models.Producto, producto_id) if producto_id is not None else None
+    return calcular_garantia(producto, fecha_compra, ahora)
+
+
+def validar_fecha_compra(fecha: datetime) -> datetime:
+    """La fecha de compra como día de calendario (sin hora ni zona), o 400 si no tiene sentido."""
+    from fastapi import HTTPException
+    if fecha is None:
+        raise HTTPException(status_code=400, detail="Falta la fecha de compra (si no la sabe, una aproximada).")
+    fecha = fecha.replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+    if fecha.year < 1990:
+        raise HTTPException(status_code=400, detail="La fecha de compra es demasiado vieja: revisala.")
+    if fecha > now_local():
+        raise HTTPException(status_code=400, detail="La fecha de compra no puede ser una fecha futura.")
+    return fecha
+
+
 # ── SLA helpers ──────────────────────────────────────────────────────────────
 def calculate_sla_deadline(status: str, db: Session = None):
     """Vencimiento del SLA según el estado. Los plazos salen de Ajustes → SLA
@@ -130,13 +164,7 @@ def process_ticket_creation(db: Session, ticket: schemas.TicketCreate,
         from fastapi import HTTPException
         raise HTTPException(status_code=400, detail="La fecha de compra no puede ser una fecha futura.")
 
-    # Garantía de compra: la del producto (periodo_garantia_meses); sin producto, 12 meses
-    meses = 12
-    if ticket.producto_id:
-        prod = db.get(models.Producto, ticket.producto_id)
-        if prod and prod.periodo_garantia_meses is not None:
-            meses = prod.periodo_garantia_meses
-    is_warranty = now_local() <= sumar_meses(fecha_compra_naive, meses)
+    _, _, is_warranty = garantia_de_compra(db, ticket.producto_id, fecha_compra_naive)
     if not is_warranty and priority != "Alta":
         priority = "Baja"
 

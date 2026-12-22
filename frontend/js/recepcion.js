@@ -2,7 +2,8 @@
  * recepcion.js — Ingreso en mostrador y recepción del equipo.
  *
  * - Pantalla "Ingreso en mostrador": cliente (existente o nuevo, sin clave),
- *   equipo, checklist, fotos y firma; al terminar, etiqueta y comprobante.
+ *   equipo (con vista previa de la garantía), checklist, fotos y firma; al
+ *   terminar, etiqueta y comprobante (se abren solos si así está en Ajustes).
  * - Tarjeta "Recepción" en el detalle del ticket: checklist, firmas de ingreso
  *   y de entrega, fotos de ingreso.
  * - Lector de código de barras: escanear la etiqueta abre el ticket.
@@ -12,12 +13,13 @@ const Recepcion = (() => {
     const RMA_RE = /^RMA-\d{4}-[A-Z]{4}\d{3}$/i;
     const esTaller = () => ['administrador', 'tecnico'].includes(auth.getUser()?.role || '');
     // Accesorios y preguntas extra del checklist: los configura el taller (Ajustes → Taller, o el rubro del setup)
-    const _cfg = { accesorios: ACCESORIOS, controles: [] };
+    const _cfg = { accesorios: ACCESORIOS, controles: [], impresion: 'no' };
     async function cargarConfig() {
         try {
             const p = await api.request('config/ajustes/publicos');
             if (p.checklist_accesorios?.length) _cfg.accesorios = p.checklist_accesorios;
             _cfg.controles = p.checklist_controles || [];
+            _cfg.impresion = p.impresion_automatica || 'no';
         } catch { /* queda lo de siempre */ }
     }
 
@@ -159,10 +161,10 @@ const Recepcion = (() => {
     }
 
     async function imagenFirma(ticketId, momento) {
-        const res = await fetch(`/tickets/${ticketId}/firmas/${momento}/imagen`, {
-            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
-        });
-        return res.ok ? URL.createObjectURL(await res.blob()) : null;
+        try {
+            const res = await api.fetchAutenticado(`tickets/${ticketId}/firmas/${momento}/imagen`);
+            return URL.createObjectURL(await res.blob());
+        } catch { return null; }   // sin la imagen, la tarjeta se ve igual
     }
 
     // ── Fotos (se achican antes de subir) ─────────────────────────────────────
@@ -181,16 +183,23 @@ const Recepcion = (() => {
         }
     }
 
-    function subirFoto(ticketId, file) {
+    async function subirFoto(ticketId, file) {
         const form = new FormData();
         form.append('file', file);
         form.append('categoria', 'ingreso');
-        return fetch(`/tickets/${ticketId}/attachments`, {
-            method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }, body: form,
-        }).then(async r => {
-            if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.detail || 'No se pudo subir la foto'); }
-            return r.json();
-        });
+        const res = await api.fetchAutenticado(`tickets/${ticketId}/attachments`, {
+            method: 'POST', body: form, siFalla: 'No se pudo subir la foto' });
+        return res.json();
+    }
+
+    // ── Impresión automática al registrar (Ajustes → Impresoras térmicas) ─────
+    const DOCS_AUTOMATICOS = { etiqueta: ['etiqueta'], comprobante: ['ticket_ingreso'], ambos: ['etiqueta', 'ticket_ingreso'] };
+
+    /** Abre lo elegido en Ajustes: las pestañas se piden todas ya (mientras vale el click).
+     *  La promesa da false si el navegador bloqueó alguna. */
+    function imprimirAutomatico(ticketId) {
+        const pedidos = (DOCS_AUTOMATICOS[_cfg.impresion] || []).map(tipo => Documentos.abrir(ticketId, tipo));
+        return Promise.all(pedidos).then(abiertas => abiertas.every(Boolean));
     }
 
     // ── Pantalla de ingreso en mostrador ─────────────────────────────────────
@@ -480,6 +489,29 @@ const Recepcion = (() => {
         }
         $('ing-serie').addEventListener('blur', consultarSerie);
 
+        // ¿Entra en garantía? Se ve antes de registrar, con la misma cuenta que hace el alta
+        let _esperaGarantia, _vueltaGarantia = 0;
+        function previsualizarGarantia() {
+            clearTimeout(_esperaGarantia);
+            const vuelta = ++_vueltaGarantia;   // una respuesta vieja no pisa a la nueva
+            const linea = $('ing-garantia'), producto = $('ing-producto').value, fecha = $('ing-compra').value;
+            linea.textContent = '';
+            if (!producto || reglas['ing-compra']()) return;
+            _esperaGarantia = setTimeout(async () => {
+                try {
+                    const g = await api.request(`tickets/garantia/calculo?fecha_compra=${fecha}T00:00:00&producto_id=${producto}`);
+                    if (vuelta !== _vueltaGarantia) return;
+                    const vence = new Date(g.vence + 'T00:00:00').toLocaleDateString(I18N.locale);   // día de calendario, sin UTC
+                    linea.className = `text-xs font-semibold mt-1 ${g.en_garantia ? 'text-emerald-700' : 'text-amber-700'}`;
+                    linea.textContent = !g.meses ? I18N.t('Este producto no tiene garantía.')
+                        : g.en_garantia ? I18N.t('En garantía hasta el {0}', vence)
+                        : I18N.t('Fuera de garantía (venció el {0})', vence);
+                } catch { /* es una ayuda: si falla, se registra igual */ }
+            }, 300);
+        }
+        $('ing-producto').addEventListener('change', previsualizarGarantia);
+        ['input', 'change'].forEach(ev => $('ing-compra').addEventListener(ev, previsualizarGarantia));
+
         // Errores que devuelve el servidor → al campo que corresponde
         const CAMPO_DEL_ERROR = [[/tel[eé]fono/i, 'ing-cli-telefono'], [/email/i, 'ing-cli-email'], [/nombre del cliente/i, 'ing-cli-nombre'],
                                  [/serie/i, 'ing-serie'], [/falla/i, 'ing-descripcion'], [/fecha de compra/i, 'ing-compra'],
@@ -535,17 +567,24 @@ const Recepcion = (() => {
                     try { await api.request(`tickets/${t.id}/ubicacion`, { method: 'PUT', body: JSON.stringify({ ubicacion_id: ubic, motivo: 'mostrador' }) }); }
                     catch (err) { toast.warning(I18N.t('No se pudo guardar la ubicación: {0}', err.message)); }
                 }
+                // Antes de subir las fotos: el permiso del click para abrir pestañas dura pocos segundos
+                const avisos = [], impresion = imprimirAutomatico(t.id);   // sin esperar: las pestañas ya se pidieron
                 for (const f of _estado.fotos) {
                     try { await subirFoto(t.id, f.file); } catch (err) { fallidas.push(err.message); }
+                }
+                if (!(await impresion)) {
+                    toast.warning('El navegador bloqueó la impresión automática.');
+                    avisos.push(I18N.t('Para que los documentos se abran solos, permití las ventanas emergentes de este sitio (ícono en la barra de direcciones). Mientras tanto, usá los botones de abajo.'));
                 }
                 $('mostrador-form').classList.add('hidden');
                 $('mostrador-listo').classList.remove('hidden');
                 $('mostrador-listo-rma').textContent = t.numero_rma;
                 $('mostrador-listo-cliente').textContent = `${t.usuario_nombre} · ${t.producto} · SN ${t.numero_serie}`;
                 if (fallidas.length) {
-                    $('mostrador-listo-aviso').textContent = `No se pudieron subir ${fallidas.length} foto(s): ${fallidas[0]}. Podés subirlas desde el ticket.`;
-                    $('mostrador-listo-aviso').classList.remove('hidden');
+                    avisos.push(I18N.t('No se pudieron subir {0} foto(s): {1}. Podés subirlas desde el ticket.', fallidas.length, fallidas[0]));
                 }
+                $('mostrador-listo-aviso').innerHTML = avisos.map(a => `<span class="block">${esc(a)}</span>`).join('');
+                $('mostrador-listo-aviso').classList.toggle('hidden', !avisos.length);
                 caja.scrollTo({ top: 0, behavior: 'smooth' });
             } catch (err) {
                 const campo = CAMPO_DEL_ERROR.find(([rx]) => rx.test(err.message))?.[1];

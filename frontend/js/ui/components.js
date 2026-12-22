@@ -358,7 +358,8 @@ const components = (() => {
         if (h.tipo_evento === "cambio_estado" && h.estado_anterior && h.estado_nuevo) {
             body = `<span class="text-gray-400">${esc(h.estado_anterior)}</span> → <strong>${esc(h.estado_nuevo)}</strong>`;
         } else if (h.tipo_evento === "campo_editado" && h.campo) {
-            const campo = { descripcion:"Descripción", numero_serie:"Nº Serie", prioridad:"Prioridad", diagnostico:"Diagnóstico" }[h.campo] || h.campo;
+            const campo = { descripcion:"Descripción", numero_serie:"Nº Serie", prioridad:"Prioridad", diagnostico:"Diagnóstico",
+                            fecha_compra:"Fecha de compra", en_garantia:"En garantía" }[h.campo] || h.campo;
             body = `<strong>${esc(campo)}</strong> cambiado`;
             if (h.valor_anterior && h.valor_nuevo) {
                 const ant = h.valor_anterior.length > 40 ? h.valor_anterior.slice(0,40)+"…" : h.valor_anterior;
