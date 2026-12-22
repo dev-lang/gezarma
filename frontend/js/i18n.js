@@ -172,7 +172,7 @@
         nuevo = normalizar(nuevo) || BASE;
         try { localStorage.setItem(CLAVE, nuevo); } catch { /* modo privado */ }
         try {
-            if (localStorage.getItem('token') && window.api) {
+            if (localStorage.getItem('token') && typeof api !== 'undefined') {
                 await api.request('users/me/idioma', { method: 'PUT', body: JSON.stringify({ idioma: nuevo }) });
             }
         } catch { /* se aplica igual en este navegador */ }
@@ -183,7 +183,7 @@
     function deLaCuenta(idiomaCuenta) {
         const c = normalizar(idiomaCuenta);
         if (c && c !== codigo) { try { localStorage.setItem(CLAVE, c); } catch { /* */ } location.reload(); return true; }
-        if (!c && localStorage.getItem('token') && window.api) {   // la cuenta todavía no tiene: se guarda el actual
+        if (!c && localStorage.getItem('token') && typeof api !== 'undefined') {   // la cuenta todavía no tiene: se guarda el actual
             api.request('users/me/idioma', { method: 'PUT', body: JSON.stringify({ idioma: codigo }) }).catch(() => {});
         }
         return false;

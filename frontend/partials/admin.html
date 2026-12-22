@@ -126,13 +126,13 @@
                                 class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">
                                 + Nuevo Usuario
                             </button>
-                            <select id="admin-user-filter-rol" class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                            <select id="admin-user-filter-rol" aria-label="Filtrar por rol" class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 bg-white">
                                 <option value="">Todos los roles</option>
                                 <option value="cliente">Clientes</option>
                                 <option value="tecnico">Técnicos</option>
                                 <option value="administrador">Administradores</option>
                             </select>
-                            <select id="admin-user-filter-activo" class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                            <select id="admin-user-filter-activo" aria-label="Filtrar por estado" class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 bg-white">
                                 <option value="">Todos</option>
                                 <option value="true">Habilitados</option>
                                 <option value="false">Deshabilitados</option>
@@ -143,13 +143,13 @@
                         <table class="tabla-tarjetas w-full text-sm text-left">
                             <thead>
                                 <tr class="text-xs uppercase text-gray-400 border-b bg-gray-50">
-                                    <th class="px-5 py-3">Usuario</th>
-                                    <th class="px-5 py-3">Nombre completo</th>
-                                    <th class="px-5 py-3">Email</th>
-                                    <th class="px-5 py-3">Tipo</th>
-                                    <th class="px-5 py-3">Rol</th>
-                                    <th class="px-5 py-3 text-center">Estado</th>
-                                    <th class="px-5 py-3 text-right">Acciones</th>
+                                    <th scope="col" class="px-5 py-3">Usuario</th>
+                                    <th scope="col" class="px-5 py-3">Nombre completo</th>
+                                    <th scope="col" class="px-5 py-3">Email</th>
+                                    <th scope="col" class="px-5 py-3">Tipo</th>
+                                    <th scope="col" class="px-5 py-3">Rol</th>
+                                    <th scope="col" class="px-5 py-3 text-center">Estado</th>
+                                    <th scope="col" class="px-5 py-3 text-right">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody id="admin-user-list-body" class="divide-y divide-gray-50"></tbody>
@@ -167,10 +167,10 @@
                             <p class="text-xs text-gray-400 mt-0.5">Productos habilitados para crear tickets RMA</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-                            <input type="text" id="admin-product-search"
+                            <input type="text" id="admin-product-search" aria-label="Buscar producto"
                                 class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-green-500 w-48 bg-white"
                                 placeholder="Buscar producto...">
-                            <select id="admin-product-filter-cat" class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-green-500 bg-white">
+                            <select id="admin-product-filter-cat" aria-label="Filtrar por categoría" class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-green-500 bg-white">
                                 <option value="">Todas las categorías</option>
                             </select>
                             <button type="button" id="admin-import-products-btn" title="Importar desde Excel o CSV"
@@ -191,11 +191,11 @@
                         <table class="tabla-tarjetas w-full text-sm text-left">
                             <thead>
                                 <tr class="text-xs uppercase text-gray-400 border-b bg-gray-50">
-                                    <th class="px-5 py-3">Marca / Modelo</th>
-                                    <th class="px-5 py-3">Categoría</th>
-                                    <th class="px-5 py-3">Nº Parte</th>
-                                    <th class="px-5 py-3 text-center">Garantía</th>
-                                    <th class="px-5 py-3 text-right">Acciones</th>
+                                    <th scope="col" class="px-5 py-3">Marca / Modelo</th>
+                                    <th scope="col" class="px-5 py-3">Categoría</th>
+                                    <th scope="col" class="px-5 py-3">Nº Parte</th>
+                                    <th scope="col" class="px-5 py-3 text-center">Garantía</th>
+                                    <th scope="col" class="px-5 py-3 text-right">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody id="admin-product-list-body" class="divide-y divide-gray-50"></tbody>
@@ -213,7 +213,7 @@
                             <p class="text-xs text-gray-400 mt-0.5">Stock, precios y proveedores</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-                            <input type="text" id="admin-parts-search"
+                            <input type="text" id="admin-parts-search" aria-label="Buscar repuesto"
                                 class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-indigo-500 w-48 bg-white"
                                 placeholder="Buscar repuesto...">
                             <select id="admin-parts-ubic" aria-label="Filtrar por ubicación"
@@ -239,7 +239,7 @@
 
                     <!-- Cambio de ubicación en lote -->
                     <div id="admin-parts-lote" class="hidden flex-wrap items-center gap-3 px-5 py-2.5 border-b bg-indigo-50 text-sm">
-                        <span id="admin-parts-lote-n" class="font-semibold text-indigo-800"></span>
+                        <span id="admin-parts-lote-n" aria-live="polite" class="font-semibold text-indigo-800"></span>
                         <button type="button" id="admin-parts-lote-mover" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 rounded-lg font-semibold"><i data-icono="pin" class="w-4 h-4 mr-1"></i>Cambiar ubicación</button>
                         <button type="button" id="admin-parts-lote-limpiar" class="text-indigo-700 hover:underline">Quitar selección</button>
                     </div>
@@ -248,14 +248,14 @@
                         <table class="tabla-tarjetas w-full text-sm text-left">
                             <thead>
                                 <tr class="text-xs uppercase text-gray-400 border-b bg-gray-50">
-                                    <th class="pl-5 py-3 w-8"><input type="checkbox" id="admin-parts-sel-todos" class="w-4 h-4 accent-indigo-600" aria-label="Seleccionar todos"></th>
-                                    <th class="px-5 py-3">Código</th>
-                                    <th class="px-5 py-3">Nombre</th>
-                                    <th class="px-5 py-3">Ubicación</th>
-                                    <th class="px-5 py-3">Proveedor</th>
-                                    <th class="px-5 py-3 text-center">Stock</th>
-                                    <th class="px-5 py-3 text-right">Precio</th>
-                                    <th class="px-5 py-3 text-right">Acciones</th>
+                                    <th scope="col" class="pl-5 py-3 w-8"><input type="checkbox" id="admin-parts-sel-todos" class="w-4 h-4 accent-indigo-600" aria-label="Seleccionar todos"></th>
+                                    <th scope="col" class="px-5 py-3">Código</th>
+                                    <th scope="col" class="px-5 py-3">Nombre</th>
+                                    <th scope="col" class="px-5 py-3">Ubicación</th>
+                                    <th scope="col" class="px-5 py-3">Proveedor</th>
+                                    <th scope="col" class="px-5 py-3 text-center">Stock</th>
+                                    <th scope="col" class="px-5 py-3 text-right">Precio</th>
+                                    <th scope="col" class="px-5 py-3 text-right">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody id="admin-parts-list-body" class="divide-y divide-gray-50"></tbody>
@@ -296,10 +296,10 @@
                             <p class="text-xs text-gray-400 mt-0.5">Consumos y reposiciones con saldo acumulado</p>
                         </div>
                         <div class="flex items-center gap-3">
-                            <select id="admin-stock-filter-cat" class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-rose-500 bg-white">
+                            <select id="admin-stock-filter-cat" aria-label="Filtrar por categoría" class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-rose-500 bg-white">
                                 <option value="">Todas las categorías</option>
                             </select>
-                            <select id="admin-stock-filter-part" class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-rose-500 bg-white">
+                            <select id="admin-stock-filter-part" aria-label="Filtrar por repuesto" class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-rose-500 bg-white">
                                 <option value="">Todos los repuestos</option>
                             </select>
                             <button type="button" id="admin-stock-refresh-btn"
@@ -312,15 +312,15 @@
                         <table class="tabla-tarjetas w-full text-sm text-left">
                             <thead>
                                 <tr class="text-xs uppercase text-gray-400 border-b bg-gray-50">
-                                    <th class="px-4 py-3">Fecha</th>
-                                    <th class="px-4 py-3">Repuesto</th>
-                                    <th class="px-4 py-3">Ticket RMA</th>
-                                    <th class="px-4 py-3">Tipo</th>
-                                    <th class="px-4 py-3 text-center">Cant.</th>
-                                    <th class="px-4 py-3 text-center">Stock result.</th>
-                                    <th class="px-4 py-3">Nota</th>
-                                    <th class="px-4 py-3">Operador</th>
-                                    <th class="px-4 py-3 text-center">Acciones</th>
+                                    <th scope="col" class="px-4 py-3">Fecha</th>
+                                    <th scope="col" class="px-4 py-3">Repuesto</th>
+                                    <th scope="col" class="px-4 py-3">Ticket RMA</th>
+                                    <th scope="col" class="px-4 py-3">Tipo</th>
+                                    <th scope="col" class="px-4 py-3 text-center">Cant.</th>
+                                    <th scope="col" class="px-4 py-3 text-center">Stock result.</th>
+                                    <th scope="col" class="px-4 py-3">Nota</th>
+                                    <th scope="col" class="px-4 py-3">Operador</th>
+                                    <th scope="col" class="px-4 py-3 text-center">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody id="admin-stock-list-body" class="divide-y divide-gray-50"></tbody>
@@ -348,12 +348,12 @@
                         <div class="flex items-end gap-3">
                             <input type="hidden" id="tag-form-id">
                             <div class="flex-1">
-                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Nombre</label>
+                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="tag-form-nombre">Nombre</label>
                                 <input type="text" id="tag-form-nombre" placeholder="Ej: Garantía, DOA, Urgente..."
                                     class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-green-500">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Color</label>
+                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="tag-form-color">Color</label>
                                 <input type="color" id="tag-form-color" value="#3b82f6"
                                     class="h-9 w-14 border rounded-lg cursor-pointer p-1">
                             </div>
@@ -390,18 +390,18 @@
                         <div class="space-y-3">
                             <div class="flex gap-3">
                                 <div class="flex-1">
-                                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Nombre del botón</label>
+                                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="plantilla-form-nombre">Nombre del botón</label>
                                     <input type="text" id="plantilla-form-nombre" placeholder="Ej: No enciende, Batería..."
                                         class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-cyan-500">
                                 </div>
                                 <div class="w-20">
-                                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Orden</label>
+                                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="plantilla-form-orden">Orden</label>
                                     <input type="number" id="plantilla-form-orden" value="0" min="0"
                                         class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-cyan-500">
                                 </div>
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Texto de la plantilla</label>
+                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="plantilla-form-texto">Texto de la plantilla</label>
                                 <textarea id="plantilla-form-texto" rows="3" placeholder="Texto que se insertará en el campo de diagnóstico..."
                                     class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-cyan-500"></textarea>
                             </div>
@@ -437,23 +437,23 @@
                         <input type="hidden" id="estado-form-id">
                         <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Valor interno</label>
-                                <input type="text" id="estado-form-valor" placeholder="Ej: En pruebas"
+                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="estado-form-valor">Valor interno</label>
+                                <input type="text" id="estado-form-valor" aria-describedby="estado-form-valor-ayuda" placeholder="Ej: En pruebas"
                                     class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-violet-500">
-                                <p class="text-[10px] text-gray-400 mt-1">Se guarda en la DB. No cambiar si ya hay tickets con este estado.</p>
+                                <p id="estado-form-valor-ayuda" class="text-[10px] text-gray-400 mt-1">Se guarda en la DB. No cambiar si ya hay tickets con este estado.</p>
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Etiqueta visible</label>
+                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="estado-form-etiqueta">Etiqueta visible</label>
                                 <input type="text" id="estado-form-etiqueta" placeholder="Lo que ve el usuario"
                                     class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-violet-500">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Color del badge</label>
+                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="estado-form-color">Color del badge</label>
                                 <input type="color" id="estado-form-color" value="#6b7280"
                                     class="h-9 w-full border rounded-lg cursor-pointer p-1">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Orden</label>
+                                <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="estado-form-orden">Orden</label>
                                 <input type="number" id="estado-form-orden" value="0" min="0"
                                     class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-violet-500">
                             </div>
@@ -495,9 +495,9 @@
                                 <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                             </div>
                             <div class="flex-1">
-                                <h4 class="font-bold text-gray-800">Tickets</h4>
+                                <h4 id="export-tickets-titulo" class="font-bold text-gray-800">Tickets</h4>
                                 <p class="text-xs text-gray-400 mb-3">RMA, estado, producto, técnico y fechas</p>
-                                <div class="flex gap-2">
+                                <div role="group" aria-labelledby="export-tickets-titulo" class="flex gap-2">
                                     <button type="button" onclick="api.downloadExport('tickets','csv').catch(e=>toast.error(e.message))"
                                         class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">CSV</button>
                                     <button type="button" onclick="api.downloadExport('tickets','xlsx').catch(e=>toast.error(e.message))"
@@ -512,9 +512,9 @@
                                 <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                             </div>
                             <div class="flex-1">
-                                <h4 class="font-bold text-gray-800">Usuarios</h4>
+                                <h4 id="export-users-titulo" class="font-bold text-gray-800">Usuarios</h4>
                                 <p class="text-xs text-gray-400 mb-3">Roles, tipo y estado de cuenta</p>
-                                <div class="flex gap-2">
+                                <div role="group" aria-labelledby="export-users-titulo" class="flex gap-2">
                                     <button type="button" onclick="api.downloadExport('users','csv').catch(e=>toast.error(e.message))"
                                         class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">CSV</button>
                                     <button type="button" onclick="api.downloadExport('users','xlsx').catch(e=>toast.error(e.message))"
@@ -529,9 +529,9 @@
                                 <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                             </div>
                             <div class="flex-1">
-                                <h4 class="font-bold text-gray-800">Productos</h4>
+                                <h4 id="export-products-titulo" class="font-bold text-gray-800">Productos</h4>
                                 <p class="text-xs text-gray-400 mb-3">Catálogo con garantía y nº parte</p>
-                                <div class="flex gap-2">
+                                <div role="group" aria-labelledby="export-products-titulo" class="flex gap-2">
                                     <button type="button" onclick="api.downloadExport('products','csv').catch(e=>toast.error(e.message))"
                                         class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">CSV</button>
                                     <button type="button" onclick="api.downloadExport('products','xlsx').catch(e=>toast.error(e.message))"
@@ -546,9 +546,9 @@
                                 <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                             </div>
                             <div class="flex-1">
-                                <h4 class="font-bold text-gray-800">Repuestos</h4>
+                                <h4 id="export-parts-titulo" class="font-bold text-gray-800">Repuestos</h4>
                                 <p class="text-xs text-gray-400 mb-3">Stock, precios y proveedores</p>
-                                <div class="flex gap-2">
+                                <div role="group" aria-labelledby="export-parts-titulo" class="flex gap-2">
                                     <button type="button" onclick="api.downloadExport('parts','csv').catch(e=>toast.error(e.message))"
                                         class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">CSV</button>
                                     <button type="button" onclick="api.downloadExport('parts','xlsx').catch(e=>toast.error(e.message))"
@@ -627,7 +627,7 @@
                 <!-- Category filter bar -->
                 <div class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-4 flex flex-wrap items-center gap-2">
                     <span class="text-xs font-bold text-gray-400 uppercase mr-1">Categoría:</span>
-                    <div id="pp-cat-filter-pills" class="flex flex-wrap gap-2"></div>
+                    <div id="pp-cat-filter-pills" role="group" aria-label="Filtrar por categoría" class="flex flex-wrap gap-2"></div>
                     <button type="button" id="manage-pp-cats-btn"
                         class="ml-auto text-xs font-semibold text-indigo-500 hover:text-indigo-700 border border-indigo-200 px-3 py-1 rounded-lg hover:bg-indigo-50 transition">
                         <i data-icono="engranaje" class="w-3.5 h-3.5 mr-1"></i>Gestionar categorías
@@ -709,11 +709,11 @@
                             <table class="tabla-tarjetas w-full text-sm">
                                 <thead class="bg-gray-50 text-gray-500 text-xs uppercase">
                                     <tr>
-                                        <th class="px-4 py-3 text-left font-bold">Mes</th>
-                                        <th class="px-4 py-3 text-right font-bold">Ingresos</th>
-                                        <th class="px-4 py-3 text-right font-bold">Costos</th>
-                                        <th class="px-4 py-3 text-right font-bold">Ganancia</th>
-                                        <th class="px-4 py-3 text-right font-bold">Margen</th>
+                                        <th scope="col" class="px-4 py-3 text-left font-bold">Mes</th>
+                                        <th scope="col" class="px-4 py-3 text-right font-bold">Ingresos</th>
+                                        <th scope="col" class="px-4 py-3 text-right font-bold">Costos</th>
+                                        <th scope="col" class="px-4 py-3 text-right font-bold">Ganancia</th>
+                                        <th scope="col" class="px-4 py-3 text-right font-bold">Margen</th>
                                     </tr>
                                 </thead>
                                 <tbody id="fin-monthly-table" class="divide-y divide-gray-50"></tbody>
@@ -732,45 +732,45 @@
         <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4">
             <div class="flex items-center justify-between px-6 py-4 border-b">
                 <h3 class="text-base font-bold text-gray-800" id="pp-modal-title">Nueva plantilla</h3>
-                <button type="button" id="close-pp-modal" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+                <button type="button" id="close-pp-modal" aria-label="Cerrar" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
             </div>
             <div class="p-6 space-y-4">
                 <div>
-                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Nombre *</label>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="pp-nombre">Nombre *</label>
                     <input type="text" id="pp-nombre" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Ej: Cambio de pantalla">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Descripción (aparece en el ítem) *</label>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="pp-descripcion">Descripción (aparece en el ítem) *</label>
                     <input type="text" id="pp-descripcion" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Descripción detallada del ítem">
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Costo interno ($)</label>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="pp-costo">Costo interno ($)</label>
                         <input type="number" id="pp-costo" step="1" min="0" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none" value="0">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Precio al cliente ($)</label>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="pp-precio">Precio al cliente ($)</label>
                         <input type="number" id="pp-precio" step="1" min="0" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none" value="0">
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Categoría</label>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="pp-categoria">Categoría</label>
                         <select id="pp-categoria" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
                             <option value="General">General</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Orden</label>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="pp-orden">Orden</label>
                         <input type="number" id="pp-orden" min="0" step="1" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none" value="0">
                     </div>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-gray-500 uppercase mb-1" for="pp-producto">Producto (opcional)</label>
-                    <select id="pp-producto" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
+                    <select id="pp-producto" aria-describedby="pp-producto-ayuda" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
                         <option value="">Todos los productos</option>
                     </select>
-                    <p class="text-[11px] text-gray-400 mt-1">Si elegís un modelo, al presupuestar ese producto la plantilla aparece primero y se pueden cargar todas juntas.</p>
+                    <p id="pp-producto-ayuda" class="text-[11px] text-gray-400 mt-1">Si elegís un modelo, al presupuestar ese producto la plantilla aparece primero y se pueden cargar todas juntas.</p>
                 </div>
             </div>
             <input type="hidden" id="pp-edit-id" value="">
@@ -789,12 +789,12 @@
         <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4">
             <div class="flex items-center justify-between px-6 py-4 border-b">
                 <h3 class="text-base font-bold text-gray-800">Categorías de Plantillas</h3>
-                <button type="button" id="close-pp-cats-modal" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+                <button type="button" id="close-pp-cats-modal" aria-label="Cerrar" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
             </div>
             <div class="p-6 space-y-4">
                 <div id="pp-cats-list" class="space-y-2 max-h-56 overflow-y-auto"></div>
                 <div class="border-t pt-4 flex gap-2">
-                    <input type="text" id="pp-new-cat-input" class="flex-1 px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Nueva categoría...">
+                    <input type="text" id="pp-new-cat-input" aria-label="Nueva categoría" class="flex-1 px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Nueva categoría...">
                     <button type="button" id="add-pp-cat-btn"
                         class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-indigo-700 transition">
                         Agregar

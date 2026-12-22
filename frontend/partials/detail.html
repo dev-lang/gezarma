@@ -59,7 +59,7 @@
                         <div id="detail-description-wrap">
                             <div class="bg-gray-50 p-4 rounded-lg text-gray-700 leading-relaxed" id="detail-description"></div>
                             <div id="edit-description-form" class="hidden mt-2">
-                                <textarea id="edit-description-input"
+                                <textarea id="edit-description-input" aria-label="Descripción del Problema"
                                     class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" rows="4"></textarea>
                                 <div class="flex gap-2 mt-2">
                                     <button type="button" id="save-description-btn"
@@ -133,34 +133,34 @@
 
             <!-- Comments / History -->
             <div class="bg-white p-8 rounded-xl shadow border border-gray-100">
-                <div class="flex border-b mb-6 space-x-6">
-                    <button type="button" id="tab-comments" class="pb-2 border-b-2 border-blue-600 font-bold text-blue-600">Comentarios</button>
-                    <button type="button" id="tab-history" class="pb-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700">Historial</button>
+                <div class="flex border-b mb-6 space-x-6" role="tablist">
+                    <button type="button" id="tab-comments" role="tab" aria-controls="comments-container" aria-selected="true" class="pb-2 border-b-2 border-blue-600 font-bold text-blue-600">Comentarios</button>
+                    <button type="button" id="tab-history" role="tab" aria-controls="history-container" aria-selected="false" class="pb-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700">Historial</button>
                 </div>
 
-                <div id="comments-container">
+                <div id="comments-container" role="tabpanel" aria-labelledby="tab-comments">
                     <div id="comment-list" class="space-y-4 mb-8"></div>
                     <div class="mt-6 border-t pt-6 space-y-3">
-                        <textarea id="new-comment" class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition" rows="3" placeholder="Escribí un comentario..."></textarea>
+                        <textarea id="new-comment" aria-label="Nuevo comentario" class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition" rows="3" placeholder="Escribí un comentario..."></textarea>
 
                         <!-- Nota interna toggle (tech/admin only) -->
                         <div id="internal-note-row" class="hidden items-center gap-3">
                             <label class="flex items-center gap-2 cursor-pointer select-none">
                                 <div class="relative">
-                                    <input type="checkbox" id="is-internal-toggle" class="sr-only peer">
+                                    <input type="checkbox" id="is-internal-toggle" aria-describedby="internal-note-hint" class="sr-only peer">
                                     <div class="w-10 h-5 bg-gray-200 rounded-full peer peer-checked:bg-violet-500 transition-colors"></div>
                                     <div class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-5"></div>
                                 </div>
                                 <span class="text-sm font-semibold text-gray-600 peer-checked:text-violet-700"><i data-icono="candado" class="w-4 h-4 mr-1"></i>Nota interna</span>
                             </label>
-                            <span class="text-xs text-gray-400">(solo visible para técnicos y administradores)</span>
+                            <span id="internal-note-hint" class="text-xs text-gray-400">(solo visible para técnicos y administradores)</span>
                         </div>
 
                         <button type="button" id="add-comment-btn" class="bg-blue-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-blue-700 transition">Enviar</button>
                     </div>
                 </div>
 
-                <div id="history-container" class="hidden">
+                <div id="history-container" role="tabpanel" aria-labelledby="tab-history" class="hidden">
                     <div id="history-list" class="space-y-3"></div>
                 </div>
             </div>
@@ -194,30 +194,30 @@
                         <select id="assign-tech" class="w-full px-3 py-2 border rounded-md text-sm focus:ring-2 focus:ring-blue-500"></select>
                     </div>
                     <div class="pt-2 border-t">
-                        <label class="block text-[10px] font-bold text-gray-400 uppercase">Etiquetar Ticket</label>
+                        <label for="update-tags" class="block text-[10px] font-bold text-gray-400 uppercase">Etiquetar Ticket</label>
                         <select id="update-tags" class="w-full px-3 py-2 border rounded-md text-sm focus:ring-2 focus:ring-blue-500">
                             <option value="">Elegí una etiqueta...</option>
                         </select>
                     </div>
                     <div class="pt-2 border-t">
-                        <label class="block text-[10px] font-bold text-gray-400 uppercase">Repuesto Utilizado</label>
-                        <div class="flex gap-2">
-                            <select id="update-part" class="flex-1 min-w-0 px-3 py-2 border rounded-md text-sm focus:ring-2 focus:ring-blue-500">
+                        <label for="update-part" class="block text-[10px] font-bold text-gray-400 uppercase">Repuesto Utilizado</label>
+                        <div class="flex flex-wrap sm:flex-nowrap gap-2">
+                            <select id="update-part" class="w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-2 border rounded-md text-sm focus:ring-2 focus:ring-blue-500">
                                 <option value="">Ninguno / Sin repuestos</option>
                             </select>
-                            <input type="number" id="update-part-qty" value="1" min="1" aria-label="Cantidad" class="w-16 px-3 py-2 border rounded-md text-sm outline-none">
+                            <input type="number" id="update-part-qty" value="1" min="1" inputmode="numeric" aria-label="Cantidad" class="w-16 px-3 py-2 border rounded-md text-sm outline-none">
                             <button type="button" id="add-part-btn" disabled
-                                class="px-3 py-2 rounded-md text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition">Agregar</button>
+                                class="grow sm:grow-0 px-3 py-2 rounded-md text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition">Agregar</button>
                         </div>
                     </div>
                     <div id="shipping-info-fields" class="hidden space-y-3 pt-2 border-t">
                         <div>
-                            <label class="block text-[10px] font-bold text-gray-400 uppercase">Transporte</label>
+                            <label for="update-shipping-company" class="block text-[10px] font-bold text-gray-400 uppercase">Transporte</label>
                             <input type="text" id="update-shipping-company" class="w-full px-3 py-2 border rounded-md text-sm" placeholder="Ej: Andreani, OCA...">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-gray-400 uppercase">Nº Tracking</label>
-                            <input type="text" id="update-tracking" class="w-full px-3 py-2 border rounded-md text-sm" placeholder="Código de seguimiento">
+                            <label for="update-tracking" class="block text-[10px] font-bold text-gray-400 uppercase">Nº Tracking</label>
+                            <input type="text" id="update-tracking" autocomplete="off" class="w-full px-3 py-2 border rounded-md text-sm" placeholder="Código de seguimiento">
                         </div>
                         <div class="flex gap-2">
                             <button type="button" id="confirm-shipping-btn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-md text-sm font-bold transition">Marcar como enviado</button>
@@ -227,8 +227,8 @@
 
                     <!-- Diagnóstico con plantillas -->
                     <div class="pt-2 border-t">
-                        <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Diagnóstico / Resolución</label>
-                        <div class="flex flex-wrap gap-1 mb-2" id="diag-templates-container">
+                        <label for="update-diagnostic" class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Diagnóstico / Resolución</label>
+                        <div class="flex flex-wrap gap-1 mb-2" id="diag-templates-container" role="group" aria-label="Plantillas de diagnóstico">
                             <span class="text-[10px] text-gray-400 font-semibold uppercase mr-1 self-center">Plantillas:</span>
                         </div>
                         <textarea id="update-diagnostic" class="w-full px-3 py-2 border rounded-md text-sm" rows="3" placeholder="Detalle técnico de la reparación..."></textarea>
@@ -250,15 +250,15 @@
                         <div id="edit-fields-body" class="hidden mt-3 space-y-3 bg-gray-50 p-3 rounded-lg border border-gray-100">
                             <p class="text-[10px] text-gray-400">Los campos muestran los valores actuales del ticket. Solo modificá lo que quieras cambiar.</p>
                             <div>
-                                <label class="block text-[10px] font-bold text-gray-400 uppercase">Descripción</label>
+                                <label for="ef-descripcion" class="block text-[10px] font-bold text-gray-400 uppercase">Descripción</label>
                                 <textarea id="ef-descripcion" class="w-full px-3 py-2 border rounded-md text-sm mt-1 bg-white" rows="3"></textarea>
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-gray-400 uppercase">Nº de Serie</label>
-                                <input type="text" id="ef-numero_serie" class="w-full px-3 py-2 border rounded-md text-sm mt-1 bg-white">
+                                <label for="ef-numero_serie" class="block text-[10px] font-bold text-gray-400 uppercase">Nº de Serie</label>
+                                <input type="text" id="ef-numero_serie" autocomplete="off" class="w-full px-3 py-2 border rounded-md text-sm mt-1 bg-white">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-gray-400 uppercase">Prioridad</label>
+                                <label for="ef-prioridad" class="block text-[10px] font-bold text-gray-400 uppercase">Prioridad</label>
                                 <select id="ef-prioridad" class="w-full px-3 py-2 border rounded-md text-sm mt-1 bg-white focus:ring-2 focus:ring-blue-500">
                                     <option value="Baja">Baja</option>
                                     <option value="Normal">Normal</option>
@@ -268,7 +268,7 @@
                             </div>
                             <!-- Tags management -->
                             <div class="pt-2 border-t border-gray-200">
-                                <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Etiquetas</label>
+                                <label for="ef-add-tag" class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Etiquetas</label>
                                 <div id="ef-tags-container" class="flex flex-wrap gap-1 mb-2"></div>
                                 <select id="ef-add-tag" class="w-full px-3 py-2 border rounded-md text-sm bg-white focus:ring-2 focus:ring-blue-500">
                                     <option value="">Agregar etiqueta...</option>
@@ -354,40 +354,40 @@
                 <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col mx-4">
                     <div class="flex items-center justify-between px-6 py-4 border-b">
                         <h2 class="text-lg font-bold text-gray-800" id="presupuesto-modal-title">Crear Presupuesto</h2>
-                        <button type="button" id="close-presupuesto-modal" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+                        <button type="button" id="close-presupuesto-modal" aria-label="Cerrar" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
                     </div>
                     <div class="overflow-y-auto flex-1 p-6 space-y-4">
                         <!-- Template picker -->
                         <div id="template-picker-wrap">
-                            <label class="block text-xs font-bold text-gray-500 mb-1 uppercase">Agregar desde plantilla</label>
-                            <div id="template-pills" class="flex flex-wrap gap-2"></div>
+                            <p class="block text-xs font-bold text-gray-500 mb-1 uppercase">Agregar desde plantilla</p>
+                            <div id="template-pills" role="group" aria-label="Agregar desde plantilla" class="flex flex-wrap gap-2"></div>
                         </div>
 
                         <!-- Part picker: items linked to a catalog part are taken from stock when the budget is approved -->
                         <div>
                             <label for="presupuesto-repuesto-select" class="block text-xs font-bold text-gray-500 mb-1 uppercase">Agregar repuesto del catálogo</label>
-                            <select id="presupuesto-repuesto-select" class="w-full px-3 py-2 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                            <select id="presupuesto-repuesto-select" aria-describedby="presupuesto-repuesto-hint" class="w-full px-3 py-2 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
                                 <option value="">Elegí un repuesto…</option>
                             </select>
-                            <p class="text-[11px] text-gray-400 mt-1">Los repuestos del catálogo se descuentan del stock y se agregan al ticket cuando el cliente aprueba el presupuesto.</p>
+                            <p id="presupuesto-repuesto-hint" class="text-[11px] text-gray-400 mt-1">Los repuestos del catálogo se descuentan del stock y se agregan al ticket cuando el cliente aprueba el presupuesto.</p>
                         </div>
 
                         <!-- Items table -->
                         <div>
                             <div class="flex justify-between items-center mb-2">
-                                <label class="block text-xs font-bold text-gray-500 uppercase">Ítems del presupuesto</label>
+                                <p class="block text-xs font-bold text-gray-500 uppercase">Ítems del presupuesto</p>
                                 <button type="button" id="add-item-row-btn"
                                     class="text-xs text-blue-600 font-bold hover:underline">+ Agregar ítem</button>
                             </div>
                             <div class="overflow-x-auto">
-                                <table class="w-full text-xs">
+                                <table class="w-full text-xs" aria-label="Ítems del presupuesto">
                                     <thead class="bg-gray-50 text-gray-500 uppercase">
                                         <tr>
-                                            <th class="px-2 py-2 text-left font-bold">Descripción</th>
-                                            <th class="px-2 py-2 text-right font-bold w-16">Cant.</th>
-                                            <th class="px-2 py-2 text-right font-bold w-24">Costo c/u</th>
-                                            <th class="px-2 py-2 text-right font-bold w-24">Precio c/u</th>
-                                            <th class="px-2 py-2 text-right font-bold w-20">Total $</th>
+                                            <th scope="col" class="px-2 py-2 text-left font-bold">Descripción</th>
+                                            <th scope="col" class="px-2 py-2 text-right font-bold w-16">Cant.</th>
+                                            <th scope="col" class="px-2 py-2 text-right font-bold w-24">Costo c/u</th>
+                                            <th scope="col" class="px-2 py-2 text-right font-bold w-24">Precio c/u</th>
+                                            <th scope="col" class="px-2 py-2 text-right font-bold w-20">Total $</th>
                                             <th class="w-8"></th>
                                         </tr>
                                     </thead>
@@ -414,7 +414,7 @@
 
                         <!-- Notes -->
                         <div>
-                            <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Notas</label>
+                            <label for="presupuesto-notas" class="block text-xs font-bold text-gray-500 uppercase mb-1">Notas</label>
                             <textarea id="presupuesto-notas" rows="2"
                                 class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                                 placeholder="Notas internas o para el cliente..."></textarea>
@@ -439,7 +439,7 @@
                 <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col mx-4">
                     <div class="flex items-center justify-between px-6 py-4 border-b">
                         <h2 class="text-lg font-bold text-gray-800">Historial de Versiones</h2>
-                        <button type="button" id="close-versiones-modal" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+                        <button type="button" id="close-versiones-modal" aria-label="Cerrar" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
                     </div>
                     <div id="versiones-list" class="overflow-y-auto flex-1 p-6 space-y-4"></div>
                 </div>
@@ -482,7 +482,7 @@
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md">
             <div class="flex items-center justify-between px-6 py-4 border-b">
                 <h3 class="font-bold text-gray-800">Vista previa — Archivos a subir</h3>
-                <button type="button" id="upload-preview-close"
+                <button type="button" id="upload-preview-close" aria-label="Cerrar"
                     class="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
             </div>
             <div class="px-6 py-4">
@@ -507,7 +507,7 @@
                         <span id="preview-remaining-size" class="text-blue-600">—</span>
                     </div>
                 </div>
-                <div id="upload-preview-error" class="hidden mt-3 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+                <div id="upload-preview-error" role="alert" class="hidden mt-3 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
             </div>
             <div class="px-6 pb-5 flex gap-3">
                 <button type="button" id="upload-preview-cancel"

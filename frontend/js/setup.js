@@ -78,7 +78,7 @@ const Setup = (() => {
             <div class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 flex gap-8">
                 <nav class="hidden md:block w-52 shrink-0" aria-label="${t('Pasos')}"><ol id="setup-nav" class="space-y-1 sticky top-24"></ol></nav>
                 <main class="flex-1 min-w-0">
-                    <h2 id="setup-titulo" class="text-2xl font-bold text-gray-900"></h2>
+                    <h2 id="setup-titulo" class="text-xl sm:text-2xl font-bold text-gray-900"></h2>
                     <p id="setup-bajada" class="text-sm text-gray-500 mt-1 mb-5"></p>
                     <div id="setup-cuerpo" class="space-y-4"></div>
                     <p id="setup-error" class="hidden mt-4 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
@@ -167,16 +167,10 @@ const Setup = (() => {
     }
 
     async function guardarAjustes(valores) {
-        // Directo con fetch: si algo no valida, el servidor devuelve el error de cada campo
-        const res = await fetch('/config/ajustes', { method: 'PUT', body: JSON.stringify(valores), headers: {
-            'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}`,
-            'Accept-Language': I18N.codigo } });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-            const d = data.detail;
-            throw new Error(d?.errores ? Object.values(d.errores).join(' · ') : (d?.mensaje || d || I18N.t('No se pudo guardar.')));
-        }
-        st.ajustes = Object.fromEntries(data.map(a => [a.clave, a]));
+        // Si algo no valida, el Error ya trae juntos los textos de cada campo
+        const res = await api.fetchAutenticado('config/ajustes', {
+            method: 'PUT', body: JSON.stringify(valores), siFalla: 'No se pudo guardar.' });
+        st.ajustes = Object.fromEntries((await res.json()).map(a => [a.clave, a]));
     }
     const aj = clave => st.ajustes[clave]?.valor;
     const opcionesDe = clave => st.ajustes[clave]?.opciones || {};
@@ -484,9 +478,11 @@ const Setup = (() => {
         if (archivo.size > 2 * 1024 * 1024) { toast.error(I18N.t('El logo puede pesar hasta 2 MB.')); return; }
         const form = new FormData();
         form.append('archivo', archivo);
-        const res = await fetch('/config/logo', { method: 'PUT', headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }, body: form });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) { toast.error(data.detail || I18N.t('No se pudo subir el logo.')); return; }
+        let data;
+        try {
+            const res = await api.fetchAutenticado('config/logo', { method: 'PUT', body: form, siFalla: 'No se pudo subir el logo.' });
+            data = await res.json();
+        } catch (e) { toast.error(e.message); return; }
 
         const img = `<img src="/config/logo?v=${data.logo}" alt="" class="w-full h-full object-contain">`;
         if ($('su-logo-prev')) $('su-logo-prev').innerHTML = img;

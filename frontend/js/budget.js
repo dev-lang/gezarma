@@ -666,7 +666,7 @@ async function mostrarCotizacion(s) {
                  r.ultima_fuente === 'bcra' ? I18N.t('del BCRA') : I18N.t('cargada a mano'),
                  new Date(r.ultima_fecha + 'T12:00').toLocaleDateString(I18N.locale), fmt(r.ultimo_valor))
         : I18N.t('Todavía no hay cotizaciones del dólar cargadas.')];
-    if (s.sin_cotizacion) partes.push(I18N.t('{0} presupuesto(s) sin cotización para su fecha no se cuentan.', s.sin_cotizacion));
+    if (s.sin_cotizacion) partes.push(I18N.t(s.sin_cotizacion === 1 ? '1 presupuesto sin cotización para su fecha no se cuenta.' : '{0} presupuestos sin cotización para su fecha no se cuentan.', s.sin_cotizacion));
     el.textContent = partes.join(' ');
     el.classList.toggle('text-amber-700', !!s.sin_cotizacion || !(r && r.ultima_fecha));
 }
@@ -683,7 +683,7 @@ export async function initFinancialStats() {
         $("fin-ingreso-total").textContent  = fmtF(s.ingreso_total);
         $("fin-ganancia-total").textContent = fmtF(s.ganancia_total);
         $("fin-costo-total").textContent    = fmtF(s.costo_total);
-        $("fin-margen").textContent         = `${s.margen_promedio.toFixed(1)}%`;
+        $("fin-margen").textContent         = `${numero(s.margen_promedio, 1)}%`;
         $("fin-ganancia-prom").textContent  = fmtF(s.ganancia_promedio_ticket);
         $("fin-costo-prom").textContent     = fmtF(s.costo_promedio_ticket);
         $("fin-tickets-count").textContent  = `${s.tickets_con_presupuesto} presupuestos aprobados`;
@@ -750,7 +750,7 @@ function renderMonthlyTable(s) {
         const ing = s.ingresos_por_mes[m]  || 0;
         const cos = s.costos_por_mes[m]    || 0;
         const gan = s.ganancias_por_mes[m] || 0;
-        const mar = ing ? (gan / ing * 100).toFixed(1) + "%" : "—";
+        const mar = ing ? numero(gan / ing * 100, 1) + "%" : "—";
         return `<tr class="hover:bg-gray-50 transition">
             <td class="px-4 py-2.5 font-semibold text-gray-700">${m}</td>
             <td class="px-4 py-2.5 text-right text-blue-700 font-semibold">${fmtF(ing)}</td>
@@ -763,7 +763,7 @@ function renderMonthlyTable(s) {
 
 /* ── Tiny toast helper (falls back to global if available) ──────────────── */
 function showToast(msg, type = "info") {
-    const t = window.toast;
+    const t = typeof toast !== "undefined" ? toast : null;   // const global: no cuelga de window
     if (t) {
         const map = { success: "success", error: "error", warn: "warning", info: "info" };
         const fn = map[type] || "info";

@@ -538,6 +538,9 @@ const app = {
             ui.loadProductsSelect();
             // La prioridad la decide el taller: para el cliente se calcula sola
             document.getElementById('tk-prioridad-wrap')?.classList.toggle('hidden', (auth.getUser()?.role || '') === 'cliente');
+            Object.keys(tkReglas).forEach(id => tkMarcar(id, ''));
+            tkSerieConsultada = '';
+            tkConsultarSerie();   // por si quedó cargada de antes
             document.getElementById('ticket-modal')?.classList.remove('hidden');
         });
         on('close-modal',    'click', () => app.confirmModalClose('ticket-modal'));
@@ -557,32 +560,118 @@ const app = {
             if (e.target.id === 'user-edit-modal') e.target.classList.add('hidden');
         }, sig);
 
+        // Mismas reglas que el ingreso en mostrador (recepcion.js): cada problema se marca en su campo
+        const tk = id => document.getElementById(id);
+        const TK_SERIE = /^[A-Za-z0-9][A-Za-z0-9 ._/\-#]{1,48}[A-Za-z0-9]$/;
+        const tkSerie = () => tk('tk-serie').value.trim().replace(/\s+/g, ' ').toUpperCase();
+        const tkHoy = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+        const tkReglas = {
+            'tk-producto-id': () => tk('tk-producto-id').value ? '' : 'Elegí el producto.',
+            'tk-serie': () => {
+                const v = tkSerie();
+                if (!v) return 'Falta el N° de serie.';
+                if (v.length < 3) return 'El N° de serie es muy corto (mínimo 3 caracteres).';
+                if (v.length > 50) return 'El N° de serie es muy largo (máximo 50 caracteres).';
+                if (!TK_SERIE.test(v)) return 'Usá letras, números, espacios, puntos, guiones o barras (sin símbolos al principio o al final).';
+                return '';
+            },
+            'tk-compra': () => {
+                const v = tk('tk-compra').value;
+                if (!v) return 'Falta la fecha de compra.';
+                if (v > tkHoy()) return 'La fecha de compra no puede ser futura.';
+                if (v < '1990-01-01') return 'La fecha de compra es demasiado vieja: revisala.';
+                return '';
+            },
+            'tk-descripcion': () => {
+                const v = tk('tk-descripcion').value.trim();
+                if (!v) return 'Falta la descripción del problema.';
+                if (v.length < 5) return 'Describí la falla con un poco más de detalle.';
+                return '';
+            },
+        };
+        const tkMarcar = (id, mensaje) => {
+            const el = tk(id), p = tk(`${id}-error`);
+            if (!el) return;
+            ['border-red-500', 'ring-1', 'ring-red-500'].forEach(c => el.classList.toggle(c, !!mensaje));
+            if (mensaje) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+            if (p) { p.textContent = mensaje ? I18N.t(mensaje) : ''; p.classList.toggle('hidden', !mensaje); }
+        };
+        // Lo que rechazó el servidor sigue marcado hasta que se cambie ese valor
+        const tkRechazado = {};
+        const tkRevisar = id => {
+            let m = tkReglas[id]();
+            const s = tkRechazado[id];
+            if (!m && s) { if (tk(id).value === s.valor) m = s.mensaje; else delete tkRechazado[id]; }
+            tkMarcar(id, m);
+            return m;
+        };
+        const tkEnfocar = id => { tk(id)?.scrollIntoView({ block: 'center' }); tk(id)?.focus({ preventScroll: true }); };
+
+        // Aviso (no frena el alta): el equipo ya tiene un ticket abierto. Solo para el taller.
+        let tkSerieConsultada = '';
+        const tkConsultarSerie = async () => {
+            const aviso = tk('tk-serie-aviso');
+            if (!aviso || (auth.getUser()?.role || 'cliente') === 'cliente') return;
+            const v = tkSerie();
+            if (v === tkSerieConsultada) return;
+            tkSerieConsultada = v;
+            aviso.classList.add('hidden');
+            if (tkReglas['tk-serie']()) return;
+            try {
+                const lista = await api.request(`mostrador/serie?numero=${encodeURIComponent(v)}`);
+                const t = lista.find(x => x.abierto);
+                if (!t || v !== tkSerie()) return;
+                aviso.textContent = I18N.t('Este equipo ya tiene un ticket abierto: {0} ({1}, de {2}).', t.numero_rma, I18N.t(t.estado), t.cliente || '—');
+                aviso.classList.remove('hidden');
+            } catch { /* el aviso es una ayuda: si falla, se sigue igual */ }
+        };
+
+        if (tk('ticket-form')) tk('ticket-form').noValidate = true;   // los errores se muestran en cada campo, no con el globo del navegador
+        if (tk('tk-compra')) { tk('tk-compra').min = '1990-01-01'; tk('tk-compra').max = tkHoy(); }
+        Object.keys(tkReglas).forEach(id => {
+            // Un instante después de salir: si el error aparece antes, empuja el botón y el click se pierde.
+            // Vacío no se marca hasta intentar crear.
+            on(id, 'blur', () => setTimeout(() => { if (tk(id)?.value.trim() && !tk('ticket-modal')?.classList.contains('hidden')) tkRevisar(id); }, 200));
+            on(id, 'input',  () => { if (tk(id).getAttribute('aria-invalid')) tkRevisar(id); });
+            on(id, 'change', () => { if (tk(id).getAttribute('aria-invalid')) tkRevisar(id); });
+        });
+        on('tk-serie', 'input', () => { if (tkSerie() !== tkSerieConsultada) { tkSerieConsultada = ''; tk('tk-serie-aviso')?.classList.add('hidden'); } });
+        on('tk-serie', 'blur', () => { tk('tk-serie').value = tkSerie(); tkConsultarSerie(); });
+
         on('ticket-form', 'submit', async e => {
             e.preventDefault();
-            const productSelect = document.getElementById('tk-producto-id');
-            const fechaCompraVal = document.getElementById('tk-compra').value;
-            if (fechaCompraVal && new Date(fechaCompraVal) > new Date()) {
-                toast.error('La fecha de compra no puede ser una fecha futura.');
-                return;
-            }
+            const errores = Object.keys(tkReglas).filter(id => tkRevisar(id));
+            if (errores.length) { tkEnfocar(errores[0]); return; }
+            const productSelect = tk('tk-producto-id');
+            tk('tk-serie').value = tkSerie();
             const data = {
                 producto_id: parseInt(productSelect.value),
                 producto:    productSelect.options[productSelect.selectedIndex].text,
-                numero_serie:document.getElementById('tk-serie').value,
-                fecha_compra:new Date(fechaCompraVal).toISOString(),
-                prioridad:   document.getElementById('tk-prioridad').value,
-                descripcion: document.getElementById('tk-descripcion').value,
+                numero_serie:tkSerie(),
+                fecha_compra:tk('tk-compra').value + 'T00:00:00',
+                prioridad:   tk('tk-prioridad').value,
+                descripcion: tk('tk-descripcion').value.trim(),
             };
             ui.setLoading('ticket-form-btn', true);
             try {
-                await api.createTicket(data);
-                document.getElementById('ticket-modal')?.classList.add('hidden');
-                toast.success('Ticket creado correctamente.');
+                const creado = await api.createTicket(data);
+                tk('ticket-modal')?.classList.add('hidden');
+                app._avisarTicketCreado(creado);
                 app._modalDirty = false;
                 ui.refrescar();
                 e.target.reset();
+                tkSerieConsultada = '';
+                tk('tk-serie-aviso')?.classList.add('hidden');
             } catch (err) {
-                toast.error(err.message);
+                // `detail`: un texto, o la lista de FastAPI (422) con el nombre del campo en `loc`
+                const donde = Array.isArray(err.detail) ? err.detail.map(d => d.loc?.at(-1)).join(' ') : String(err.detail || '');
+                const campo = [[/serie/i, 'tk-serie'], [/fecha.de.compra|fecha_compra/i, 'tk-compra'],
+                               [/descripci[oó]n|falla/i, 'tk-descripcion'], [/producto/i, 'tk-producto-id']].find(([rx]) => rx.test(donde))?.[1];
+                if (campo) {
+                    tkRechazado[campo] = { valor: tk(campo).value, mensaje: err.message };
+                    tkRevisar(campo);
+                    tkEnfocar(campo);
+                } else toast.error(err.message);
             } finally {
                 ui.setLoading('ticket-form-btn', false);
             }
@@ -868,6 +957,12 @@ const app = {
             const ticket = await api.getTicket(id);
             ui.showTicketDetail(ticket);
         } catch (err) { toast.error(err.message); }
+    },
+
+    /** "Ticket creado" con un botón para abrirlo. Usa el aviso con acción de toast.js (dura un poco
+     *  más que el común) y le cambia el botón: "Deshacer" acá no corresponde. */
+    _avisarTicketCreado(ticket) {
+        toast.accion(I18N.t('Ticket {0} creado.', ticket.numero_rma), 'Abrir', () => app.viewTicket(ticket.id));
     },
 
     async deleteUser(id) {

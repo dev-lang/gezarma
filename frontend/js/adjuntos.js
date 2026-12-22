@@ -14,8 +14,8 @@ const Adjuntos = (() => {
 
     const $ = id => document.getElementById(id);
     const ext = f => f.name.split('.').pop().toLowerCase();
-    const fmtMb = n => n >= 1 ? n.toFixed(2) + ' MB' : (n * 1024).toFixed(0) + ' KB';
-    const tam = b => b >= 1024 * 1024 ? (b / (1024 * 1024)).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
+    const fmtMb = n => n >= 1 ? numero(n, 2) + ' MB' : numero(n * 1024) + ' KB';
+    const tam = b => b >= 1024 * 1024 ? numero(b / (1024 * 1024), 1) + ' MB' : Math.round(b / 1024) + ' KB';
 
     function cerrar() {
         $('upload-preview-modal')?.classList.add('hidden');
@@ -74,8 +74,8 @@ const Adjuntos = (() => {
         spinner?.classList.add('hidden'); if (etq) etq.textContent = 'Subir archivos'; boton.disabled = false;
         $('upload-preview-modal')?.classList.add('hidden');
         if (ui.currentTicketId === ticketId) await ui.loadAttachments(ticketId);
-        if (fallidos.length) toast.error(`${fallidos.length} archivo(s) fallaron: ${fallidos.join('; ')}`);
-        if (ok) toast.success(`${ok} archivo(s) subido(s) correctamente.`);
+        if (fallidos.length) toast.error(`${fallidos.length === 1 ? '1 archivo falló' : `${fallidos.length} archivos fallaron`}: ${fallidos.join('; ')}`);
+        if (ok) toast.success(ok === 1 ? '1 archivo subido.' : `${ok} archivos subidos.`);
     }
 
     /** Se llama en cada bindEvents con su `on` (que se desconecta al cambiar de pantalla). */

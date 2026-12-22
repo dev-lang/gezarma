@@ -4,10 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GEZARMA - Gestión de RMA</title>
+    <script>
+        // Modo oscuro: va acá, antes de los estilos y del body, para que la página no arranque clara y cambie
+        (function() {
+            let pref = null;
+            // 'gezatek-dark' es la clave anterior al cambio de nombre: se sigue leyendo
+            try { pref = localStorage.getItem('gezarma-dark') ?? localStorage.getItem('gezatek-dark'); } catch (e) { /* sin almacenamiento */ }
+            if (pref === '1') document.documentElement.classList.add('dark');
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="/css/oscuro.css">
     <link rel="icon" id="favicon" type="image/svg+xml" href="/favicon.svg">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Versión fija: al cambiarla hay que recalcular integrity (sha384 del mismo archivo) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"
+        integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         /* Ajustes: campo que coincide con la búsqueda (js/ajustes.js) */
@@ -101,6 +114,8 @@
         @media (max-width: 639px) {
             /* Con letra de menos de 16 px el iPhone hace zoom al tocar el campo */
             input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea { font-size: 16px !important; }
+            /* Rótulos de 10 px: un punto más. Con "body" adelante le gana a Tailwind, que se agrega después */
+            body .text-\[10px\] { font-size: 11px; }
             /* Zonas de toque de 44 px (las recomendadas para el dedo) */
             button:not(.sr-only), select, summary, [role=button], [role=tab], #logo-home,
             input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not(.sr-only),
@@ -167,8 +182,9 @@
             .admin-tab-content thead tr > :last-child { background: #f9fafb; }
             .dark .admin-tab-content table tr > :last-child,
             .dark #parts-section table tr > :last-child { background: #1e293b; }
-            /* El menú de Administración se desplaza de costado: el borde se desvanece para que se note */
-            #admin-menu nav { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); scrollbar-width: none; }
+            /* El menú de Administración se desplaza de costado: los dos bordes se desvanecen para que se note
+               (el izquierdo mide lo que el relleno, así la primera pestaña no se apaga) */
+            #admin-menu nav { -webkit-mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 85%, transparent); mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 85%, transparent); scrollbar-width: none; }
             #admin-menu nav::-webkit-scrollbar { display: none; }
         }
         /* Lista de tickets: fila entera clickeable; vista compacta; en el celular, cada ticket es una tarjeta */
@@ -185,9 +201,14 @@
             #ticket-densidad span { display: none; }
             #ticket-tabla { min-width: 0; }
             #ticket-tabla thead { display: none; }
-            #ticket-tabla tr[data-ticket-id] { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "ticket estado" "equipo equipo" "cliente dias"; gap: .2rem .75rem; padding: .8rem 1rem; }
+            #ticket-tabla tr[data-ticket-id] { display: grid; grid-template-columns: 1fr minmax(40%, auto); grid-template-areas: "ticket estado" "equipo equipo" "cliente dias"; gap: .2rem .75rem; padding: .8rem 1rem; }
             #ticket-tabla tr[data-ticket-id] td { padding: 0 !important; border: 0; }
-            #ticket-tabla td[data-col=ticket] { grid-area: ticket; } #ticket-tabla td[data-col=estado] { grid-area: estado; }
+            #ticket-tabla td[data-col=ticket] { grid-area: ticket; } #ticket-tabla td[data-col=estado] { grid-area: estado; min-width: 0; }
+            /* Los estados y las ubicaciones largas entran en la tarjeta: el estado pasa a dos renglones y la ubicación se corta con "…" */
+            #ticket-tabla td[data-col=estado] > div { align-items: flex-end; max-width: 100%; }
+            #ticket-tabla td[data-col=estado] > div > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+            #ticket-tabla td[data-col=estado] > div > :first-child { white-space: normal; overflow: visible; text-align: left; line-height: 1.2; }
+            #ticket-tabla td[data-col=estado] > div > :first-child > * { flex-shrink: 0; }
             #ticket-tabla td[data-col=equipo] { grid-area: equipo; } #ticket-tabla td[data-col=cliente] { grid-area: cliente; color: #6b7280; font-size: .8rem; }
             #ticket-tabla td[data-col=dias], #ticket-tabla td[data-col=fecha] { grid-area: dias; text-align: right; font-size: .8rem; }
             #ticket-tabla td[data-col=tecnico], #ticket-tabla td[data-col=prioridad] { display: none; }
@@ -372,17 +393,6 @@
         import * as Notif  from './js/notifications.js';
         window.Budget = Budget;
         window.Notif  = Notif;
-    </script>
-
-    <script>
-        // Dark mode — persists via localStorage, applies before render
-        (function() {
-            // 'gezatek-dark' es la clave anterior al cambio de nombre: se sigue leyendo
-            const pref = localStorage.getItem('gezarma-dark') ?? localStorage.getItem('gezatek-dark');
-            if (pref === '1') {
-                document.documentElement.classList.add('dark');
-            }
-        })();
     </script>
 </body>
 </html>

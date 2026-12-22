@@ -38,8 +38,7 @@ const Pedidos = (() => {
     const recordarMail = (prov, mail) => { try { localStorage.setItem(CLAVE_MAILS, JSON.stringify({ ...mails(), [prov]: mail })); } catch { /* */ } };
 
     async function descargar(url, nombre, abrir) {
-        const res = await fetch('/' + url, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}`, 'Accept-Language': I18N.codigo } });
-        if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.detail || I18N.t('No se pudo descargar.')); }
+        const res = await api.fetchAutenticado(url, { siFalla: 'No se pudo descargar.' });
         const blobUrl = URL.createObjectURL(await res.blob());
         if (abrir) window.open(blobUrl, '_blank');
         else { const a = document.createElement('a'); a.href = blobUrl; a.download = nombre; a.click(); }

@@ -4,27 +4,31 @@
         <div class="p-8">
             <div class="flex justify-between items-center mb-6">
                 <h2 class="text-2xl font-bold text-gray-800">Nueva Solicitud de RMA</h2>
-                <button type="button" id="close-modal" class="text-gray-400 hover:text-gray-600 transition">
+                <button type="button" id="close-modal" aria-label="Cerrar" class="text-gray-400 hover:text-gray-600 transition">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
             <form id="ticket-form" class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="md:col-span-2">
-                    <label class="block text-sm font-semibold mb-1">Producto</label>
-                    <select id="tk-producto-id" class="w-full px-4 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <label for="tk-producto-id" class="block text-sm font-semibold mb-1">Producto</label>
+                    <select id="tk-producto-id" aria-describedby="tk-producto-id-error" class="w-full px-4 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" required>
                         <option value="">Elegí un producto...</option>
                     </select>
+                    <p id="tk-producto-id-error" role="alert" class="hidden text-xs font-semibold text-red-600 mt-1"></p>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Número de Serie</label>
-                    <input type="text" id="tk-serie" class="w-full px-4 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <label for="tk-serie" class="block text-sm font-semibold mb-1">Número de Serie</label>
+                    <input type="text" id="tk-serie" aria-describedby="tk-serie-error tk-serie-aviso" autocomplete="off" class="w-full px-4 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <p id="tk-serie-error" role="alert" class="hidden text-xs font-semibold text-red-600 mt-1"></p>
+                    <p id="tk-serie-aviso" role="status" class="hidden text-xs font-semibold text-amber-700 mt-1"></p>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Fecha de Compra</label>
-                    <input type="date" id="tk-compra" class="w-full px-4 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <label for="tk-compra" class="block text-sm font-semibold mb-1">Fecha de Compra</label>
+                    <input type="date" id="tk-compra" aria-describedby="tk-compra-error" class="w-full px-4 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <p id="tk-compra-error" role="alert" class="hidden text-xs font-semibold text-red-600 mt-1"></p>
                 </div>
                 <div id="tk-prioridad-wrap">
-                    <label class="block text-sm font-semibold mb-1">Prioridad</label>
+                    <label for="tk-prioridad" class="block text-sm font-semibold mb-1">Prioridad</label>
                     <select id="tk-prioridad" class="w-full px-4 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
                         <option value="Baja">Baja</option>
                         <option value="Normal" selected>Normal</option>
@@ -33,8 +37,9 @@
                     </select>
                 </div>
                 <div class="md:col-span-2">
-                    <label class="block text-sm font-semibold mb-1">Descripción del Problema</label>
-                    <textarea id="tk-descripcion" class="w-full px-4 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" rows="4" placeholder="Detalle la falla presentada..." required></textarea>
+                    <label for="tk-descripcion" class="block text-sm font-semibold mb-1">Descripción del Problema</label>
+                    <textarea id="tk-descripcion" aria-describedby="tk-descripcion-error" class="w-full px-4 py-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500" rows="4" placeholder="Detalle la falla presentada..." required></textarea>
+                    <p id="tk-descripcion-error" role="alert" class="hidden text-xs font-semibold text-red-600 mt-1"></p>
                 </div>
                 <div class="md:col-span-2 flex justify-end space-x-4">
                     <button type="button" id="cancel-ticket" class="px-6 py-2 text-gray-500 font-semibold hover:text-gray-700 transition">Cancelar</button>
@@ -50,17 +55,17 @@
     <div class="bg-white rounded-xl shadow-2xl p-8 w-full max-w-md">
         <div class="flex justify-between items-center mb-6">
             <h3 id="part-form-title" class="text-xl font-bold">Nuevo Repuesto</h3>
-            <button type="button" id="close-part-modal" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+            <button type="button" id="close-part-modal" aria-label="Cerrar" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
         </div>
         <form id="part-form" class="space-y-4">
             <input type="hidden" id="part-form-id">
             <div>
-                <label class="block text-sm font-semibold mb-1">Nombre</label>
-                <input type="text" id="part-form-nombre" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" required>
+                <label for="part-form-nombre" class="block text-sm font-semibold mb-1">Nombre</label>
+                <input type="text" id="part-form-nombre" autocomplete="off" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" required>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Código</label>
-                <input type="text" id="part-form-codigo" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none font-mono" required>
+                <label for="part-form-codigo" class="block text-sm font-semibold mb-1">Código</label>
+                <input type="text" id="part-form-codigo" autocomplete="off" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none font-mono" required>
             </div>
             <div>
                 <label class="block text-sm font-semibold mb-1" for="part-form-proveedor">Proveedor</label>
@@ -69,7 +74,7 @@
                 <p class="text-xs text-gray-400 mt-1">Elegilo de la lista o escribí uno nuevo (se crea solo).</p>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Categoría</label>
+                <label for="part-form-categoria" class="block text-sm font-semibold mb-1">Categoría</label>
                 <input type="text" id="part-form-categoria" list="part-categoria-list"
                     class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
                     placeholder="Ej: Pantallas, Baterías, Placas...">
@@ -86,16 +91,16 @@
             </div>
             <div class="grid grid-cols-3 gap-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Stock</label>
+                    <label for="part-form-stock" class="block text-sm font-semibold mb-1">Stock</label>
                     <input type="number" id="part-form-stock" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" required>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1" title="Avisa a los administradores cuando el stock llega a este valor. 0 = sin aviso.">Stock mínimo</label>
-                    <input type="number" id="part-form-stock-minimo" min="0" value="0" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <label for="part-form-stock-minimo" class="block text-sm font-semibold mb-1" title="Avisa a los administradores cuando el stock llega a este valor. 0 = sin aviso.">Stock mínimo</label>
+                    <input type="number" id="part-form-stock-minimo" inputmode="numeric" min="0" value="0" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Precio ($)</label>
-                    <input type="number" id="part-form-precio" min="0" step="0.01" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" required>
+                    <label for="part-form-precio" class="block text-sm font-semibold mb-1">Precio ($)</label>
+                    <input type="number" id="part-form-precio" inputmode="decimal" min="0" step="0.01" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" required>
                 </div>
             </div>
             <div>
@@ -114,30 +119,30 @@
     <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
         <div class="flex justify-between items-center px-7 pt-6 pb-4 border-b">
             <h3 class="text-xl font-bold text-gray-800">Crear Nuevo Usuario</h3>
-            <button type="button" id="close-new-user-modal" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+            <button type="button" id="close-new-user-modal" aria-label="Cerrar" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
         </div>
         <form id="new-user-form" class="px-7 py-5 space-y-4">
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Usuario <span class="text-red-500">*</span></label>
+                    <label for="nu-username" class="block text-sm font-semibold mb-1">Usuario <span class="text-red-500">*</span></label>
                     <input type="text" id="nu-username" class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="sin espacios" required autocomplete="off">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Contraseña <span class="text-red-500">*</span></label>
+                    <label for="nu-password" class="block text-sm font-semibold mb-1">Contraseña <span class="text-red-500">*</span></label>
                     <input type="password" id="nu-password" class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="mín. 6 caracteres" required autocomplete="new-password">
                 </div>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Nombre completo <span class="text-red-500">*</span></label>
-                <input type="text" id="nu-nombre" class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="Nombre y apellido" required>
+                <label for="nu-nombre" class="block text-sm font-semibold mb-1">Nombre completo <span class="text-red-500">*</span></label>
+                <input type="text" id="nu-nombre" autocomplete="off" class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="Nombre y apellido" required>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Email <span class="text-red-500">*</span></label>
-                <input type="email" id="nu-email" class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="correo@ejemplo.com" required>
+                <label for="nu-email" class="block text-sm font-semibold mb-1">Email <span class="text-red-500">*</span></label>
+                <input type="email" id="nu-email" autocomplete="off" class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500" placeholder="correo@ejemplo.com" required>
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Rol</label>
+                    <label for="nu-rol" class="block text-sm font-semibold mb-1">Rol</label>
                     <select id="nu-rol" class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
                         <option value="cliente">Cliente</option>
                         <option value="tecnico">Técnico</option>
@@ -145,7 +150,7 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Tipo</label>
+                    <label for="nu-tipo" class="block text-sm font-semibold mb-1">Tipo</label>
                     <select id="nu-tipo" class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
                         <option value="persona">Persona</option>
                         <option value="empresa">Empresa</option>
@@ -184,7 +189,7 @@
     <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg mx-4 max-h-[92vh] overflow-y-auto">
         <div class="sticky top-0 bg-white px-8 pt-6 pb-4 border-b flex justify-between items-center z-10">
             <h3 class="text-xl font-bold text-gray-800">Editar Usuario</h3>
-            <button type="button" id="close-user-modal" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+            <button type="button" id="close-user-modal" aria-label="Cerrar" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
         </div>
 
         <div class="px-8 pb-8 pt-4 space-y-6">
@@ -202,20 +207,20 @@
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Datos del perfil</p>
                 <input type="hidden" id="user-edit-id">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Nombre completo</label>
-                    <input type="text" id="user-edit-nombre"
+                    <label for="user-edit-nombre" class="block text-sm font-semibold mb-1">Nombre completo</label>
+                    <input type="text" id="user-edit-nombre" autocomplete="off"
                         class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
                         placeholder="Nombre y apellido">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Email</label>
-                    <input type="email" id="user-edit-email"
+                    <label for="user-edit-email" class="block text-sm font-semibold mb-1">Email</label>
+                    <input type="email" id="user-edit-email" autocomplete="off"
                         class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
                         placeholder="correo@ejemplo.com">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Teléfono <span class="text-xs text-gray-400 font-normal">(opcional)</span></label>
-                    <input type="tel" id="user-edit-telefono"
+                    <label for="user-edit-telefono" class="block text-sm font-semibold mb-1">Teléfono <span class="text-xs text-gray-400 font-normal">(opcional)</span></label>
+                    <input type="tel" id="user-edit-telefono" autocomplete="off"
                         class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
                         placeholder="+54 11 1234-5678">
                 </div>
@@ -248,7 +253,7 @@
             <form id="user-edit-form">
                 <div class="space-y-3">
                     <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Rol del sistema</p>
-                    <div class="grid grid-cols-3 gap-2" id="rol-selector">
+                    <div class="grid grid-cols-3 gap-2" id="rol-selector" role="radiogroup" aria-label="Rol del sistema" aria-describedby="rol-description">
                         <label class="flex flex-col items-center gap-1 p-3 border-2 rounded-lg cursor-pointer transition hover:border-blue-400 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
                             <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                             <span class="text-xs font-semibold">Cliente</span>
@@ -277,7 +282,7 @@
                         </div>
                         <button type="button" id="toggle-activo-btn"
                             class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
-                            role="switch" aria-checked="true">
+                            role="switch" aria-checked="true" aria-label="Estado de la cuenta" aria-describedby="activo-sublabel">
                             <span id="toggle-activo-knob" class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform translate-x-6"></span>
                         </button>
                     </div>
@@ -298,23 +303,23 @@
     <div class="bg-white rounded-xl shadow-2xl p-8 w-full max-w-lg mx-4">
         <div class="flex justify-between items-center mb-6">
             <h3 id="product-form-title" class="text-xl font-bold text-gray-800">Nuevo Producto</h3>
-            <button type="button" id="close-product-modal" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+            <button type="button" id="close-product-modal" aria-label="Cerrar" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
         </div>
         <form id="product-form" class="space-y-4">
             <input type="hidden" id="product-form-id">
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Marca</label>
+                    <label for="product-form-marca" class="block text-sm font-semibold mb-1">Marca</label>
                     <input type="text" id="product-form-marca" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required placeholder="Ej: ASUS, Samsung">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Modelo</label>
+                    <label for="product-form-modelo" class="block text-sm font-semibold mb-1">Modelo</label>
                     <input type="text" id="product-form-modelo" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required placeholder="Ej: X515, Galaxy S24">
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Categoría</label>
+                    <label for="product-form-categoria" class="block text-sm font-semibold mb-1">Categoría</label>
                     <input type="text" id="product-form-categoria" list="categoria-list" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required placeholder="Ej: Notebooks">
                     <datalist id="categoria-list">
                         <option value="Notebooks">
@@ -329,12 +334,12 @@
                     </datalist>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Garantía (meses)</label>
-                    <input type="number" id="product-form-garantia" min="1" max="120" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required value="12">
+                    <label for="product-form-garantia" class="block text-sm font-semibold mb-1">Garantía (meses)</label>
+                    <input type="number" id="product-form-garantia" inputmode="numeric" min="1" max="120" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required value="12">
                 </div>
             </div>
             <div>
-                <label class="block text-sm font-semibold mb-1">Número de Parte <span class="text-gray-400 font-normal">(opcional)</span></label>
+                <label for="product-form-nroparte" class="block text-sm font-semibold mb-1">Número de Parte <span class="text-gray-400 font-normal">(opcional)</span></label>
                 <input type="text" id="product-form-nroparte" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono" placeholder="SKU o código interno">
             </div>
             <div class="flex gap-3 pt-2">
@@ -349,21 +354,21 @@
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-lg font-bold text-gray-800">Reponer Stock</h3>
-                <button type="button" id="close-reposicion-modal" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+                <button type="button" id="close-reposicion-modal" aria-label="Cerrar" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
             </div>
             <div class="space-y-4">
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Repuesto</label>
+                    <label for="reposicion-part-id" class="block text-sm font-semibold mb-1">Repuesto</label>
                     <select id="reposicion-part-id" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-rose-500 outline-none"></select>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Cantidad a ingresar</label>
-                    <input type="number" id="reposicion-cantidad" min="1" value="1"
+                    <label for="reposicion-cantidad" class="block text-sm font-semibold mb-1">Cantidad a ingresar</label>
+                    <input type="number" id="reposicion-cantidad" inputmode="numeric" min="1" value="1"
                         class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-rose-500 outline-none">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold mb-1">Nota (opcional)</label>
-                    <input type="text" id="reposicion-nota" placeholder="Ej: Compra factura #1234"
+                    <label for="reposicion-nota" class="block text-sm font-semibold mb-1">Nota (opcional)</label>
+                    <input type="text" id="reposicion-nota" autocomplete="off" placeholder="Ej: Compra factura #1234"
                         class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-rose-500 outline-none">
                 </div>
             </div>

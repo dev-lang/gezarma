@@ -10,7 +10,7 @@ def ticket_completo(client, admin, make_user, make_ticket):
     cli, _ = make_user()
     t = make_ticket(cli, serie="DOC-123")
     client.post(f"/budget/tickets/{t['id']}/presupuesto", headers=admin, json={
-        "items": [{"descripcion": "Cambio de pantalla", "cantidad": 1, "costo_interno": 999, "precio_cliente": 150000}]})
+        "items": [{"descripcion": "Cambio de pantalla", "cantidad": 1, "costo_interno": 7777.77, "precio_cliente": 150000}]})
     return cli, t
 
 
@@ -43,7 +43,7 @@ def test_etiqueta_mide_62x29(client, admin, ticket_completo):
 def test_presupuesto_muestra_precio_y_nunca_costo(client, admin, ticket_completo):
     _, t = ticket_completo
     texto = _texto(_pdf(client.get(f"/tickets/{t['id']}/documentos/presupuesto", headers=admin)))
-    assert "150.000,00" in texto and "999" not in texto
+    assert "150.000,00" in texto and "7.777,77" not in texto and "7777.77" not in texto
 
 
 def test_modo_navegador_devuelve_html_que_se_imprime(client, admin, ticket_completo):

@@ -83,9 +83,8 @@ const Ajustes = (() => {
         if (archivo.size > 2 * 1024 * 1024) { toast.error('El logo puede pesar hasta 2 MB.'); return; }
         const form = new FormData();
         form.append('archivo', archivo);
-        const res = await fetch('/config/logo', { method: 'PUT', headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }, body: form });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) { toast.error(data.detail || 'No se pudo subir el logo.'); return; }
+        try { await api.fetchAutenticado('config/logo', { method: 'PUT', body: form, siFalla: 'No se pudo subir el logo.' }); }
+        catch (e) { toast.error(e.message); return; }
         await window.Barra?.marca();
         render();
         toast.success('Logo actualizado.');
@@ -295,14 +294,13 @@ const Ajustes = (() => {
         document.querySelectorAll('#ajustes-form [data-marca-error]').forEach(e => e.classList.add('hidden'));
         const cambios = valores();
         if (!Object.keys(cambios).length) { toast.info('No hay cambios para guardar.'); return; }
-        const token = localStorage.getItem('token');
-        const res = await fetch('/config/ajustes', {
-            method: 'PUT', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-            body: JSON.stringify(cambios),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-            const errores = data.detail?.errores || {};
+        let data;
+        try {
+            const res = await api.fetchAutenticado('config/ajustes', {
+                method: 'PUT', body: JSON.stringify(cambios), siFalla: 'No se pudieron guardar los ajustes.' });
+            data = await res.json();
+        } catch (err) {
+            const errores = err.detail?.errores || {};   // el error de cada campo, si el servidor los mandó
             let primero = null;
             Object.entries(errores).forEach(([clave, msg]) => {
                 const e = document.querySelector(`[data-clave="${clave}"] .aj-error`);
@@ -316,7 +314,7 @@ const Ajustes = (() => {
             });
             primero?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             primero?.querySelector('input, select, textarea')?.focus({ preventScroll: true });
-            toast.error(data.detail?.mensaje || (typeof data.detail === 'string' ? data.detail : 'No se pudieron guardar los ajustes.'));
+            toast.error(err.detail?.mensaje || err.message);
             return;
         }
         _items = data;

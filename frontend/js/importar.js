@@ -24,12 +24,10 @@ const Importar = (() => {
     };
     let _div = null, _archivo = null, _tipo = null, _alTerminar = null;
 
-    const cabeceras = () => ({ 'Authorization': `Bearer ${localStorage.getItem('token')}`, 'Accept-Language': I18N.codigo });
-
     async function descargar(conDatos, formato) {
         try {
-            const res = await fetch(`/importar/${_tipo}/plantilla?formato=${formato}${conDatos ? '&con_datos=true' : ''}`, { headers: cabeceras() });
-            if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || I18N.t('No se pudo descargar.'));
+            const res = await api.fetchAutenticado(`importar/${_tipo}/plantilla?formato=${formato}${conDatos ? '&con_datos=true' : ''}`, {
+                siFalla: 'No se pudo descargar.' });
             const url = URL.createObjectURL(await res.blob());
             const a = Object.assign(document.createElement('a'), { href: url, download: `${_tipo}${conDatos ? '' : '-plantilla'}.${formato}` });
             document.body.appendChild(a); a.click(); a.remove();
@@ -41,10 +39,9 @@ const Importar = (() => {
         const fd = new FormData();
         fd.append('archivo', _archivo);
         fd.append('actualizar', _div.querySelector('[data-actualizar]').checked ? 'true' : 'false');
-        const res = await fetch(`/importar/${_tipo}${previa ? '/vista-previa' : ''}`, { method: 'POST', headers: cabeceras(), body: fd });
-        const datos = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(typeof datos.detail === 'string' ? datos.detail : I18N.t('No se pudo leer el archivo.'));
-        return datos;
+        const res = await api.fetchAutenticado(`importar/${_tipo}${previa ? '/vista-previa' : ''}`, {
+            method: 'POST', body: fd, siFalla: 'No se pudo leer el archivo.' });
+        return res.json();
     }
 
     const valor = v => (v === null || v === undefined || v === '') ? '—' : esc(String(v));

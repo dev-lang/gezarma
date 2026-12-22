@@ -36,13 +36,7 @@ const Documentos = (() => {
         const w = window.open('', '_blank');
         if (w) w.document.write(`<p style="font-family:sans-serif;color:#6b7280;padding:24px">${esc(I18N.t('Generando documento…'))}</p>`);
         try {
-            const res = await fetch(ruta, {
-                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}`, 'Accept-Language': I18N.codigo },
-            });
-            if (!res.ok) {
-                const d = await res.json().catch(() => ({}));
-                throw new Error(d.detail || 'No se pudo generar el documento.');
-            }
+            const res = await api.fetchAutenticado(ruta, { siFalla: 'No se pudo generar el documento.' });
             const url = URL.createObjectURL(await res.blob());
             if (w) w.location.href = url; else window.open(url, '_blank');
             setTimeout(() => URL.revokeObjectURL(url), 120000);

@@ -32,14 +32,42 @@ const ui = {
 
     // ── Section / partial loading ──────────────────────────────────────────
 
+    _partials: new Map(),   // nombre → HTML; dura hasta recargar la página
+
     async loadPartial(name) {
+        if (this._partials.has(name)) return this._partials.get(name);
         const res = await fetch(`/partials/${name}.html`);
         // Sin esto, un 404/500 se inyectaba como si fuera la pantalla
         if (!res.ok) throw new Error(`No se pudo cargar la pantalla (${res.status})`);
-        return res.text();
+        const html = await res.text();
+        this._partials.set(name, html);
+        return html;
+    },
+
+    // ── Listas de los selects del detalle (repuestos, etiquetas, técnicos) ──
+    // Se guardan un minuto para no bajarlas de nuevo en cada ticket.
+
+    _listas: new Map(),   // clave → { hasta, promesa }
+
+    _lista60s(clave, pedir) {
+        const previa = this._listas.get(clave);
+        if (previa && Date.now() < previa.hasta) return previa.promesa;
+        const nueva = { hasta: Date.now() + 60000, promesa: pedir() };
+        this._listas.set(clave, nueva);
+        // Si falla no queda guardada: la próxima vez se vuelve a pedir
+        nueva.promesa.catch(() => { if (this._listas.get(clave) === nueva) this._listas.delete(clave); });
+        return nueva.promesa;
+    },
+
+    /** Olvida las listas guardadas (sin nombre, todas). */
+    olvidarListas(clave) {
+        if (clave) this._listas.delete(clave); else this._listas.clear();
     },
 
     async showSection(name) {
+        // Fuera del panel, la lista y los tickets se editan repuestos, etiquetas y usuarios (Administración…)
+        if (!['dashboard', 'tickets', 'detail'].includes(this._seccion)) this.olvidarListas();
+        this._seccion = name;
         if (name !== 'detail') this.currentTicketId = null;
         window.Nav?.saliendo(name);   // las cargas pendientes del detalle se descartan
         // Al salir de la sección Tickets (salvo a un ticket) la dirección #lista se va: Atrás vuelve a la lista
@@ -417,7 +445,7 @@ const ui = {
     // ── Detail: load tags into ef-add-tag ────────────────────────────────────
     async loadTagsIntoDetail() {
         try {
-            const tags = await api.getTags();
+            const tags = await this._lista60s('etiquetas', () => api.getTags());
             const sel  = document.getElementById('ef-add-tag');
             if (sel) {
                 sel.innerHTML = '<option value="">Agregar etiqueta...</option>' +
@@ -429,7 +457,10 @@ const ui = {
     // ── Ticket detail ──────────────────────────────────────────────────────
 
     async showTicketDetail(ticket) {
+        // El stock cambia al agregar repuestos o aprobar un presupuesto: siempre el actual
+        this.olvidarListas('repuestos');
         this.currentTicketId = ticket.id;
+        this._ticketCache = { [ticket.id]: ticket };   // «Editar campos» parte de estos valores (sin esto abría vacío)
         await this.showSection('detail');
         if (this.currentTicketId !== ticket.id) return;   // se abrió otro mientras cargaba
 
@@ -595,7 +626,11 @@ const ui = {
             else this.loadAdminPlantillas();
             // Load dynamic estados for the status select
             if (this._estadosCache.length) this._rebuildStatusSelect(this._estadosCache);
-            else this.loadAdminEstados();
+            else this.loadAdminEstados().then(() => {
+                // El estado del ticket puede no estar entre las opciones de fábrica: se elige al llegar la lista
+                const sel = document.getElementById('update-status');
+                if (sel && this.currentTicketId === ticket.id) sel.value = mgmtCard.dataset.origEstado;
+            });
             // Show edit description button for tech/admin
             document.getElementById('edit-description-btn')?.classList.remove('hidden');
             document.getElementById('update-status').value    = ticket.estado;
@@ -604,12 +639,12 @@ const ui = {
             // ── Store original values for dirty-checking on save ──────────────
             mgmtCard.dataset.origEstado  = ticket.estado;
             mgmtCard.dataset.origTecnico = ticket.tecnico_asignado ?? '';
-            await this.loadPartsSelect();
+            this.loadPartsSelect();   // sin esperar: los comentarios y el historial no dependen de los selects
             this.toggleShippingFields(null);   // se muestra al elegir "Enviado al cliente" (gestion.js)
             const techContainer = document.getElementById('assign-tech-container');
             if (user.role === 'administrador') {
                 techContainer.classList.remove('hidden');
-                await this.loadTecnicosSelect(ticket.tecnico_asignado);
+                this.loadTecnicosSelect(ticket.tecnico_asignado);
             } else {
                 techContainer.classList.add('hidden');
             }
@@ -640,6 +675,14 @@ const ui = {
 
     // ── Comments / History / Attachments ───────────────────────────────────
 
+    /** Una lista del detalle que no se pudo cargar: mensaje y botón para volver a pedirla. */
+    _errorLista(listaId, ticketId, titulo, reintentar) {
+        const el = document.getElementById(listaId);
+        if (!el || this.currentTicketId != ticketId) return;
+        el.innerHTML = components.vacio({ icono: 'alerta', titulo, chico: true, acciones: [{ texto: 'Reintentar' }] });
+        el.querySelector('button').addEventListener('click', () => { skeleton.list(listaId, 2); reintentar(); });
+    },
+
     async loadComments(ticketId) {
         try {
             const comments = await api.getComments(ticketId);
@@ -647,7 +690,10 @@ const ui = {
             document.getElementById('comment-list').innerHTML = comments.length
                 ? comments.map(components.comment).join('')
                 : components.commentEmptyState();
-        } catch (err) { console.error(err); }
+        } catch (err) {
+            console.error(err);
+            this._errorLista('comment-list', ticketId, 'No se pudieron cargar los comentarios.', () => this.loadComments(ticketId));
+        }
     },
 
     async loadHistory(ticketId) {
@@ -657,7 +703,10 @@ const ui = {
             document.getElementById('history-list').innerHTML = history.length
                 ? history.map(components.historyEntry).join('')
                 : '<p class="text-gray-400 italic text-sm py-4">Sin cambios registrados.</p>';
-        } catch (err) { console.error(err); }
+        } catch (err) {
+            console.error(err);
+            this._errorLista('history-list', ticketId, 'No se pudo cargar el historial.', () => this.loadHistory(ticketId));
+        }
     },
 
     async loadAttachments(ticketId) {
@@ -712,14 +761,17 @@ const ui = {
                 const pct   = Math.min(100, (used / limit) * 100);
                 const labelEl = document.getElementById('attachment-storage-label');
                 const fillEl  = document.getElementById('attachment-storage-fill');
-                if (labelEl) labelEl.textContent = `${used.toFixed(2)} / ${limit} MB`;
+                if (labelEl) labelEl.textContent = `${used.toLocaleString(I18N.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / ${limit.toLocaleString(I18N.locale)} MB`;
                 if (fillEl) {
                     fillEl.style.width = pct + '%';
                     fillEl.className = 'h-1.5 rounded-full transition-all ' +
                         (pct > 80 ? 'bg-red-500' : pct > 50 ? 'bg-yellow-500' : 'bg-blue-500');
                 }
             }
-        } catch (err) { console.error('loadAttachments:', err); }
+        } catch (err) {
+            console.error('loadAttachments:', err);
+            this._errorLista('attachment-list', ticketId, 'No se pudieron cargar los archivos adjuntos.', () => this.loadAttachments(ticketId));
+        }
     },
 
     switchTab(tab) {
@@ -749,16 +801,20 @@ const ui = {
     },
 
     async loadPartsSelect() {
+        // Se toman antes de esperar: si la pantalla se redibujó, una respuesta vieja no pisa a la nueva
+        const partSelect = document.getElementById('update-part');
+        const tagSelects = ['update-tags', 'ef-add-tag'].map(id => document.getElementById(id));
         try {
-            const [parts, tags] = await Promise.all([api.request('/parts/'), api.getTags()]);
-            const partSelect = document.getElementById('update-part');
+            const [parts, tags] = await Promise.all([
+                this._lista60s('repuestos', () => api.getParts()),
+                this._lista60s('etiquetas', () => api.getTags()),
+            ]);
             if (partSelect) {
                 partSelect.innerHTML = '<option value="">Ninguno / Sin repuestos</option>'
                     + parts.map(p => `<option value="${p.id}" ${p.stock <= 0 ? 'disabled' : ''}>${esc(p.nombre)} (${p.stock} disp.)</option>`).join('');
             }
             // Populate both tag selects from the same source
-            ['update-tags', 'ef-add-tag'].forEach(selId => {
-                const sel = document.getElementById(selId);
+            tagSelects.forEach(sel => {
                 if (!sel) return;
                 sel.innerHTML = '<option value="">Elegí una etiqueta...</option>'
                     + tags.map(t => `<option value="${esc(t.nombre)}" style="color:${colorSeguro(t.color)}">${esc(t.nombre)}</option>`).join('');
@@ -767,9 +823,9 @@ const ui = {
     },
 
     async loadTecnicosSelect(currentId) {
+        const select = document.getElementById('assign-tech');
         try {
-            const techs = await api.getTecnicos();
-            const select = document.getElementById('assign-tech');
+            const techs = await this._lista60s('tecnicos', () => api.getTecnicos());
             if (!select) return;
             select.innerHTML = '<option value="">Sin asignar</option>'
                 + techs.map(t => `<option value="${t.id}" ${t.id === currentId ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('');
@@ -856,6 +912,7 @@ const ui = {
         const label = document.getElementById('activo-label');
         const sub   = document.getElementById('activo-sublabel');
         if (!btn) return;
+        btn.setAttribute('aria-checked', String(!!this._userEditActivo));
         if (this._userEditActivo) {
             btn.className  = 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors bg-green-500';
             knob.className = 'inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform translate-x-6';
@@ -1105,7 +1162,7 @@ const ui = {
                 <svg class="w-12 h-12 mx-auto mb-3 text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                 </svg>
-                <p class="font-semibold">Sin resultados para "${this._searchQuery}"</p>
+                <p class="font-semibold">Sin resultados para "${esc(this._searchQuery)}"</p>
                 <p class="text-sm mt-1">Probá con otro término o eliminá el filtro de estado.</p>
                </div>`;
     },
@@ -1553,10 +1610,14 @@ const ui = {
 
     async loadAdvancedStats() {
         try {
-            const stats = await api.request('/tickets/stats/dashboard');
+            const [stats, estados] = await Promise.all([
+                api.request('/tickets/stats/dashboard'),
+                this._estadosCache.length ? this._estadosCache : api.getEstadosConfig().catch(() => []),
+            ]);
             if (!stats) return;
+            if (!this._estadosCache.length) this._estadosCache = estados;
             const promedio = document.getElementById('avg-repair-time');
-            promedio.innerText = stats.cerrados ? `${stats.tiempo_promedio_reparacion_horas}h` : '—';
+            promedio.innerText = stats.cerrados ? `${Number(stats.tiempo_promedio_reparacion_horas).toLocaleString(I18N.locale)}h` : '—';
             promedio.nextElementSibling.innerText = stats.cerrados ? 'Tiempo prom. reparación' : 'Todavía no hay reparaciones cerradas';
             // Sin datos: un mensaje en lugar del gráfico vacío
             const vacio = (id, texto) => {
@@ -1575,6 +1636,8 @@ const ui = {
             const leyenda = { position: 'right', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 7, boxHeight: 7, padding: 8, font: { size: 11 },
                 generateLabels: ch => Chart.overrides.doughnut.plugins.legend.labels.generateLabels(ch).map(l => ({ ...l, text: corto(l.text, 15) })) } };
 
+            // Los colores son los de Administración → Estados; estos quedan de respaldo
+            const colorEstado = Object.fromEntries(this._estadosCache.map(e => [e.valor, e.color]));
             const stateColors = {
                 'Nuevo': '#3b82f6', 'En revisión': '#f59e0b', 'Aprobado para RMA': '#10b981',
                 'Equipo recibido': '#6366f1', 'En diagnóstico': '#06b6d4', 'En reparación': '#8b5cf6',
@@ -1583,7 +1646,7 @@ const ui = {
             };
             const stateLabels = Object.keys(stats.tickets_por_estado);
             const stateData   = Object.values(stats.tickets_por_estado);
-            const stateBgs    = stateLabels.map(l => stateColors[l] || '#94a3b8');
+            const stateBgs    = stateLabels.map(l => colorEstado[l] || stateColors[l] || '#94a3b8');
             if (!stateData.length) vacio('chart-states', 'Todavía no hay tickets');
             else {
             window.myChart1 = new Chart(document.getElementById('chart-states').getContext('2d'), {
@@ -1599,7 +1662,7 @@ const ui = {
             else {
             window.myChart2 = new Chart(document.getElementById('chart-products').getContext('2d'), {
                 type: 'bar',
-                data: { labels: Object.keys(stats.fallas_por_producto), datasets: [{ label: I18N.tr('Fallas'), data: Object.values(stats.fallas_por_producto), backgroundColor: '#3b82f6', borderRadius: 4, maxBarThickness: 18 }] },
+                data: { labels: Object.keys(stats.fallas_por_producto).map(l => l === 'Otros' ? I18N.tr('Otros') : l), datasets: [{ label: I18N.tr('Fallas'), data: Object.values(stats.fallas_por_producto), backgroundColor: '#3b82f6', borderRadius: 4, maxBarThickness: 18 }] },
                 options: { ...opts, indexAxis: 'y', plugins: { legend: { display: false } },
                     scales: { y: { grid: { display: false }, ticks: { font: { size: 11 }, callback(v) { return corto(this.getLabelForValue(v)); } } },
                               x: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: 'rgba(148,163,184,.2)' } } } },

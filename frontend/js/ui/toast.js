@@ -44,7 +44,7 @@ const toast = (() => {
         if (accion) {
             el.querySelector('[data-accion]').addEventListener('click', async () => {
                 el.remove();
-                try { await accion.hacer(); toast.info('Se deshizo el cambio.'); }
+                try { await accion.hacer(); if (accion.confirma) toast.info(accion.confirma); }
                 catch (err) { toast.error(err.message || 'No se pudo deshacer.'); }
             }, { once: true });
         }
@@ -69,6 +69,8 @@ const toast = (() => {
         info:    (msg) => show(msg, 'info'),
         warning: (msg) => show(msg, 'warning'),
         /** Acción reversible: toast.deshacer('Etiqueta quitada.', () => api.addTag(...)) */
-        deshacer: (msg, hacer) => show(msg, 'success', { texto: 'Deshacer', hacer }),
+        deshacer: (msg, hacer) => show(msg, 'success', { texto: 'Deshacer', hacer, confirma: 'Se deshizo el cambio.' }),
+        /** Aviso con un botón propio: toast.accion('Ticket creado.', 'Abrir', () => app.viewTicket(id)) */
+        accion: (msg, texto, hacer) => show(msg, 'success', { texto, hacer }),
     };
 })();

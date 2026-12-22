@@ -4,19 +4,23 @@
  * Una columna por estado activo (en el orden configurado en Administración →
  * Estados). Arrastrar una tarjeta a otra columna cambia el estado con el mismo
  * endpoint que el detalle del ticket (historial, avisos y mails incluidos).
+ * Los estados finales piden confirmación, y los que necesitan datos (transporte,
+ * envío al fabricante) no se cambian desde acá: se ofrece abrir el ticket.
  * Las columnas de estados finales (Cerrado, Cancelado…) muestran solo los más
  * recientes para no llenar el tablero.
  */
 const Kanban = (() => {
     const MAX_FINALES = 10;
+    const ENVIADO = 'Enviado al cliente', EXTERNO = 'En servicio técnico oficial';
     let _tickets = [];
     let _estados = [];
     let _arrastrado = null;
 
     function tarjeta(t) {
         return `
-        <div class="kanban-card bg-white rounded-lg border border-gray-200 shadow-sm p-3 cursor-grab active:cursor-grabbing hover:border-blue-300 transition"
-             draggable="true" data-id="${t.id}">
+        <div class="kanban-card bg-white rounded-lg border border-gray-200 shadow-sm p-3 cursor-grab active:cursor-grabbing hover:border-blue-300 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+             draggable="true" data-id="${t.id}" tabindex="0" role="button"
+             aria-label="${esc(`${I18N.t('Abrir el ticket {0}', t.numero_rma)}: ${t.producto}`)}">
             <div class="flex items-start justify-between gap-2">
                 <span class="font-bold text-blue-600 text-sm">#${t.id}</span>
                 ${components.priorityBadge(t.prioridad)}
@@ -67,7 +71,12 @@ const Kanban = (() => {
                 setTimeout(() => card.classList.add('opacity-40'), 0);
             });
             card.addEventListener('dragend', () => { card.classList.remove('opacity-40'); _arrastrado = null; });
-            card.addEventListener('click', () => api.getTicket(parseInt(card.dataset.id)).then(t => ui.showTicketDetail(t)));
+            card.addEventListener('click', () => app.viewTicket(parseInt(card.dataset.id)));
+            card.addEventListener('keydown', e => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                if (!e.repeat) app.viewTicket(parseInt(card.dataset.id));
+            });
         });
         cont.querySelectorAll('.kanban-col').forEach(col => {
             const zona = col.querySelector('.kanban-drop');
@@ -84,9 +93,28 @@ const Kanban = (() => {
         });
     }
 
+    /** Lo que el detalle del ticket pregunta antes de cambiar el estado. true = se puede mover. */
+    async function permitido(id, estado) {
+        const cfg = _estados.find(e => e.valor === estado);
+        const nombre = I18N.t(cfg?.etiqueta || estado);
+        if (estado === ENVIADO || estado === EXTERNO) {
+            const abrir = await confirmDialog(I18N.t('El paso a «{0}» se hace desde el ticket', nombre),
+                estado === ENVIADO ? I18N.t('Hay que cargar el transporte y el número de tracking.')
+                    : I18N.t('Hay que completar los datos del envío al fabricante.'),
+                I18N.t('Abrir el ticket'), { peligro: false });
+            if (abrir) app.viewTicket(id);
+            return false;
+        }
+        if (!cfg?.es_final) return true;
+        return confirmDialog(I18N.t('¿Pasar el ticket a «{0}»?', nombre),
+            I18N.t('El ticket se cierra y, si está activado, se le avisa al cliente.'), I18N.t('Confirmar'), { peligro: false });
+    }
+
     async function mover(id, estado) {
-        const t = _tickets.find(x => x.id === id);
-        if (!t || t.estado === estado) return;
+        const buscar = () => _tickets.find(x => x.id === id && x.estado !== estado);
+        if (!buscar() || !await permitido(id, estado)) return;
+        const t = buscar();          // mientras se confirmaba, el tablero se pudo recargar
+        if (!t) return;
         const anterior = t.estado;
         t.estado = estado;           // se mueve ya; si el servidor lo rechaza, vuelve
         render();

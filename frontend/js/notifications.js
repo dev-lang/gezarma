@@ -1,10 +1,12 @@
 /**
  * notifications.js — In-app notification bell for GEZARMA.
- * Polls the server every 30s while logged in.
+ * Polls the server every 30s while logged in and the tab is visible;
+ * si el servidor falla, los reintentos se van espaciando.
  * Injected into the navbar next to the logout button.
  */
 
 const POLL_INTERVAL_MS = 30_000;
+const POLL_MAX_MS      = 300_000;   // tope de espera entre reintentos cuando falla
 const TIPO_ICONS = {
     comentario:    "mensaje",
     cambio_estado: "cambio",
@@ -15,6 +17,9 @@ const TIPO_ICONS = {
 };
 
 let _pollTimer     = null;
+let _pollNro       = 0;      // solo el último poll() pedido actualiza y se reprograma
+let _pollFallos    = 0;      // fallos seguidos
+let _activo        = false;  // entre init() y stop()
 let _showAll       = false;
 let _dropdownOpen  = false;
 let _bellBtn       = null;
@@ -24,22 +29,53 @@ let _marcarTimer   = null;
 export function init() {
     _injectBell();
     _bindEvents();
+    _activo = true;
+    document.addEventListener("visibilitychange", _alCambiarVisibilidad);
     poll();  // immediate first fetch
 }
 
 export function stop() {
-    if (_pollTimer) { clearTimeout(_pollTimer); _pollTimer = null; }
+    _activo = false;
+    _pollFallos = 0;
+    _pausar();
 }
 
 export async function poll() {
-    if (_pollTimer) clearTimeout(_pollTimer);
-    if (!window.auth?.isLoggedIn()) return;
+    _pausar();
+    // auth es un const global: no cuelga de window (con window.auth nunca sondeaba)
+    if (typeof auth === "undefined" || !auth.isLoggedIn()) return;
+    if (document.hidden) return;   // nadie mira: se retoma en visibilitychange
+    const nro = _pollNro;
     try {
         const { count } = await api.getUnreadCount();
+        if (nro !== _pollNro) return;
+        _pollFallos = 0;
         _updateBadge(count);
-        if (_dropdownOpen) await _loadDropdown();
-    } catch { /* silent */ }
-    _pollTimer = setTimeout(poll, POLL_INTERVAL_MS);
+        if (_dropdownOpen) await _loadDropdown({ silencioso: true });
+    } catch {
+        if (nro !== _pollNro) return;
+        _pollFallos++;
+    }
+    // Mientras se esperaba la respuesta pudo ocultarse la pestaña, cerrarse la
+    // sesión o pedirse otro poll(): en esos casos este no se reprograma.
+    if (nro === _pollNro) _pollTimer = setTimeout(poll, _espera());
+}
+
+/** Corta el próximo sondeo y descarta el que esté en vuelo. */
+function _pausar() {
+    _pollNro++;
+    if (_pollTimer) { clearTimeout(_pollTimer); _pollTimer = null; }
+}
+
+/** 30 s; con fallos seguidos 30 → 60 → 120 → 240 → 300 s. */
+function _espera() {
+    return Math.min(POLL_INTERVAL_MS * 2 ** Math.max(0, _pollFallos - 1), POLL_MAX_MS);
+}
+
+function _alCambiarVisibilidad() {
+    if (!_activo) return;
+    if (document.hidden) _pausar();
+    else poll();
 }
 
 /* ── Bell button ────────────────────────────────────────────────────────── */
@@ -110,10 +146,12 @@ function _bindEvents() {
     });
 }
 
-async function _loadDropdown() {
+/** silencioso: el refresco automático no muestra «Cargando...» ni mueve la lista. */
+async function _loadDropdown({ silencioso = false } = {}) {
     const list = document.getElementById("notif-list");
     if (!list) return;
-    list.innerHTML = `<p class="text-sm text-gray-400 text-center py-6">Cargando...</p>`;
+    const y = list.scrollTop;
+    if (!silencioso) list.innerHTML = `<p class="text-sm text-gray-400 text-center py-6">Cargando...</p>`;
     try {
         const items = await api.getNotifications(_showAll);
         if (!items.length) {
@@ -121,6 +159,7 @@ async function _loadDropdown() {
             return;
         }
         list.innerHTML = items.map(n => _renderItem(n)).join("");
+        if (silencioso) list.scrollTop = y;
 
         // Bind ticket navigation
         list.querySelectorAll(".notif-ticket-link").forEach(btn => {
@@ -166,7 +205,7 @@ async function _loadDropdown() {
             }, 2000);
         }
     } catch {
-        list.innerHTML = `<p class="text-sm text-red-400 text-center py-4">Error al cargar notificaciones</p>`;
+        if (!silencioso) list.innerHTML = `<p class="text-sm text-red-400 text-center py-4">Error al cargar notificaciones</p>`;
     }
 }
 

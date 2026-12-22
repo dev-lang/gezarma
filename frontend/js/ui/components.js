@@ -10,8 +10,14 @@ function garantiaTexto(meses) {
 /** Precio en pesos con formato argentino: $ 12.345,50 */
 const _ars = new Intl.NumberFormat(I18N.locale, { style: 'currency', currency: 'ARS' });
 function precioARS(n) { return _ars.format(+n || 0); }
+
+/** Número con decimales fijos en el formato del idioma elegido: 12,5 (es) / 12.5 (en) */
+function numero(n, decimales = 0) {
+    return (+n || 0).toLocaleString(I18N.locale, { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+}
 window.garantiaTexto = garantiaTexto;
 window.precioARS = precioARS;
+window.numero = numero;
 
 /**
  * components.js — Pure render functions for all UI elements.
@@ -387,7 +393,7 @@ const components = (() => {
         // Human-readable size
         const bytes = a.tamanio || 0;
         const sizeStr = bytes >= 1024 * 1024
-            ? (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+            ? numero(bytes / (1024 * 1024), 1) + ' MB'
             : bytes >= 1024
                 ? Math.round(bytes / 1024) + ' KB'
                 : bytes + ' B';

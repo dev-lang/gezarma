@@ -42,21 +42,63 @@ const api = {
         finally { _ocupado.soltar(boton); }
     },
 
-    async _request(endpoint, options = {}) {
+    // ── Camino común de todos los pedidos ─────────────────────────────────────
+    /** Cabeceras de la sesión: token (si hay) e idioma. Con `json`, también el Content-Type. */
+    cabeceras({ json = false } = {}) {
         const token = localStorage.getItem("token");
-        const headers = { "Content-Type": "application/json", "Accept-Language": window.I18N?.codigo || "es-AR",
-                          ...(options.headers || {}) };
-        if (token) headers["Authorization"] = `Bearer ${token}`;
-        const res = await fetch(this.baseUrl + endpoint.replace(/^\//, ""), { ...options, headers });
-        if (!res.ok) {
-            // Expired/invalid token or disabled account → back to login
-            if (res.status === 401 && token && typeof auth !== "undefined") {
-                auth.logout();
-            }
-            let msg = `Error ${res.status}`;
-            try { const d = await res.json(); msg = d.detail || msg; } catch {}
-            throw new Error(msg);
+        return {
+            ...(json ? { "Content-Type": "application/json" } : {}),
+            "Accept-Language": window.I18N?.codigo || "es-AR",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+        };
+    },
+
+    /**
+     * fetch que devuelve la respuesta ya validada o tira un Error con un texto para mostrar.
+     * El Error lleva además `status` y `detail` (lo que mandó el servidor, p. ej. los errores por campo).
+     *   - conSesion: false → un 401 no cierra la sesión (login).
+     *   - siFalla: texto cuando el servidor no explica el error (si no, "Error <status>").
+     */
+    async _fetch(url, { conSesion = true, siFalla = "", ...opts } = {}) {
+        const token = conSesion && localStorage.getItem("token");
+        const t = texto => window.I18N?.t(texto) ?? texto;
+        let res;
+        try {
+            res = await fetch(this.baseUrl + url.replace(/^\//, ""), opts);
+        } catch (e) {
+            if (e.name === "AbortError") throw e;   // lo canceló la pantalla, no es una falla de red
+            throw new Error(t("No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo."));
         }
+        if (res.ok) return res;
+        // Token vencido o inválido, o cuenta deshabilitada → de vuelta al login
+        if (res.status === 401 && token && typeof auth !== "undefined") auth.logout();
+        let detail = null;
+        try { detail = (await res.json())?.detail ?? null; } catch { /* no es JSON (p. ej. el 502 de un proxy) */ }
+        const msg = this._textoDetalle(detail) || (siFalla ? t(siFalla) : `Error ${res.status}`);
+        throw Object.assign(new Error(msg), { status: res.status, detail });
+    },
+
+    /** `detail` puede ser un texto, la lista de FastAPI (422) o { mensaje, errores: { campo: texto } }. */
+    _textoDetalle(d) {
+        if (!d || typeof d === "string") return d || "";
+        if (Array.isArray(d)) return d.filter(x => x?.msg).map(({ msg, loc }) =>
+            // Los mensajes propios ("Value error, …") ya se entienden solos; a los genéricos se les suma el campo
+            msg.startsWith("Value error, ") ? msg.slice(13) : `${loc?.at(-1) ?? ""}: ${msg}`.replace(/^: /, "")).join(" · ");
+        return d.errores ? Object.values(d.errores).join(" · ") : (d.mensaje || "");
+    },
+
+    /**
+     * Para lo que no pasa por request() (archivos, FormData, leer encabezados): suma las cabeceras
+     * de la sesión y devuelve el Response ya validado. Mismas opciones que fetch, más `siFalla`.
+     * Si el body es texto (JSON.stringify) agrega el Content-Type; con FormData lo pone el navegador.
+     */
+    async fetchAutenticado(url, opts = {}) {
+        const headers = { ...this.cabeceras({ json: typeof opts.body === "string" }), ...(opts.headers || {}) };
+        return this._fetch(url, { ...opts, headers });
+    },
+
+    async _request(endpoint, options = {}) {
+        const res = await this._fetch(endpoint, { ...options, headers: { ...this.cabeceras({ json: true }), ...(options.headers || {}) } });
         if (res.status === 204) return null;
         const ct = res.headers.get("content-type") || "";
         if (ct.includes("application/json")) return res.json();
@@ -64,16 +106,15 @@ const api = {
     },
 
     // ── Auth ──────────────────────────────────────────────────────────────────
-    login(username, password) {
-        const body = new URLSearchParams({ username, password });
-        return fetch(this.baseUrl + "login", {
-            method: "POST",
+    async login(username, password) {
+        const siFalla = "Error al iniciar sesión";
+        const res = await this._fetch("login", {
+            method: "POST", conSesion: false, siFalla,
             headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept-Language": window.I18N?.codigo || "es-AR" },
-            body,
-        }).then(async r => {
-            if (!r.ok) { const d = await r.json(); throw new Error(d.detail || "Error al iniciar sesión"); }
-            return r.json();
+            body: new URLSearchParams({ username, password }),
         });
+        // Un 200 que no es JSON tampoco es nuestro servidor (p. ej. la página de un proxy)
+        return res.json().catch(() => { throw new Error(window.I18N?.t(siFalla) ?? siFalla); });
     },
     register(data) { return this.request("register", { method: "POST", body: JSON.stringify(data) }); },
 
@@ -84,15 +125,7 @@ const api = {
     },
     /** Una página de la lista, con el total (encabezado X-Total-Count) para paginar. */
     async getTicketsPagina(params = {}) {
-        const token = localStorage.getItem("token");
-        const res = await fetch(`${this.baseUrl}tickets/?${new URLSearchParams(params)}`, {
-            headers: { "Authorization": `Bearer ${token}`, "Accept-Language": window.I18N?.codigo || "es-AR" } });
-        if (!res.ok) {
-            if (res.status === 401 && token && typeof auth !== "undefined") auth.logout();
-            let msg = `Error ${res.status}`;
-            try { msg = (await res.json()).detail || msg; } catch {}
-            throw new Error(msg);
-        }
+        const res = await this.fetchAutenticado(`tickets/?${new URLSearchParams(params)}`);
         return { items: await res.json(), total: +(res.headers.get("X-Total-Count") || 0) };
     },
     getTicket(id)       { return this.request(`tickets/${id}`); },
@@ -138,30 +171,17 @@ const api = {
     updateTicketPart(ticketId, partId, cantidad) { return this.request(`tickets/${ticketId}/parts/${partId}`, { method: "PATCH", body: JSON.stringify({ cantidad }) }); },
     removeTicketPart(ticketId, partId)   { return this.request(`tickets/${ticketId}/parts/${partId}`, { method: "DELETE" }); },
     getAttachments(ticketId) { return this.request(`tickets/${ticketId}/attachments`); },
-    uploadAttachment(ticketId, file) {
+    async uploadAttachment(ticketId, file) {
         const form = new FormData();
         form.append('file', file);
-        const token = localStorage.getItem('token');
-        return fetch(`${this.baseUrl}tickets/${ticketId}/attachments`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${token}` },
-            body: form,
-        }).then(async r => {
-            if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.detail || 'Error al subir archivo'); }
-            return r.json();
-        });
+        const res = await this.fetchAutenticado(`tickets/${ticketId}/attachments`, {
+            method: 'POST', body: form, siFalla: 'Error al subir archivo' });
+        return res.json();
     },
     // Downloads with the Authorization header (the token never goes in the URL)
     async downloadAttachment(ticketId, adjId, filename) {
-        const token = localStorage.getItem('token');
-        const res = await fetch(`${this.baseUrl}tickets/${ticketId}/attachments/${adjId}/download`, {
-            headers: { 'Authorization': `Bearer ${token}` },
-        });
-        if (!res.ok) {
-            if (res.status === 401 && typeof auth !== 'undefined') auth.logout();
-            const d = await res.json().catch(() => ({}));
-            throw new Error(d.detail || 'Error al descargar el archivo');
-        }
+        const res = await this.fetchAutenticado(`tickets/${ticketId}/attachments/${adjId}/download`, {
+            siFalla: 'Error al descargar el archivo' });
         const blob = await res.blob();
         const url  = URL.createObjectURL(blob);
         const link = Object.assign(document.createElement('a'), { href: url, download: filename || 'archivo' });
@@ -244,12 +264,8 @@ const api = {
 
     // ── Exports (Feature 2) ───────────────────────────────────────────────────
     async downloadExport(tipo, formato = "csv", filtros = {}) {
-        const token = localStorage.getItem("token");
-        const qs    = new URLSearchParams({ ...filtros, formato });
-        const res   = await fetch(`${this.baseUrl}export/${tipo}?${qs}`, {
-            headers: { "Authorization": `Bearer ${token}` }
-        });
-        if (!res.ok) throw new Error("Error al exportar");
+        const qs   = new URLSearchParams({ ...filtros, formato });
+        const res  = await this.fetchAutenticado(`export/${tipo}?${qs}`, { siFalla: "Error al exportar" });
         const blob = await res.blob();
         const ext  = formato === "xlsx" ? "xlsx" : "csv";
         const url  = URL.createObjectURL(blob);
