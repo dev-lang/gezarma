@@ -202,6 +202,12 @@ def _q_tickets(ctx):
             .outerjoin(Tec, Tec.id == T.tecnico_asignado).outerjoin(Cli, Cli.id == T.usuario_id))
 
 
+def _q_estados(ctx):
+    E = models.TicketStatusConfig
+    return select(E.id.label("id"), E.valor.label("valor"), E.etiqueta.label("etiqueta"), E.orden.label("orden"),
+                  E.es_final.label("es_final"), E.activo.label("activo"))
+
+
 def _q_historial(ctx):
     H, T = models.HistorialEstado, models.Ticket
     hasta = func.lead(H.fecha, type_=H.fecha.type).over(partition_by=H.ticket_id, order_by=(H.fecha, H.id))
@@ -277,6 +283,8 @@ TABLAS = [
     Tabla("historial_estados", "Finanzas y taller", "Cada estado por el que pasó un ticket y cuánto duró", "id",
           {"id": "int", "ticket_id": "int", "rma": "str", "estado_anterior": "str", "estado": "str", "desde": "dt",
            "hasta": "dt", "usuario_id": "int"}, _q_historial, [Calc("horas", "dec", _horas)]),
+    Tabla("estados", "Finanzas y taller", "Los estados de los tickets y cuáles son finales", "id",
+          {"id": "int", "valor": "str", "etiqueta": "str", "orden": "int", "es_final": "bool", "activo": "bool"}, _q_estados),
     Tabla("cotizaciones", "Finanzas y taller", "Dólar por día (BCRA o carga manual; días sin dato con el hábil anterior)",
           "fecha", {"fecha": "date", "valor": "dec", "dia_habil_con_dato": "bool"}, filas_py=_cotizaciones_diarias),
 ]

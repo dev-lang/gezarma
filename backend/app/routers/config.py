@@ -79,7 +79,9 @@ def create_estado(s: schemas.StatusConfigCreate,
                   db: Session = Depends(database.get_db),
                   current_user: models.Usuario = Depends(
                       auth.check_role([models.UserRole.ADMINISTRADOR]))):
-    if db.query(models.TicketStatusConfig).filter_by(valor=s.valor).first():
+    s.valor = s.valor.strip()
+    # Sin distinguir mayúsculas: Power BI no distingue «Entregado» de «entregado»
+    if s.valor.casefold() in {v.casefold() for v, in db.query(models.TicketStatusConfig.valor).all()}:
         raise HTTPException(400, "Ya existe un estado con ese valor")
     obj = models.TicketStatusConfig(**s.model_dump())
     db.add(obj); db.commit(); db.refresh(obj)
@@ -87,6 +89,13 @@ def create_estado(s: schemas.StatusConfigCreate,
 
 # Estados que usa el propio sistema (alta, retiro, envío, cierre, encuesta…)
 ESTADOS_DEL_SISTEMA = {e.value for e in models.TicketStatus}
+
+
+def _en_el_historial(db: Session, valor: str) -> bool:
+    """Algún ticket pasó por ese estado. Si se borrara, no se sabría si era final y cambiarían
+    los números de los meses pasados."""
+    H = models.HistorialEstado
+    return db.query(H.id).filter((H.estado_anterior == valor) | (H.estado_nuevo == valor)).first() is not None
 
 
 @router.patch("/estados/{sid}", response_model=schemas.StatusConfig)
@@ -105,6 +114,8 @@ def update_estado(sid: int, s: schemas.StatusConfigCreate,
             raise HTTPException(400, "El valor de un estado del sistema no se puede cambiar (sí su etiqueta, color y orden)")
         if db.query(models.Ticket).filter(models.Ticket.estado == obj.valor).first():
             raise HTTPException(400, f"Hay tickets con el estado '{obj.etiqueta}': no se puede cambiar su valor")
+        if _en_el_historial(db, obj.valor):
+            raise HTTPException(400, f"El estado '{obj.etiqueta}' figura en el historial: no se puede cambiar su valor (sí su etiqueta)")
         if db.query(models.TicketStatusConfig).filter(models.TicketStatusConfig.valor == s.valor,
                                                       models.TicketStatusConfig.id != sid).first():
             raise HTTPException(400, "Ya existe un estado con ese valor")
@@ -136,6 +147,8 @@ def delete_estado(sid: int, db: Session = Depends(database.get_db),
     in_use = db.query(models.Ticket).filter(models.Ticket.estado == obj.valor).first()
     if in_use:
         raise HTTPException(400, f"No se puede eliminar: hay tickets con el estado '{obj.etiqueta}'")
+    if _en_el_historial(db, obj.valor):
+        raise HTTPException(400, f"El estado '{obj.etiqueta}' ya se usó y figura en el historial: desactivalo en lugar de borrarlo")
     db.delete(obj); db.commit()
 
 # ── System Config (rate limit + general settings) ─────────────────────────────

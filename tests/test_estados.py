@@ -36,6 +36,8 @@ def estado(client, admin):
     db = database.SessionLocal()
     for i in creados:
         e = db.get(models.TicketStatusConfig, i)
+        if not e:
+            continue
         db.query(models.Ticket).filter_by(estado=e.valor).update({"estado": "Cerrado"})
         db.delete(e)
     db.commit()
@@ -120,3 +122,37 @@ def test_al_reasignar_se_entera_cada_tecnico_una_vez(client, admin, make_user, m
     assert len(avisos(b_h)) == 1 and len(avisos(a_h)) == 3
     asignar(admin, None)
     assert "sin técnico" in avisos(a_h)[0]["mensaje"]
+
+
+def test_un_estado_que_figura_en_el_historial_no_se_borra_ni_cambia_de_valor(client, admin, estado, make_user, make_ticket):
+    h, _ = make_user()
+    estado.crear("Entregado", final=True)
+    estado.crear("Nunca usado")
+    t = make_ticket(h)
+    _pasar(client, admin, t, "Entregado")
+    _pasar(client, admin, t, "Cerrado")                      # hoy no hay ningún ticket en «Entregado»
+    e = estado.de("Entregado")
+    cuerpo = {k: e[k] for k in ("valor", "etiqueta", "color", "orden", "es_final", "activo")}
+    r = client.delete(f"/config/estados/{e['id']}", headers=admin)
+    assert r.status_code == 400 and "desactivalo" in r.json()["detail"].lower()
+    r = client.patch(f"/config/estados/{e['id']}", headers=admin, json={**cuerpo, "valor": "Retirado"})
+    assert r.status_code == 400 and "historial" in r.json()["detail"]
+    assert client.patch(f"/config/estados/{e['id']}", headers=admin, json={**cuerpo, "etiqueta": "Se lo llevó"}).status_code == 200
+    n = estado.de("Nunca usado")
+    assert client.delete(f"/config/estados/{n['id']}", headers=admin).status_code == 204
+
+
+def test_no_hay_dos_estados_que_solo_cambian_en_mayusculas(client, admin, estado):
+    estado.crear("Entregado")
+    r = client.post("/config/estados", headers=admin, json={"valor": " ENTREGADO", "etiqueta": "x", "color": "#123456",
+                                                            "orden": 91, "es_final": False, "activo": True})
+    assert r.status_code == 400 and "Ya existe" in r.json()["detail"]
+
+
+def test_power_bi_sabe_que_estados_son_finales(client, admin, estado):
+    from test_bi import _basic, _token
+    estado.crear("Entregado", final=True)
+    filas = client.get("/bi/v1/estados", headers=_basic(_token(client, admin)["token"])).json()["value"]
+    finales = {f["valor"]: f["es_final"] for f in filas}
+    assert finales["Entregado"] is True and finales["Cerrado"] is True and finales["Nuevo"] is False
+    assert set(filas[0]) == {"id", "valor", "etiqueta", "orden", "es_final", "activo"}

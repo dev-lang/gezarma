@@ -153,6 +153,7 @@
  "El email ya está registrado": "El correo electrónico ya está registrado",
  "El envío de emails está desactivado (Ajustes → Email).": "El envío de correos está desactivado (Ajustes → Email).",
  "El equipo está en el servicio técnico oficial: registrá primero la vuelta.": "El equipo está en el servicio técnico oficial: registra primero la vuelta.",
+ "El estado '{0}' ya se usó y figura en el historial: desactivalo en lugar de borrarlo": "El estado '{0}' ya se usó y figura en el historial: desactívalo en lugar de borrarlo",
  "El plazo era hasta el {0}. Comunicate con el taller.": "El plazo era hasta el {0}. Ponte en contacto con el taller.",
  "El presupuesto cambió: revisalo de nuevo": "El presupuesto ha cambiado: revísalo de nuevo",
  "El presupuesto no tiene ítems: agregá al menos uno antes de enviarlo": "El presupuesto no tiene elementos: añade al menos uno antes de enviarlo",

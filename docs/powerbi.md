@@ -52,6 +52,7 @@ Desktop en la misma red no hace falta.
 | `mano_obra` | tramo de trabajo | minutos × tarifa de ese momento |
 | `tickets` | ticket | producto, garantía, técnico, fechas, reingresos |
 | `historial_estados` | estado por el que pasó un ticket | cuánto duró cada estado (`horas`) |
+| `estados` | estado de los tickets | cuáles son finales, también los propios del taller |
 | `cotizaciones` | día | dólar del día (los fines de semana y feriados, el del día hábil anterior) |
 
 - Fechas y horas en **UTC** (Power BI las muestra en la hora de la PC).
@@ -64,6 +65,9 @@ Desktop en la misma red no hace falta.
   `pedido_items[repuesto_id] → repuestos[id]`, `stock_diario[repuesto_id] →
   repuestos[id]`, `presupuesto_items[ticket_id] → tickets[id]`,
   `mano_obra[ticket_id] → tickets[id]`, `historial_estados[ticket_id] → tickets[id]`.
+  Para los estados, `tickets[estado] → estados[valor]` queda **activa** y
+  `historial_estados[estado] → estados[valor]`, inactiva (Power BI no deja las dos): en
+  las medidas del historial se usa con `USERELATIONSHIP`, como en *Pasos a un final*.
   Para filtrar todo por fecha, creá una tabla calendario y relacionala con la fecha
   de cada tabla.
 
@@ -106,6 +110,10 @@ Horas sin tarifa = DIVIDE ( CALCULATE ( SUM ( mano_obra[minutos] ), ISBLANK ( ma
 
 -- Taller
 Horas promedio por estado = AVERAGE ( historial_estados[horas] )
+Cerrados = CALCULATE ( COUNTROWS ( tickets ), estados[es_final] = TRUE (), estados[valor] <> "Cancelado" )
+Pasos a un final =
+    CALCULATE ( COUNTROWS ( historial_estados ), estados[es_final] = TRUE (),
+                USERELATIONSHIP ( historial_estados[estado], estados[valor] ) )
 Siguen en ese estado = COUNTROWS ( FILTER ( historial_estados, ISBLANK ( historial_estados[hasta] ) ) )
 Mediana de horas por estado (90 días) =
     VAR terminados =
@@ -123,6 +131,10 @@ Cómo leerlas:
 - **La mediana y el promedio no coinciden**, y está bien: un solo equipo olvidado dos
   meses sube el promedio y casi no mueve la mediana. Con menos de 5 casos queda vacía.
   Un equipo que pasó dos veces por un estado cuenta dos veces.
+- **Cerrados** son los finales menos Cancelado, igual que en GEZARMA. *Enviado al
+  cliente* no es final.
+- Un estado propio que se borró antes de diciembre de 2026 sale como «(en blanco)».
+  Ahora, uno que ya se usó no se puede borrar: se desactiva.
 - **Horas sin tarifa** son horas cargadas cuando no había costo de la hora en Ajustes.
   En `mano_obra` su `costo` queda vacío y `SUM` lo ignora sin avisar; la pantalla del
   ticket, en cambio, las calcula con la tarifa de hoy. Si no da 0, *Mano de obra* está
@@ -174,6 +186,7 @@ de GEZARMA está probado; **en Power BI está sin comprobar**.
 | diciembre de 2026 | `tickets`, `repuestos` | Corregir la forma de una categoría («baterias» → «Baterías») la cambia en todos los registros, también en los viejos. |
 | diciembre de 2026 | todas las `*_usd` | El dólar es el del día en la hora del taller, igual que en *Finanzas*. Antes, lo de después de las 21 tomaba el del día siguiente. Pueden moverse algunos números viejos. |
 | diciembre de 2026 | — | La guía ya no recomienda la actualización incremental en `movimientos_stock` ni en `historial_estados`: si tu informe la usa ahí, sacala. Medidas nuevas para copiar: *Horas sin tarifa*, *Siguen en ese estado* y *Mediana de horas por estado*. |
+| diciembre de 2026 | `estados` | Tabla nueva: qué estados hay y cuáles son finales. Antes había que escribirlos a mano en las medidas. |
 
 ## 7. Si algo falla
 

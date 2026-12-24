@@ -188,6 +188,18 @@
   },
   "datos_de_clientes": []
  },
+ "estados": {
+  "clave": "id",
+  "columnas": {
+   "id": "int",
+   "valor": "str",
+   "etiqueta": "str",
+   "orden": "int",
+   "es_final": "bool",
+   "activo": "bool"
+  },
+  "datos_de_clientes": []
+ },
  "cotizaciones": {
   "clave": "fecha",
   "columnas": {
