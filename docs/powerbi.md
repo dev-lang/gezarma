@@ -58,6 +58,8 @@ Desktop en la misma red no hace falta.
 - Montos tal como se cargan: con o sin IVA según *Ajustes → Taller → Los precios
   cargados son…*. Las columnas `*_usd` son el mismo monto en dólares con la
   cotización de su fecha (vacías si no hay cotización para ese día).
+- En `presupuesto_items`, para horas usá `cantidad_decimal`: `cantidad` es entera y
+  una mano de obra de 1,5 h sale como 1. Los importes ya están bien en las dos.
 - Relaciones sugeridas: `pedido_items[proveedor_id] → proveedores[id]`,
   `pedido_items[repuesto_id] → repuestos[id]`, `stock_diario[repuesto_id] →
   repuestos[id]`, `presupuesto_items[ticket_id] → tickets[id]`,
@@ -128,6 +130,7 @@ devuelve solo ese tramo.
 | Desde | Tabla | Qué cambió |
 |---|---|---|
 | diciembre de 2026 | — | Primera versión con contrato. Sin cambios. |
+| diciembre de 2026 | `presupuesto_items` | Columna nueva `cantidad_decimal`. Un presupuesto ahora acepta 1,5 horas; `cantidad` sigue siendo entera (1,5 sale como 1). |
 
 ## 7. Si algo falla
 

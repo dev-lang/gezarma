@@ -37,6 +37,7 @@ guardando
 ico
 item-cost
 item-desc
+item-falla
 item-price
 item-price-warn
 item-qty

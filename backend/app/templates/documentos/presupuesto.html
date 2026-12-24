@@ -10,7 +10,7 @@
   {% for i in presupuesto["items"] %}
   <tr>
     <td>{{ i.descripcion }}</td>
-    <td class="right">{{ "%g"|format(i.cantidad) }}</td>
+    <td class="right">{{ ("%g"|format(i.cantidad)).replace(".", ",") }}</td>
     <td class="right">{{ i.precio|pesos }}</td>
     <td class="right">{{ i.subtotal|pesos }}</td>
   </tr>

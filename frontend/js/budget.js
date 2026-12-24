@@ -30,6 +30,8 @@ let _repuestos       = [];   // catálogo (solo taller), para vincular ítems a 
 let _esTaller        = false;
 let _tiempo          = null; // tiempo registrado en el ticket (GET /tickets/{id}/tiempo), para la mano de obra
 
+const cantidadTxt = n => (+n || 0).toLocaleString(I18N.locale, { maximumFractionDigits: 2 });   // 1,5
+
 /** Estado del presupuesto que se está viendo, o null si no hay (o todavía no cargó) para ese ticket. */
 export const estadoDe = ticketId => (_currentBudget?.ticket_id === ticketId ? _currentBudget.estado : null);
 
@@ -102,7 +104,7 @@ function renderPresupuestoCard(budget, userRole) {
     const list = $("presupuesto-items-list");
     list.innerHTML = budget.items.map(i =>
         `<div class="flex justify-between text-gray-600 py-0.5 border-b border-gray-50">
-            <span class="truncate flex-1">${i.repuesto_codigo ? icono('paquete', 'w-3.5 h-3.5 mr-1 text-indigo-500') : ''}${escHtml(i.descripcion)} <span class="text-gray-400">×${i.cantidad}</span>${
+            <span class="truncate flex-1">${i.repuesto_codigo ? icono('paquete', 'w-3.5 h-3.5 mr-1 text-indigo-500') : ''}${escHtml(i.descripcion)} <span class="text-gray-400">×${cantidadTxt(i.cantidad)}</span>${
                 i.stock_disponible != null && i.stock_disponible < i.cantidad && budget.estado !== "aprobado"
                     ? ' <span class="text-red-600 font-semibold">(stock insuficiente)</span>' : ''}</span>
             <span class="font-semibold ml-2">${fmt(i.precio_total)}</span>
@@ -156,7 +158,12 @@ function bindCardEvents(userRole) {
     /* Send */
     $("send-presupuesto-btn").onclick = async () => {
         const visto = _currentBudget;
-        if (!await confirmDialog("¿Enviar el presupuesto al cliente?", "El cliente lo va a ver en el portal y podrá aprobarlo o rechazarlo.", "Enviar", { peligro: false })) return;
+        if (!visto.items.length) { showToast("El presupuesto no tiene ítems: agregá al menos uno antes de enviarlo", "warn"); return; }
+        const avisos = avisosAntesDeEnviar(visto);
+        const texto = I18N.t("El cliente lo va a ver en el portal y podrá aprobarlo o rechazarlo.");
+        if (!await confirmDialog("¿Enviar el presupuesto al cliente?",
+            avisos.length ? I18N.t("Revisá estos ítems:") + avisos.join("") + "\n\n" + texto : texto,
+            avisos.length ? "Enviar igual" : "Enviar", { peligro: false })) return;
         try {
             if (!await cambiarEstado("enviado", userRole, visto)) return;
             if (visto.ticket_id === _currentTicketId) renderPresupuestoCard(_currentBudget, userRole);
@@ -239,8 +246,9 @@ function quitarFilaVacia() {
    El ítem se llama "Mano de obra" a secas: la descripción la lee el cliente y
    las horas son internas. Con ese nombre también se lo reconoce al reabrir. */
 const MANO_OBRA = "Mano de obra";
+const ES_MANO_OBRA = /^mano de obra(\s|$)/i;
 const esManoObra   = tr => !tr.dataset.repuestoId
-    && (tr.dataset.manoObra === "1" || /^mano de obra(\s|$)/i.test(tr.querySelector(".item-desc").value.trim()));
+    && (tr.dataset.manoObra === "1" || ES_MANO_OBRA.test(tr.querySelector(".item-desc").value.trim()));
 const filaManoObra = () => [...$("presupuesto-items-body").querySelectorAll("tr")].find(esManoObra);
 
 function duracion(min) {   // igual que en la tarjeta de tiempo
@@ -306,7 +314,7 @@ async function ponerManoObra() {
     let tr = filaManoObra();
     if (tr) {
         const valor = c => parseFloat(tr.querySelector(c).value) || 0;
-        const cant = parseInt(tr.querySelector(".item-qty").value) || 1;
+        const cant = cantidadDe(tr) || 1;
         // Un precio ya puesto a mano se respeta (el total de la fila); si era el costo, sigue al costo nuevo
         const precio = valor(".item-price") === valor(".item-cost") ? costo : valor(".item-price") * cant;
         tr.querySelector(".item-qty").value   = 1;
@@ -408,7 +416,7 @@ function addItemRow(data = {}) {
         </td>
         <td class="px-1 py-1">
             <input type="number" class="item-qty w-16 px-2 py-1 border rounded text-xs text-right focus:ring-1 focus:ring-blue-400 outline-none"
-                value="${data.cantidad ?? 1}" min="1" step="1" aria-label="Cantidad">
+                value="${data.cantidad ?? 1}" ${data.repuesto_id ? 'min="1" step="1"' : 'min="0" step="any"'} aria-label="Cantidad">
         </td>
         <td class="px-1 py-1">
             <input type="number" class="item-cost w-24 px-2 py-1 border rounded text-xs text-right focus:ring-1 focus:ring-blue-400 outline-none"
@@ -436,8 +444,12 @@ function addItemRow(data = {}) {
     return tr;
 }
 
+/** La cantidad tal como se guarda: con decimales (1,5 horas), igual en la fila, el total y el envío. */
+const cantidadDe = tr => parseFloat(tr.querySelector(".item-qty").value) || 0;
+
 function updateRowTotal(tr) {
-    const qty   = parseInt(tr.querySelector(".item-qty").value)    || 0;
+    marcarFila(tr, "");      // al corregirla se va el aviso
+    const qty   = cantidadDe(tr);
     const price = parseFloat(tr.querySelector(".item-price").value) || 0;
     tr.querySelector(".item-total").textContent = fmt(qty * price);
     const warn = tr.querySelector(".item-rep-warn");
@@ -450,7 +462,7 @@ function updateRowTotal(tr) {
 function recalcTotals() {
     let costo = 0, precio = 0;
     $("presupuesto-items-body").querySelectorAll("tr").forEach(tr => {
-        const qty   = parseInt(tr.querySelector(".item-qty").value)    || 0;
+        const qty   = cantidadDe(tr);
         const cost  = parseFloat(tr.querySelector(".item-cost").value)  || 0;
         const price = parseFloat(tr.querySelector(".item-price").value) || 0;
         costo  += qty * cost;
@@ -462,34 +474,68 @@ function recalcTotals() {
     renderManoObra();   // "Agregar" o "Actualizar", según haya o no una fila de mano de obra
 }
 
+/** Señala una fila que no se puede guardar así (con texto vacío, le saca la marca). */
+function marcarFila(tr, texto, campo = ".item-desc") {
+    tr.querySelectorAll(".item-falla").forEach(x => x.remove());
+    tr.querySelectorAll(".border-red-500").forEach(x => { x.classList.remove("border-red-500"); x.removeAttribute("aria-invalid"); });
+    if (!texto) return;
+    const inp = tr.querySelector(campo);
+    inp.classList.add("border-red-500");
+    inp.setAttribute("aria-invalid", "true");
+    const p = document.createElement("p");
+    p.className = "item-falla text-[10px] mt-0.5 text-red-600 font-semibold";
+    p.textContent = texto;
+    inp.after(p);
+}
+
+/** Lo que se ve es lo que se guarda: las filas vacías se ignoran y las incompletas se señalan (devuelve null). */
 function collectItems() {
     const items = [];
+    let primera = null;
     $("presupuesto-items-body").querySelectorAll("tr").forEach(tr => {
         const desc = tr.querySelector(".item-desc").value.trim();
         const repuestoId = tr.dataset.repuestoId ? parseInt(tr.dataset.repuestoId) : null;
-        if (!desc && !repuestoId) return;
-        items.push({
-            descripcion:    desc,
-            cantidad:       parseInt(tr.querySelector(".item-qty").value)    || 1,
-            costo_interno:  parseFloat(tr.querySelector(".item-cost").value)  || 0,
-            precio_cliente: parseFloat(tr.querySelector(".item-price").value) || 0,
-            repuesto_id:    repuestoId,
-        });
+        const cantidad = cantidadDe(tr);
+        const costo  = parseFloat(tr.querySelector(".item-cost").value)  || 0;
+        const precio = parseFloat(tr.querySelector(".item-price").value) || 0;
+        marcarFila(tr, "");
+        if (!desc && !repuestoId && !costo && !precio) return;
+        const falla = !desc && !repuestoId ? ["Falta la descripción", ".item-desc"]
+            : cantidad <= 0 ? ["Tiene que ser mayor a 0", ".item-qty"]
+            : repuestoId && !Number.isInteger(cantidad) ? ["Los repuestos van enteros", ".item-qty"] : null;
+        if (falla) {
+            marcarFila(tr, ...falla);
+            primera = primera || tr.querySelector(falla[1]);
+            return;
+        }
+        items.push({ descripcion: desc, cantidad, costo_interno: costo, precio_cliente: precio, repuesto_id: repuestoId });
     });
-    return items;
+    if (!primera) return items;
+    primera.focus();
+    showToast("Revisá las filas marcadas: así no se pueden guardar.", "error");
+    return null;
+}
+
+/** Lo que conviene mirar antes de mandar: un renglón por ítem. Los descuentos (precio negativo) no cuentan. */
+function avisosAntesDeEnviar(budget) {
+    const DESVIO = 0.05;       // costo cargado distinto del catálogo en 5 % o más
+    return budget.items.filter(i => i.precio_cliente >= 0).flatMap(i => {
+        const motivos = [], costo = i.costo_interno || 0;
+        if (!i.precio_cliente) motivos.push(I18N.t("está en $ 0"));
+        else if (i.precio_cliente < costo) motivos.push(I18N.t("está por debajo del costo ({0})", fmt(costo)));
+        else if (costo && i.precio_cliente === costo && !i.repuesto_id && ES_MANO_OBRA.test(i.descripcion.trim())) motivos.push(I18N.t("está al costo"));
+        const catalogo = i.repuesto_id && _repuestos.find(r => r.id === i.repuesto_id)?.precio;
+        if (catalogo && Math.abs(costo - catalogo) / catalogo >= DESVIO) {
+            motivos.push(I18N.t("tiene costo {0} y en el catálogo está a {1}", fmt(costo), fmt(catalogo)));
+        }
+        return motivos.length ? [`\n• ${i.descripcion}: ${motivos.join("; ")}`] : [];
+    });
 }
 
 async function saveBudget(userRole) {
     const ticketId = _currentTicketId, editando = _editingBudget;
-    // La mano de obra arranca al costo: que no se guarde así sin que alguien lo decida
-    const alCosto = $("presupuesto-items-body").querySelector(".item-price-warn")?.closest("tr");
-    if (alCosto && !await confirmDialog(I18N.t("La mano de obra está al costo"),
-            I18N.t("El precio no supera el costo interno: el taller no gana nada por ese trabajo. ¿Guardar igual?"),
-            I18N.t("Guardar igual"), { peligro: false })) {
-        alCosto.querySelector(".item-price").focus();
-        return;
-    }
     const items = collectItems();
+    if (!items) return;
     const notas = $("presupuesto-notas").value.trim() || null;
     const payload = { items, notas };
 
@@ -527,7 +573,7 @@ function renderVersiones(versiones) {
     el.innerHTML = versiones.map(v => {
         const cfg = ESTADO_COLORS[v.estado] || ESTADO_COLORS.borrador;
         const items = (v.items_snapshot || []).map(i =>
-            `<li class="text-xs text-gray-500">${escHtml(i.descripcion)} ×${escHtml(i.cantidad)} — ${fmt(i.precio_total)}</li>`
+            `<li class="text-xs text-gray-500">${escHtml(i.descripcion)} ×${cantidadTxt(i.cantidad)} — ${fmt(i.precio_total)}</li>`
         ).join("");
         return `
             <div class="bg-gray-50 rounded-xl p-4 border border-gray-100">

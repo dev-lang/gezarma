@@ -251,6 +251,9 @@ def update_estado_presupuesto(
     ):
         raise HTTPException(403, "El cliente solo puede aprobar o rechazar el presupuesto")
 
+    if nuevo == models.PresupuestoEstado.ENVIADO and not presupuesto.items:
+        raise HTTPException(400, "El presupuesto no tiene ítems: agregá al menos uno antes de enviarlo")
+
     presupuestos.guardar_version(db, presupuesto, current_user.id)
     presupuesto.version += 1
     presupuesto.estado = nuevo

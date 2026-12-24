@@ -119,6 +119,7 @@
    "producto_id": "int",
    "categoria": "str",
    "en_garantia": "bool",
+   "cantidad_decimal": "dec",
    "precio_usd": "dec",
    "costo_usd": "dec",
    "margen_usd": "dec"

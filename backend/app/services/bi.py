@@ -171,7 +171,8 @@ def _q_presupuesto_items(ctx):
                    I.costo_interno.label("costo_unitario"), I.precio_cliente.label("precio_unitario"),
                    (I.cantidad * I.costo_interno).label("costo"), (I.cantidad * I.precio_cliente).label("precio"),
                    (I.cantidad * (I.precio_cliente - I.costo_interno)).label("margen"),
-                   T.producto_id.label("producto_id"), Pr.categoria.label("categoria"), T.en_garantia.label("en_garantia"))
+                   T.producto_id.label("producto_id"), Pr.categoria.label("categoria"), T.en_garantia.label("en_garantia"),
+                   I.cantidad.label("cantidad_decimal"))
             .select_from(I).join(P, P.id == I.presupuesto_id).join(T, T.id == P.ticket_id)
             .outerjoin(Pr, Pr.id == T.producto_id))
 
@@ -253,7 +254,7 @@ TABLAS = [
           {"id": "int", "ticket_id": "int", "rma": "str", "estado_presupuesto": "str", "fecha_presupuesto": "dt",
            "fecha_respuesta": "dt", "descripcion": "str", "repuesto_id": "int", "cantidad": "int", "costo_unitario": "dec",
            "precio_unitario": "dec", "costo": "dec", "precio": "dec", "margen": "dec", "producto_id": "int",
-           "categoria": "str", "en_garantia": "bool"}, _q_presupuesto_items,
+           "categoria": "str", "en_garantia": "bool", "cantidad_decimal": "dec"}, _q_presupuesto_items,
           [Calc("precio_usd", "dec", lambda f, c: c.usd(f["precio"], f["fecha_respuesta"] or f["fecha_presupuesto"])),
            Calc("costo_usd", "dec", lambda f, c: c.usd(f["costo"], f["fecha_respuesta"] or f["fecha_presupuesto"])),
            Calc("margen_usd", "dec", lambda f, c: c.usd(f["margen"], f["fecha_respuesta"] or f["fecha_presupuesto"]))]),

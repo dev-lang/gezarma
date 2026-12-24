@@ -22,6 +22,7 @@ const confirmDialog = (title = '¿Estás seguro?', message = 'Esta acción no se
         titleEl.textContent = title;
         msgEl.textContent   = message || '';
         msgEl.classList.toggle('hidden', !message);
+        msgEl.classList.toggle('whitespace-pre-line', (message || '').includes('\n• '));   // una lista: un renglón por punto
         okBtn.textContent   = okLabel;
         cancelBtn.textContent = cancelLabel;
         okBtn.classList.toggle('bg-red-600', peligro);

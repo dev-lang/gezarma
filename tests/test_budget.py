@@ -85,3 +85,30 @@ def test_servicio_guarda_version_sin_commit(ticket_con_presupuesto):
         db.rollback()
         db.refresh(p)
         assert len(p.versiones) == cuantas   # quien llama decide el commit
+
+
+# ── Cantidades y envío ───────────────────────────────────────────────────────
+
+def test_no_se_envia_un_presupuesto_sin_items(client, admin, make_user, make_ticket):
+    t = make_ticket(make_user()[0])
+    url = f"/budget/tickets/{t['id']}/presupuesto"
+    assert client.post(url, headers=admin, json={"items": []}).status_code == 200      # el borrador sí se puede guardar
+    r = client.patch(url + "/estado", headers=admin, json={"estado": "enviado"})
+    assert r.status_code == 400 and "no tiene ítems" in r.json()["detail"]
+
+
+def test_una_hora_y_media_vale_una_hora_y_media(client, admin, make_user, make_ticket):
+    """En la API, el papel y el feed de Power BI."""
+    import base64
+    t = make_ticket(make_user()[0])
+    url = f"/budget/tickets/{t['id']}/presupuesto"
+    p = client.post(url, headers=admin, json={"items": [
+        {"descripcion": "Mano de obra", "cantidad": 1.5, "costo_interno": 1000, "precio_cliente": 10000}]}).json()
+    assert p["items"][0]["cantidad"] == 1.5 and p["precio_total"] == 15000
+    papel = client.get(f"/tickets/{t['id']}/documentos/presupuesto", headers=admin, params={"formato": "html"}).text
+    assert ">1,5<" in papel and "15.000,00" in papel
+    token = client.post("/bi/tokens", headers=admin, json={"nombre": "x", "incluir_clientes": False}).json()["token"]
+    h = {"Authorization": "Basic " + base64.b64encode(f"p:{token}".encode()).decode()}
+    fila = client.get("/bi/v1/presupuesto_items", headers=h, params={"$filter": f"ticket_id eq {t['id']}"}).json()["value"][0]
+    assert fila["cantidad_decimal"] == 1.5 and fila["precio"] == 15000
+    assert fila["cantidad"] == 1                         # el tipo de siempre: es parte del contrato
