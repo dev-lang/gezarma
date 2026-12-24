@@ -21,13 +21,15 @@ Object.assign(app, {
             const text = document.getElementById('new-comment').value.trim();
             if (!text) { toast.warning('Escribí un comentario antes de enviar.'); return; }
             const isInternal = document.getElementById('is-internal-toggle')?.checked || false;
+            const ticketId = ui.currentTicketId;
             try {
-                await api.addComment(ui.currentTicketId, text, isInternal);
+                await api.addComment(ticketId, text, isInternal);
+                toast.success(isInternal ? 'Nota interna guardada.' : 'Comentario enviado.');
+                if (ui.currentTicketId !== ticketId) return;   // se abrió otro ticket: lo escrito ahí no se toca
                 document.getElementById('new-comment').value = '';
                 const tog = document.getElementById('is-internal-toggle');
                 if (tog) tog.checked = false;
-                ui.loadComments(ui.currentTicketId);
-                toast.success(isInternal ? 'Nota interna guardada.' : 'Comentario enviado.');
+                ui.loadComments(ticketId);
             } catch (err) { toast.error(err.message); }
         });
 
@@ -103,11 +105,12 @@ Object.assign(app, {
                     await api.setTags(id, tagNombres);
                 }
                 const refreshed = await api.getTicket(id);
+                toast.success('Campos del ticket actualizados.');
+                if (ui.currentTicketId !== id) return;
                 await ui.showTicketDetail(refreshed);
                 document.getElementById('edit-fields-body')?.classList.add('hidden');
                 document.getElementById('toggle-edit-fields-btn')?.setAttribute('aria-expanded', 'false');
                 document.getElementById('edit-fields-chevron')?.classList.remove('rotate-180');
-                toast.success('Campos del ticket actualizados.');
             } catch(err) { toast.error(err.message); }
         });
 
@@ -124,12 +127,13 @@ Object.assign(app, {
             } catch(err) { toast.error(err.message); }
         });
         on('unlink-related-btn', 'click', async () => {
+            const id = ui.currentTicketId;
             const ok = await confirmDialog('¿Desasociar ticket relacionado?', 'El ticket dejará de estar vinculado.', 'Desasociar');
             if (!ok) return;
             try {
-                await api.setTicketRelation(ui.currentTicketId, null);
-                const unlinked = await api.getTicket(ui.currentTicketId);
-                await ui.showTicketDetail(unlinked);
+                await api.setTicketRelation(id, null);
+                const unlinked = await api.getTicket(id);
+                if (ui.currentTicketId === id) await ui.showTicketDetail(unlinked);
                 toast.success('Ticket desasociado.');
             } catch(err) { toast.error(err.message); }
         });
@@ -150,7 +154,7 @@ Object.assign(app, {
                     const cantidad = (JSON.parse(document.getElementById('detail-parts-list')?.dataset.parts || '[]')
                                       .find(p => p.id === partId) || {}).cantidad || 1;
                     const updated = await api.removeTicketPart(ticketId, partId);
-                    await ui.showTicketDetail(updated);
+                    if (ui.currentTicketId === ticketId) await ui.showTicketDetail(updated);
                     toast.deshacer('Repuesto quitado del ticket (el stock volvió).', async () => {
                         const t = await api.addPart(ticketId, partId, cantidad);
                         if (ui.currentTicketId === ticketId) await ui.showTicketDetail(t);
@@ -170,7 +174,7 @@ Object.assign(app, {
                 if (!part) return;
                 try {
                     const updated = await api.updateTicketPart(ticketId, partId, part.cantidad + 1);
-                    await ui.showTicketDetail(updated);
+                    if (ui.currentTicketId === ticketId) await ui.showTicketDetail(updated);
                 } catch(err) { toast.error(err.message); }
                 return;
             }
@@ -189,7 +193,7 @@ Object.assign(app, {
                     if (!ok) return;
                     try {
                         const updated = await api.removeTicketPart(ticketId, partId);
-                        await ui.showTicketDetail(updated);
+                        if (ui.currentTicketId === ticketId) await ui.showTicketDetail(updated);
                         toast.deshacer('Repuesto quitado del ticket (el stock volvió).', async () => {
                             const t = await api.addPart(ticketId, partId, 1);
                             if (ui.currentTicketId === ticketId) await ui.showTicketDetail(t);
@@ -198,7 +202,7 @@ Object.assign(app, {
                 } else {
                     try {
                         const updated = await api.updateTicketPart(ticketId, partId, part.cantidad - 1);
-                        await ui.showTicketDetail(updated);
+                        if (ui.currentTicketId === ticketId) await ui.showTicketDetail(updated);
                     } catch(err) { toast.error(err.message); }
                 }
                 return;
@@ -236,15 +240,17 @@ Object.assign(app, {
         on('save-description-btn', 'click', async () => {
             const val = document.getElementById('edit-description-input')?.value.trim();
             if (!val) { toast.warning('La descripción no puede estar vacía.'); return; }
+            const id = ui.currentTicketId;
             try {
-                await api.editTicketFields(ui.currentTicketId, { descripcion: val });
-                document.getElementById('detail-description').innerText = val;
-                const guardado = ui._ticketCache[ui.currentTicketId];
+                await api.editTicketFields(id, { descripcion: val });
+                toast.success('Descripción actualizada.');
+                const guardado = ui._ticketCache[id];
                 if (guardado) guardado.descripcion = val;   // «Editar campos» parte de este valor
+                if (ui.currentTicketId !== id) return;
+                document.getElementById('detail-description').innerText = val;
                 document.getElementById('edit-description-form').classList.add('hidden');
                 document.getElementById('detail-description').classList.remove('hidden');
                 document.getElementById('edit-description-btn').classList.remove('hidden');
-                toast.success('Descripción actualizada.');
             } catch(e) { toast.error(e.message); }
         });
 

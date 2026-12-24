@@ -37,6 +37,7 @@ let _productoTicket = null;   // producto_id del ticket: sus plantillas se sugie
 
 export async function initPresupuestoCard(ticketId, userRole, productoId = null) {
     _currentTicketId = ticketId;
+    _currentBudget   = null;     // el del ticket anterior no puede quedar a mano mientras carga este
     _productoTicket  = productoId;
     _editingBudget   = false;
     _esTaller        = ["tecnico", "administrador"].includes(userRole);
@@ -48,11 +49,17 @@ export async function initPresupuestoCard(ticketId, userRole, productoId = null)
         try { _repuestos = await api.getParts(); } catch { _repuestos = []; }
     }
 
-    // Load budget
-    let budget = null;
-    try { budget = await api.getPresupuesto(ticketId); } catch { /* no budget yet */ }
+    // Load budget. Solo un 404 es «no tiene»: con cualquier otra falla no se ofrece crear uno
+    let budget = null, fallo = false;
+    try { budget = await api.getPresupuesto(ticketId); } catch (e) { fallo = e.status !== 404; }
     // Mientras cargaba se pudo salir del ticket (o abrir otro, p. ej. con el lector)
     if (!$("presupuesto-empty") || ui.currentTicketId !== ticketId) return;
+    components.siCargo($("presupuesto-card"));
+    if (fallo) {
+        ["presupuesto-empty", "presupuesto-summary", "presupuesto-estado-badge"].forEach(id => $(id).classList.add("hidden"));
+        components.noCargo($("presupuesto-card"), () => initPresupuestoCard(ticketId, userRole, productoId));
+        return;
+    }
     _currentBudget = budget;
 
     renderPresupuestoCard(budget, userRole);
@@ -123,14 +130,14 @@ function renderPresupuestoCard(budget, userRole) {
 }
 
 /** Cambia el estado de la versión que se está viendo. Si ya no es la vigente, la recarga y avisa (devuelve false). */
-async function cambiarEstado(estado, userRole) {
+async function cambiarEstado(estado, userRole, { ticket_id: id, version } = _currentBudget) {
     try {
-        _currentBudget = await api.updateEstadoPresupuesto(_currentTicketId, estado, _currentBudget.version);
+        const nuevo = await api.updateEstadoPresupuesto(id, estado, version);
+        if (id === _currentTicketId) _currentBudget = nuevo;   // si se abrió otro ticket, su tarjeta no se toca
         return true;
     } catch (e) {
         if (e.status !== 409) throw e;
         showToast(e.message, "warn");
-        const id = _currentTicketId;
         const vigente = await api.getPresupuesto(id).catch(() => null);   // el cliente no ve los borradores
         if (id !== _currentTicketId || !$("presupuesto-empty")) return false;
         _currentBudget = vigente;
@@ -148,20 +155,22 @@ function bindCardEvents(userRole) {
 
     /* Send */
     $("send-presupuesto-btn").onclick = async () => {
+        const visto = _currentBudget;
         if (!await confirmDialog("¿Enviar el presupuesto al cliente?", "El cliente lo va a ver en el portal y podrá aprobarlo o rechazarlo.", "Enviar", { peligro: false })) return;
         try {
-            if (!await cambiarEstado("enviado", userRole)) return;
-            renderPresupuestoCard(_currentBudget, userRole);
+            if (!await cambiarEstado("enviado", userRole, visto)) return;
+            if (visto.ticket_id === _currentTicketId) renderPresupuestoCard(_currentBudget, userRole);
             showToast("Presupuesto enviado al cliente", "success");
         } catch (e) { showToast(e.message || "Error", "error"); }
     };
 
     /* Approve */
     $("approve-presupuesto-btn").onclick = async () => {
+        const visto = _currentBudget;
         if (!await confirmDialog("¿Aprobar el presupuesto?", "", "Aprobar", { peligro: false })) return;
         try {
-            if (!await cambiarEstado("aprobado", userRole)) return;
-            renderPresupuestoCard(_currentBudget, userRole);
+            if (!await cambiarEstado("aprobado", userRole, visto)) return;
+            if (visto.ticket_id === _currentTicketId) renderPresupuestoCard(_currentBudget, userRole);
             showToast("Presupuesto aprobado.", "success");
             // Al aprobar se descuenta stock: el select de repuestos del detalle quedó viejo
             if (_esTaller && typeof ui !== "undefined") { ui.olvidarListas?.("repuestos"); ui.loadPartsSelect?.(); }
@@ -170,10 +179,11 @@ function bindCardEvents(userRole) {
 
     /* Reject */
     $("reject-presupuesto-btn").onclick = async () => {
+        const visto = _currentBudget;
         if (!await confirmDialog("¿Rechazar el presupuesto?", "", "Rechazar")) return;
         try {
-            if (!await cambiarEstado("rechazado", userRole)) return;
-            renderPresupuestoCard(_currentBudget, userRole);
+            if (!await cambiarEstado("rechazado", userRole, visto)) return;
+            if (visto.ticket_id === _currentTicketId) renderPresupuestoCard(_currentBudget, userRole);
             showToast("Presupuesto rechazado", "warn");
         } catch (e) { showToast(e.message || "Error", "error"); }
     };
@@ -470,6 +480,7 @@ function collectItems() {
 }
 
 async function saveBudget(userRole) {
+    const ticketId = _currentTicketId, editando = _editingBudget;
     // La mano de obra arranca al costo: que no se guarde así sin que alguien lo decida
     const alCosto = $("presupuesto-items-body").querySelector(".item-price-warn")?.closest("tr");
     if (alCosto && !await confirmDialog(I18N.t("La mano de obra está al costo"),
@@ -483,14 +494,13 @@ async function saveBudget(userRole) {
     const payload = { items, notas };
 
     try {
-        if (_editingBudget) {
-            _currentBudget = await api.updatePresupuesto(_currentTicketId, payload);
-        } else {
-            _currentBudget = await api.createPresupuesto(_currentTicketId, payload);
-        }
+        const guardado = await (editando ? api.updatePresupuesto(ticketId, payload) : api.createPresupuesto(ticketId, payload));
+        showToast("Presupuesto guardado", "success");
+        // Se abrió otro ticket mientras guardaba: ni su tarjeta ni el formulario que tenga abierto son de este
+        if (ticketId !== _currentTicketId) return;
+        _currentBudget = guardado;
         closeBudgetModal();
         renderPresupuestoCard(_currentBudget, userRole);
-        showToast("Presupuesto guardado", "success");
     } catch (e) {
         showToast(e.message || "Error al guardar el presupuesto", "error");
     }

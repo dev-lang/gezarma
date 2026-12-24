@@ -41,9 +41,15 @@ const Envios = (() => {
         const card = $('externo-card');
         if (!card) return;
         if (!esTaller()) { card.classList.add('hidden'); return; }
-        let envios = [];
-        try { envios = await api.request(`tickets/${t.id}/envios`); } catch { /* sin permiso o error de red */ }
+        let envios = [], fallo = false;
+        try { envios = await api.request(`tickets/${t.id}/envios`); } catch (e) { fallo = e.status !== 403; }
         if (ui.currentTicketId !== t.id) return;
+        if (fallo) {     // puede estar en el fabricante: no se ofrece mandarlo de nuevo
+            card.className = 'mt-6 border rounded-lg p-4 border-gray-200';
+            card.innerHTML = '';
+            components.noCargo(card, () => cargarDetalle(t), I18N.t('No se pudieron cargar los envíos al fabricante'));
+            return;
+        }
         const abierto = envios.find(e => e.estado === 'enviado');
         const anteriores = envios.filter(e => e.estado !== 'enviado');
         if (!abierto && !anteriores.length && (finalDe(t) || t.estado === 'Enviado al cliente')) { card.classList.add('hidden'); return; }
