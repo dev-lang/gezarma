@@ -169,6 +169,8 @@ const ui = {
         await this.showSection('dashboard');
         if (typeof Panel !== 'undefined') await Panel.aplicar();   // orden, ancho y ocultos de cada usuario
         await this._prepararPantalla(user);
+        // Los gráficos: solo el administrador, y si los prendió en Personalizar (panel.js)
+        document.querySelectorAll('[data-stat-admin]').forEach(el => el.classList.toggle('hidden', !isAdmin));
         // Accesos rápidos (Tickets · Favoritos · Horas · Fuera del taller): solo el taller
         document.getElementById('accesos')?.classList.toggle('hidden', !isTechOrAdmin);
         if (isTechOrAdmin && typeof Panel !== 'undefined') Panel.accesos();

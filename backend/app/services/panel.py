@@ -21,6 +21,10 @@ ANCHOS = ("completo", "mitad", "cuarto")
 NO_OCULTABLES = {"tickets"}
 # Bloques que se partieron en varios: "resumen" (las 4 tarjetas juntas) → una tarjeta por bloque
 PARTIDOS = {"resumen": RESUMEN}
+# Ocultos de fábrica: se prenden en Personalizar. Lo guardado se escribe {"v": 2, "bloques": […]}; antes era
+# la lista sola, y los tenía como visibles aunque un error no los mostraba: ahí se leen como ocultos.
+GRAFICOS = {"grafico_estados", "grafico_productos", "grafico_tecnicos", "tiempo_promedio"}
+VERSION = 2
 
 
 def _expandir(bloques):
@@ -60,9 +64,16 @@ def _leer(texto):
     if not texto:
         return None
     try:
-        return validar(json.loads(texto))
+        guardado = json.loads(texto)
+        if isinstance(guardado, dict):
+            return validar(guardado.get("bloques"))
+        return [{**b, "visible": False} if b["id"] in GRAFICOS else b for b in validar(guardado)]
     except (ValueError, HTTPException):
         return None          # algo guardado que ya no vale: se usa el predeterminado
+
+
+def _escribir(limpio: list) -> str:
+    return json.dumps({"v": VERSION, "bloques": limpio}, ensure_ascii=False)
 
 
 def del_usuario(db, u: models.Usuario) -> dict:
@@ -73,7 +84,7 @@ def del_usuario(db, u: models.Usuario) -> dict:
 
 
 def guardar(db, u: models.Usuario, bloques) -> dict:
-    u.panel_config = json.dumps(validar(bloques), ensure_ascii=False)
+    u.panel_config = _escribir(validar(bloques))
     return del_usuario(db, u)
 
 
@@ -84,7 +95,7 @@ def restablecer(db, u: models.Usuario) -> dict:
 
 def guardar_equipo(db, bloques) -> list:
     limpio = validar(bloques)
-    ajustes.set(db, "panel_predeterminado", json.dumps(limpio, ensure_ascii=False))
+    ajustes.set(db, "panel_predeterminado", _escribir(limpio))
     return limpio
 
 

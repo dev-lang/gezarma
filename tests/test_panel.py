@@ -94,3 +94,33 @@ def test_accesos_del_panel(client, admin, make_user, make_ticket):
     assert r2["abiertos"] >= 1 and r2["sla_vencidos"] == antes["sla_vencidos"] + 1
     rap = {x["id"]: x["n"] for x in client.get("/tickets/filtros/rapidos", headers=tec).json()}
     assert rap["sla_vencido"] == r2["sla_vencidos"]
+
+
+# ── Los gráficos: apagados de fábrica ────────────────────────────────────────
+GRAFICOS = ["grafico_estados", "grafico_productos", "grafico_tecnicos", "tiempo_promedio"]
+
+
+def test_un_panel_guardado_antes_no_muestra_los_graficos_de_golpe(client, admin):
+    """Entre el 11/11 y el 24/12 no se veían, pero se guardaban como visibles: esos paneles los tienen ocultos."""
+    import json
+    from backend.app import ajustes, database, models
+    h = admin
+    viejo = json.dumps([{"id": g, "visible": True, "ancho": "cuarto"} for g in GRAFICOS] + BASE)
+    with database.SessionLocal() as db:
+        db.query(models.Usuario).filter_by(username="admin").one().panel_config = viejo
+        ajustes.set(db, "panel_predeterminado", viejo)
+        db.commit()
+    try:
+        r = client.get("/users/me/panel", headers=h).json()
+        for lista in (r["bloques"], r["equipo"]):
+            v = {b["id"]: b["visible"] for b in lista}
+            assert not any(v[g] for g in GRAFICOS) and v["tickets"] is True
+        # El que los prende en Personalizar los conserva
+        prendidos = [{**b, "visible": True} for b in r["bloques"]]
+        client.put("/users/me/panel", headers=h, json={"bloques": prendidos})
+        assert client.get("/users/me/panel", headers=h).json()["bloques"] == prendidos
+        client.put("/users/me/panel/equipo", headers=h, json={"bloques": prendidos})
+        assert client.get("/users/me/panel", headers=h).json()["equipo"] == prendidos
+    finally:
+        client.delete("/users/me/panel/equipo", headers=admin)
+        client.delete("/users/me/panel", headers=admin)

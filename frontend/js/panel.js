@@ -15,7 +15,7 @@ const Panel = (() => {
     const $ = id => document.getElementById(id);
     const t = (s, ...a) => esc(I18N.t(s, ...a));
     const ADMIN = ['administrador'], TALLER = ['administrador', 'tecnico'], TODOS = ['administrador', 'tecnico', 'cliente'];
-    // El orden de fábrica
+    // El orden de fábrica. apagado: oculto hasta que cada uno lo prende en Personalizar
     const BLOQUES = [
         { id: 'guia',              titulo: 'Guía para dejar el sistema listo', roles: ADMIN,  ancho: 'completo' },
         // Las 4 tarjetas del resumen, cada una un bloque (en el celular van de a 2 por fila)
@@ -23,10 +23,10 @@ const Panel = (() => {
         { id: 'resumen_nuevos',    titulo: 'Nuevos',                           roles: TODOS,  ancho: 'cuarto', compacto: true },
         { id: 'resumen_proceso',   titulo: 'En Proceso',                       roles: TODOS,  ancho: 'cuarto', compacto: true },
         { id: 'resumen_cerrados',  titulo: 'Cerrados',                         roles: TODOS,  ancho: 'cuarto', compacto: true },
-        { id: 'grafico_estados',   titulo: 'Tickets por estado',               roles: ADMIN,  ancho: 'cuarto' },
-        { id: 'grafico_productos', titulo: 'Fallas por producto',              roles: ADMIN,  ancho: 'cuarto' },
-        { id: 'grafico_tecnicos',  titulo: 'Carga por técnico',                roles: ADMIN,  ancho: 'cuarto' },
-        { id: 'tiempo_promedio',   titulo: 'Tiempo promedio de reparación',    roles: ADMIN,  ancho: 'cuarto' },
+        { id: 'grafico_estados',   titulo: 'Tickets por estado',               roles: ADMIN,  ancho: 'cuarto', apagado: true },
+        { id: 'grafico_productos', titulo: 'Fallas por producto',              roles: ADMIN,  ancho: 'cuarto', apagado: true },
+        { id: 'grafico_tecnicos',  titulo: 'Carga por técnico',                roles: ADMIN,  ancho: 'cuarto', apagado: true },
+        { id: 'tiempo_promedio',   titulo: 'Tiempo promedio de reparación',    roles: ADMIN,  ancho: 'cuarto', apagado: true },
         { id: 'para_hoy',          titulo: 'Para hoy',                         roles: TALLER, ancho: 'completo' },
         { id: 'alertas',           titulo: 'Alertas del taller',               roles: TALLER, ancho: 'completo' },
         { id: 'portal',            titulo: 'Mis equipos',                      roles: ['cliente'], ancho: 'completo' },
@@ -46,7 +46,8 @@ const Panel = (() => {
     const rol = () => auth.getUser()?.role || '';
     const def = id => BLOQUES.find(b => b.id === id);
     const permitido = b => b.roles.includes(rol());
-    const fabrica = () => BLOQUES.map(b => ({ id: b.id, visible: true, ancho: b.ancho }));
+    const deFabrica = b => ({ id: b.id, visible: !b.apagado, ancho: b.ancho });
+    const fabrica = () => BLOQUES.map(deFabrica);
 
     /** La disposición a usar: la guardada, completando los bloques que falten en su lugar de fábrica. */
     function disposicion(guardada) {
@@ -59,7 +60,7 @@ const Panel = (() => {
                 const k = lista.findIndex(x => x.id === BLOQUES[j].id);
                 if (k >= 0) { pos = k + 1; break; }
             }
-            lista.splice(pos, 0, { id: b.id, visible: true, ancho: b.ancho });
+            lista.splice(pos, 0, deFabrica(b));
         });
         return lista;
     }
