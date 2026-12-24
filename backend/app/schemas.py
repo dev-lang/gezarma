@@ -303,6 +303,7 @@ class TicketSetRelacion(BaseModel):
 
 class Ticket(TicketBase):
     id:                   int
+    numero_serie:         Optional[str] = None   # al cargarlo es obligatorio, pero puede haber viejos sin serie
     numero_rma:           str
     usuario_id:           int
     usuario_nombre:       Optional[str] = None

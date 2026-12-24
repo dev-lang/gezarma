@@ -163,3 +163,14 @@ def test_un_ticket_viejo_sin_serie_se_edita_y_se_clona(client, admin, make_user,
     clon = client.post(f"/tickets/{t['id']}/clone", headers=admin, json={"relacionar": True})
     assert clon.status_code == 200, clon.text
     assert _consulta(client, clon.json()["numero_rma"], " ").status_code == 404
+
+
+def test_un_ticket_con_la_serie_nula_no_rompe_la_lista(client, admin, make_user, make_ticket):
+    """Hasta esta versión se podía guardar así por la API: la lista entera daba error 500."""
+    h, _ = make_user()
+    t = make_ticket(h, serie="SER-5")
+    _sin_serie(t["id"], None)
+    for quien in (admin, h):
+        r = client.get("/tickets/", headers=quien)
+        assert r.status_code == 200 and t["id"] in [x["id"] for x in r.json()]
+        assert client.get(f"/tickets/{t['id']}", headers=quien).json()["numero_serie"] is None
