@@ -14,7 +14,7 @@ from ..services import retiro as retiro_service
 from ._tickets_comun import con_relaciones, ticket_o_404
 from ..services.ticket_service import (
     process_ticket_creation, log_event, notify_ticket_actors,
-    garantia_de_compra, validar_fecha_compra
+    garantia_de_compra, serie_para_mostrar, validar_fecha_compra
 )
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
@@ -210,6 +210,7 @@ def presupuestos_pendientes(
                      models.Ticket.estado.notin_(estados_service.finales(db)))
              .order_by(P.fecha_actualizacion.asc()).limit(100).all())
     return [{"id": p.ticket_id, "numero_rma": p.ticket.numero_rma, "producto": p.ticket.producto,
+             "serie": serie_para_mostrar(p.ticket),
              "cliente": p.ticket.cliente.nombre if p.ticket.cliente else None,
              "telefono": p.ticket.cliente.telefono if p.ticket.cliente else None,
              **({"total": sum(i.cantidad * i.precio_cliente for i in p.items)} if es_admin else {}),
@@ -228,7 +229,7 @@ def retiro_pendientes(
     out = []
     for t in retiro_service.pendientes(db):
         i = retiro_service.info(db, t, ahora)
-        out.append({"id": t.id, "numero_rma": t.numero_rma, "producto": t.producto,
+        out.append({"id": t.id, "numero_rma": t.numero_rma, "producto": t.producto, "serie": serie_para_mostrar(t),
                     "cliente": t.cliente.nombre if t.cliente else None,
                     "telefono": t.cliente.telefono if t.cliente else None,
                     "listo_desde": iso_utc(i["listo_desde"]), "vence": iso_utc(i["vence"]),

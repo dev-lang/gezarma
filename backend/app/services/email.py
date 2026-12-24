@@ -212,6 +212,10 @@ def _pdf(db, ticket, tipo, base, idioma=None):
 
 def _enviar_al_cliente(s: Session, t: models.Ticket, asunto: str, titulo: str, parrafos: list,
                        boton: tuple = None, adjuntos: list = None) -> None:
+    from .ticket_service import serie_para_mostrar
+    serie = serie_para_mostrar(t)
+    if serie:     # después de nombrar el equipo: quien dejó varios iguales sabe de cuál se trata
+        parrafos = [parrafos[0], f"N° de serie: {serie}", *parrafos[1:]]
     enviar(s, [_mail_usuario(t.cliente)], asunto, titulo, [f"Hola {t.cliente.nombre},"] + parrafos, boton, adjuntos,
            idioma=idiomas.de_usuario(s, t.cliente), para_cliente=True)
 

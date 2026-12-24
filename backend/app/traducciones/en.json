@@ -1544,6 +1544,7 @@
  "N° de serie *": "Serial number *",
  "N° de serie del equipo nuevo *": "New device serial No. *",
  "N° de serie inválido: entre 3 y 50 caracteres, con letras, números, espacios, puntos, guiones o barras.": "Invalid serial number: 3 to 50 characters, with letters, numbers, spaces, dots, dashes or slashes.",
+ "N° de serie: {0}": "Serial number: {0}",
  "N° {0}": "No. {0}",
  "Nº Parte": "Part No.",
  "Nº Serie": "SN",
