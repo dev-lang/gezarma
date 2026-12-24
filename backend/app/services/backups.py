@@ -23,7 +23,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .. import ajustes, config, database
-from . import copia_previa
+from . import candado, copia_previa
 from ..timeutils import iso_utc, now_local, to_utc_naive
 
 log = logging.getLogger("uvicorn.error")
@@ -65,11 +65,12 @@ def _adjuntos(base: Path) -> list:
     saltear = {Path(config.BACKUP_DIR).resolve(), Path(config.REGISTROS_DIR).resolve(),
               copia_previa.carpeta(base)}
     afuera = {config.SECRET_KEY_ARCHIVO.expanduser().resolve(), base,
-              *(base.with_name(base.name + s) for s in ("-wal", "-shm", "-journal"))}
+              *(base.with_name(base.name + s) for s in ("-wal", "-shm", "-journal", candado.EN_USO, candado.RESTAURANDO))}
     archivos = []
     for carpeta, subcarpetas, nombres in os.walk(raiz):
         actual = Path(carpeta)
-        subcarpetas[:] = sorted(s for s in subcarpetas if actual / s not in saltear)
+        subcarpetas[:] = sorted(s for s in subcarpetas if actual / s not in saltear
+                                and not (actual == base.parent and s.startswith("antes-de-restaurar-")))
         for nombre in sorted(nombres):
             ruta = actual / nombre
             if ruta in afuera or nombre in ("secret_key", ".env") or ruta.is_symlink() or not ruta.is_file():
@@ -100,7 +101,8 @@ def _copiar_base(origen: Path, carpeta: Path) -> tuple:
     return limpia, version[0] if version else "desconocida"
 
 
-def _leeme(fecha: datetime, version: str, base: str) -> str:
+def _leeme(fecha: datetime, version: str, ruta_base: Path) -> str:
+    base = ruta_base.name
     return f"""COPIA DE SEGURIDAD DE GEZARMA
 Fecha: {fecha:%d/%m/%Y %H:%M:%S} ({config.TIMEZONE})
 Versión de la base (Alembic): {version}
@@ -114,6 +116,24 @@ QUÉ NO INCLUYE
   SMTP cargada en el panel. Si los necesitás, guardalos aparte y en un lugar seguro.
 
 CÓMO RESTAURAR
+Hace falta la misma versión de GEZARMA o una más nueva, y que esté cerrado.
+- En Windows: arrastrá el zip (sin descomprimir) sobre GEZARMA.bat y seguí lo que dice la ventana.
+- Con la terminal, desde la carpeta de GEZARMA y con el entorno activado:
+    python -m backend.app.restaurar RUTA_DEL_ZIP
+- Con Docker, desde la carpeta de docker-compose.yml:
+    docker compose stop
+    docker compose run --rm -v "RUTA_DEL_ZIP:/copia.zip:ro" gezarma python -m backend.app.restaurar /copia.zip
+    docker compose up -d
+  Si la copia ya está en el volumen: ... restaurar /data/backups/NOMBRE_DEL_ZIP (sin el -v).
+  Si el zip está en el servidor, lo tiene que poder leer el usuario 10001.
+Lo que había no se borra: queda en una carpeta antes-de-restaurar-FECHA, al lado de la base.
+
+EN UNA PC O UN SERVIDOR NUEVO
+Instalá GEZARMA como dice el README, no lo abras todavía, y seguí los mismos pasos.
+Con Docker, antes corré: docker compose build
+Si tenés la secret_key de la PC anterior, ponela al lado de la base antes de abrir.
+
+SI EL COMANDO NO ANDA, A MANO
 1. Instalá la misma versión de GEZARMA o una más nueva (la base se actualiza sola al arrancar).
 2. Detené la aplicación.
 3. Guardá aparte la base y los adjuntos actuales, por si hace falta volver atrás.
@@ -122,6 +142,9 @@ CÓMO RESTAURAR
 5. Reemplazá la carpeta de adjuntos (UPLOAD_DIR) por uploads/.
    Con Docker, las dos cosas van en el volumen /data y tienen que pertenecer al usuario 10001.
 6. Arrancá la aplicación.
+En la PC donde se hizo esta copia, la base estaba en {ruta_base}
+y los adjuntos en {Path(config.UPLOAD_DIR).resolve()}
+A mano, los números de RMA siguen desde los de la copia y pueden repetir etiquetas ya pegadas.
 
 DESPUÉS DE RESTAURAR
 - En otra máquina (o sin la secret_key original) hay que volver a iniciar sesión.
@@ -170,7 +193,7 @@ def _armar(motivo: str) -> dict:
         parcial = Path(tmp) / "copia.zip"
         with zipfile.ZipFile(parcial, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
             z.comment = motivo.encode()
-            z.writestr("LEEME.txt", _leeme(fecha, version, base.name))
+            z.writestr("LEEME.txt", _leeme(fecha, version, base))
             z.write(copia, base.name)
             for ruta, adentro in adjuntos:
                 tipo = zipfile.ZIP_STORED if ruta.suffix.lower() in _YA_COMPRIMIDOS else zipfile.ZIP_DEFLATED

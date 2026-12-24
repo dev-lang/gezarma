@@ -65,6 +65,22 @@ def _avisar_referencias_rotas(eng, log) -> None:
         log.warning("Hay %d fila(s) con una referencia a algo que ya no existe: %s", len(rotas), ", ".join(tablas))
 
 
+def _alembic(url: str):
+    """(configuración, versiones que conoce este programa)."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    from .config import ROOT_DIR
+    cfg = Config(str(ROOT_DIR / "alembic.ini"))
+    cfg.attributes["configure_logger"] = False   # no pisar la config de logs de uvicorn
+    cfg.attributes["url"] = url
+    return cfg, ScriptDirectory.from_config(cfg)
+
+
+def versiones_conocidas() -> set:
+    return {r.revision for r in _alembic("")[1].walk_revisions()}
+
+
 def run_migrations(bind=None) -> list:
     """Lleva la base a la última versión con Alembic (se llama al arrancar la app).
 
@@ -79,20 +95,14 @@ def run_migrations(bind=None) -> list:
     import logging
     from alembic import command
     from alembic.autogenerate import compare_metadata
-    from alembic.config import Config
     from alembic.migration import MigrationContext
-    from alembic.script import ScriptDirectory
     from sqlalchemy import inspect
 
-    from .config import ROOT_DIR
     from .services import copia_previa
 
     log = logging.getLogger("uvicorn.error")
     eng = bind if bind is not None else engine   # `bind` permite migrar otra base (tests)
-    cfg = Config(str(ROOT_DIR / "alembic.ini"))
-    cfg.attributes["configure_logger"] = False   # no pisar la config de logs de uvicorn
-    cfg.attributes["url"] = eng.url.render_as_string(hide_password=False)
-    programa = ScriptDirectory.from_config(cfg)
+    cfg, programa = _alembic(eng.url.render_as_string(hide_password=False))
     ultima = programa.get_current_head()
 
     insp = inspect(eng)

@@ -10,6 +10,9 @@ uploads/
 backups/
 registros/
 antes-de-actualizar/
+antes-de-restaurar-*/
+*.en-uso
+*.restaurando
 
 # Entorno
 .env

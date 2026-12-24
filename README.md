@@ -266,7 +266,7 @@ Todo se configura con variables de entorno o con un archivo `.env` en la raíz (
 | `BACKUP_DIARIOS` / `BACKUP_SEMANALES` | `7` / `4` | Cuántas copias automáticas se conservan. Las hechas a mano no se borran solas. |
 | `PUBLIC_URL` | (vacía) | Dirección pública del sistema, para los QR y los links de los mails (ej. `https://rma.tuempresa.com`). Vacía = la dirección con la que se accede. También se puede cargar en *Ajustes*. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | (vacías), `587`, `starttls` | Servidor de correo, si en *Ajustes* elegís tomar la configuración SMTP del `.env` (la otra opción es cargarla en el panel). |
-| `TAREAS_PERIODICAS` | `1` | Revisión automática de SLA y recordatorios de equipos para retirar. Poné `0` si corrés más de un proceso de la app (así no avisa dos veces). |
+| `TAREAS_PERIODICAS` | `1` | Revisión automática de SLA y recordatorios de equipos para retirar. Con `0` no salen avisos ni se hace la copia diaria. |
 | `PORT` | `8000` | Puerto publicado por Docker Compose. |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | IP(s) del proxy inverso en el que se confía para conocer la IP real del cliente (ver *Deploy*). |
 
@@ -384,15 +384,29 @@ Checklist:
 - `FORWARDED_ALLOW_IPS` con la IP desde la que el proxy llega a la app. Así el bloqueo por intentos fallidos de login usa la IP real de cada cliente y no la del proxy (que bloquearía a todos a la vez). Con Docker y el proxy en el mismo host, suele ser el gateway de la red de Docker: `docker network inspect gezarma_default` → `Gateway`.
 - No publicar el puerto 8000 directo a internet si hay proxy: en `docker-compose.yml` se puede usar `"127.0.0.1:8000:8000"`.
 - `PUBLIC_URL` (o *Ajustes → URL pública*) con la dirección real, para que los QR y los links de los mails funcionen desde afuera.
-- Correr **un solo proceso** de la app (sin `--workers` > 1): la revisión de SLA y el límite de intentos del seguimiento público viven en el proceso. Si necesitás más de uno, dejá `TAREAS_PERIODICAS=1` solo en uno.
+- Correr **un solo proceso** de la app (sin `--workers` > 1): la revisión de SLA y el límite de intentos del seguimiento público viven en el proceso. Con SQLite, un segundo proceso con la misma base no arranca y lo avisa.
 
 ### Backups
 
-Con SQLite, la app hace sola una copia por día (base y adjuntos) en `backups/`, junto a la base (en Docker, `/data/backups`), y conserva 7 diarias y 4 semanales. En *Administración → Copias de seguridad* se ve cuánto ocupan y se pueden crear, descargar y borrar. El zip trae un `LEEME.txt` con los pasos para restaurar. No incluye la `secret_key`, el `.env` ni la contraseña SMTP del panel: guardalos aparte.
+Con SQLite, la app hace sola una copia por día (base y adjuntos) en `backups/`, junto a la base (en Docker, `/data/backups`), y conserva 7 diarias y 4 semanales. En *Administración → Copias de seguridad* se ve cuánto ocupan y se pueden crear, descargar y borrar. No incluye la `secret_key`, el `.env` ni la contraseña SMTP del panel: guardalos aparte.
 
 **Las copias quedan en el mismo disco que los datos**: bajá una cada tanto y guardala fuera de la PC del taller, o apuntá `BACKUP_DIR` a otro disco.
 
 Además, cuando una versión nueva cambia la base, antes de tocarla queda una copia en `antes-de-actualizar/`, al lado de la base (las tres últimas). Si no hay lugar para copiarla, no se actualiza y lo dice. Esa copia no trae los adjuntos, porque la actualización no los toca.
+
+**Para restaurar una copia**, con GEZARMA cerrado:
+
+- En Windows, arrastrá el zip (sin descomprimir) sobre `GEZARMA.bat`.
+- Con la terminal: `python -m backend.app.restaurar RUTA_DEL_ZIP`.
+- Con Docker:
+
+  ```bash
+  docker compose stop
+  docker compose run --rm -v "RUTA_DEL_ZIP:/copia.zip:ro" gezarma python -m backend.app.restaurar /copia.zip
+  docker compose up -d
+  ```
+
+Revisa la copia antes de tocar nada y pide confirmación. Lo que había no se borra: queda en `antes-de-restaurar-FECHA/`, al lado de la base. Al terminar dice qué falta revisar. El `LEEME.txt` del zip explica lo mismo, cómo hacerlo en una PC nueva y los pasos a mano. También acepta las copias `.db` de `antes-de-actualizar/`.
 
 También se puede respaldar a mano. Con Docker (frená la app para que la copia de SQLite sea consistente):
 

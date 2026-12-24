@@ -29,6 +29,10 @@ def _next_serie(current: str) -> str:
         return chr(ord(a) + 1) + "A"
     raise ValueError("RMA counter exhausted for this year/prefix")
 
+def pasar_serie(serie: str, seq: int) -> tuple:
+    """AA 1000 → AB 001 (y AA 1050 → AB 051)."""
+    return (serie, seq) if seq <= 999 else (_next_serie(serie), seq - 999)
+
 def generate_rma_number(db: Session, user_rol: str, year: int = None) -> str:
     """Siguiente N° de RMA, sin repetidos aunque haya dos altas a la vez.
 
@@ -60,7 +64,7 @@ def generate_rma_number(db: Session, user_rol: str, year: int = None) -> str:
             continue
         cid, serie, seq = fila
         if seq > 999:
-            serie, seq = _next_serie(serie), 1
+            serie, seq = pasar_serie(serie, seq)
             db.execute(update(C).where(C.id == cid).values(serie=serie, last_seq=seq)
                        .execution_options(synchronize_session=False))
         return f"RMA-{year}-{prefix}{serie}{seq:03d}"

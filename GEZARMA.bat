@@ -2,9 +2,14 @@
 rem GEZARMA - doble clic para arrancar el servidor y abrir el navegador.
 rem La primera vez arma el entorno solo. Para frenarlo: Ctrl+C o cerrar esta ventana.
 rem Otro puerto:  GEZARMA.bat 8080
+rem Restaurar una copia de seguridad: arrastrar el .zip (o el .db) sobre este archivo.
 setlocal
+set "COPIA="
+if /i "%~x1"==".zip" set "COPIA=%~f1"
+if /i "%~x1"==".db" set "COPIA=%~f1"
 cd /d "%~dp0"
 title GEZARMA
+if defined COPIA goto entorno
 set "PUERTO=%~1"
 if "%PUERTO%"=="" set "PUERTO=8000"
 set "URL=http://localhost:%PUERTO%"
@@ -16,6 +21,7 @@ rem Responde otra cosa en ese puerto
 curl.exe -s -o nul --max-time 3 "http://127.0.0.1:%PUERTO%/" >nul 2>&1
 if not errorlevel 1 goto puerto_ocupado
 
+:entorno
 set "ENTORNO=.venv"
 if exist "venv\Scripts\python.exe" if not exist ".venv\Scripts\python.exe" set "ENTORNO=venv"
 set "PY=%ENTORNO%\Scripts\python.exe"
@@ -42,6 +48,7 @@ if errorlevel 1 goto falta_instalar
 echo No se pudieron revisar las dependencias (sin internet?). Se arranca con las que hay.
 
 :arrancar
+if defined COPIA goto restaurar
 echo.
 echo   GEZARMA en %URL%
 echo   Dejar esta ventana abierta. Para frenarlo: Ctrl+C
@@ -51,6 +58,12 @@ start "" /b powershell -NoProfile -Command "for($i=0;$i -lt 90;$i++){try{$c=New-
 "%PY%" -m uvicorn backend.app.main:app --host 0.0.0.0 --port %PUERTO%
 echo.
 echo El servidor se detuvo.
+pause
+exit /b
+
+:restaurar
+"%PY%" -m backend.app.restaurar "%COPIA%"
+echo.
 pause
 exit /b
 

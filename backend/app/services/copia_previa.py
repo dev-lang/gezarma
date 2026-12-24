@@ -19,8 +19,9 @@ import os
 import shutil
 import sqlite3
 from contextlib import closing
-from datetime import datetime
 from pathlib import Path
+
+from ..timeutils import now_local
 
 log = logging.getLogger("uvicorn.error")
 CARPETA = "antes-de-actualizar"
@@ -84,7 +85,7 @@ def preparar(base: Path, origen: str | None, destino: str) -> Path:
             raise NoSeActualiza(
                 f"No se actualizó la base: no hay espacio para copiarla antes en {donde}. Faltan "
                 f"{-(-falta // (1024 * 1024))} MB. Liberá espacio y volvé a abrir GEZARMA. Los datos no se tocaron.")
-        copia = donde / f"base-{origen}-a-{destino}-{datetime.now():%Y%m%d-%H%M%S}.db"
+        copia = donde / f"base-{origen}-a-{destino}-{now_local():%Y%m%d-%H%M%S}.db"
         while copia.exists():            # dos intentos en el mismo segundo
             copia = copia.with_name(copia.stem + "x.db")
         temporal = copia.with_suffix(".tmp")

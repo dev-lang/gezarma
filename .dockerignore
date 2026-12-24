@@ -13,6 +13,9 @@ uploads/
 backups/
 registros/
 antes-de-actualizar/
+antes-de-restaurar-*/
+*.en-uso
+*.restaurando
 data/
 
 # Python / tests / docs
