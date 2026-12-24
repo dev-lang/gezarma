@@ -12,6 +12,14 @@ def _gen_temp_password(length=10) -> str:
     chars = string.ascii_letters + string.digits
     return "".join(secrets.choice(chars) for _ in range(length))
 
+def clave_temporal(u: models.Usuario) -> str:
+    """Le pone una clave que tiene que cambiar al entrar y cierra sus sesiones. No se guarda en claro."""
+    clave = _gen_temp_password()
+    u.password_hash = auth.get_password_hash(clave)
+    u.must_change_password = True
+    u.token_version = (u.token_version or 0) + 1
+    return clave
+
 @router.get("/", response_model=List[schemas.User])
 def list_users(
     db: Session = Depends(database.get_db),
@@ -107,11 +115,7 @@ def reset_password(
     if db_user.username == "admin" and current_user.id != db_user.id:
         raise HTTPException(status_code=400, detail="No se puede resetear la clave del administrador principal desde otro usuario")
 
-    temp_pw = _gen_temp_password()
-    db_user.password_hash       = auth.get_password_hash(temp_pw)
-    db_user.must_change_password = True
-    db_user.token_version = (db_user.token_version or 0) + 1   # cierra sus sesiones abiertas
-    # The plain temp password is only returned in this response; it is never stored.
+    temp_pw = clave_temporal(db_user)
     db.commit()
     return {"temp_password": temp_pw, "username": db_user.username,
             "message": "Contraseña temporal generada. El usuario deberá cambiarla en el próximo login."}

@@ -81,6 +81,10 @@ def versiones_conocidas() -> set:
     return {r.revision for r in _alembic("")[1].walk_revisions()}
 
 
+def ultima_version() -> str:
+    return _alembic("")[1].get_current_head()
+
+
 def run_migrations(bind=None) -> list:
     """Lleva la base a la última versión con Alembic (se llama al arrancar la app).
 

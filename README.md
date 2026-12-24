@@ -233,6 +233,30 @@ Problemas comunes:
 
 Usuario **`admin`** con la contraseña de `ADMIN_PASSWORD`. Si no la definiste, la contraseña es `admin123` y el sistema pide cambiarla en el primer login. Ese usuario solo se crea si la base está vacía; cambiar `ADMIN_PASSWORD` después no modifica la clave de un admin existente.
 
+### No puedo entrar
+
+**Se perdió la clave de un administrador o un técnico**, y nadie más puede cambiarla desde *Administración → Usuarios*. En la PC del servidor:
+
+- **Windows:** cerrá GEZARMA. En la carpeta de GEZARMA, escribí `powershell` en la barra de direcciones del Explorador, Enter, y corré (si tu entorno se llama `venv`, sin el punto):
+
+  ```powershell
+  .venv\Scripts\python.exe -m backend.app.recuperar_acceso
+  ```
+
+- **Docker**, desde la carpeta de `docker-compose.yml`:
+
+  ```bash
+  docker compose stop
+  docker compose run --rm gezarma python -m backend.app.recuperar_acceso
+  docker compose up -d
+  ```
+
+Pide el usuario y muestra una clave temporal en la ventana; al entrar hay que cambiarla. Las sesiones abiertas de esa cuenta se cierran. Una cuenta deshabilitada no se habilita: eso lo hace otro administrador.
+
+**«Demasiados intentos fallidos»:** se destraba solo a los minutos que dice el mensaje. El comando de arriba también borra los intentos de esa cuenta.
+
+### Configuración inicial
+
 En un sistema nuevo se abre la **configuración inicial**, un asistente de 8 pasos. Cada paso guarda al avanzar y se puede saltear:
 
 1. **Tu taller**: nombre, logo, datos de contacto e idioma, con la vista previa de la orden de ingreso.
