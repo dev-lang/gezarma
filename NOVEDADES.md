@@ -2,6 +2,16 @@
 
 Qué cambió en cada versión. La versión es la fecha: se ve en *Administración → Ajustes → General*.
 
+## 2026.12.24.2
+
+**Antes de actualizar:** si los QR y los links de los mails usaban la dirección de tu red (`192.168…`) sin haberla cargado, desaparecen: cargá la dirección en *Ajustes → General*.
+
+- **Algunos números cambian:** el panel cuenta los últimos 90 días, «Listos sin retirar» solo los que siguen listos, y el dólar de Power BI es el mismo de Finanzas (`docs/powerbi.md`).
+- Al cerrar o enviar se pausan los cronómetros y se libera el estante. Al cancelar, se elige qué repuestos vuelven al stock. Hay un filtro nuevo, «Trabados +7 d», que no ve a los que van y vienen de estado.
+- Importar no toca stock ni ubicación si no se lo pedís, y cargar horas a mano sigue las reglas de *Horas*: 2 h cargadas a las 00:30 van por ahí, con desde y hasta.
+- Lo que escribís en un ticket no se pierde al recargar, las fotos pesadas entran y, en el mostrador, el lector no registra solo.
+- Equivocarse de clave ya no deja afuera a todo el taller, y un puntaje de 1 o 2 en la encuesta avisa en el momento.
+
 ## 2026.12.24
 
 **Antes de actualizar:** con SQLite, dos GEZARMA abiertos con la misma base ya no pueden funcionar a la vez. Si usás más de uno, dejá uno solo. Y si otro sitio llama a la API de GEZARMA, definí `CORS_ORIGINS` en el `.env` con su dirección: ya no viene abierto.
