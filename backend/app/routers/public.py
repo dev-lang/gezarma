@@ -85,7 +85,7 @@ def _retiro(db: Session, ticket: models.Ticket):
 
 def _encuesta(db: Session, ticket: models.Ticket):
     from ..services import encuestas
-    if not encuestas.habilitada(db, ticket):
+    if not encuestas.visible(db, ticket):
         return None
     return {"respondida": ticket.encuesta is not None,
             "puntaje": ticket.encuesta.puntaje if ticket.encuesta else None}

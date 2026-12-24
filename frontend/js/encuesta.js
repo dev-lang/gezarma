@@ -2,7 +2,7 @@
  * encuesta.js — Encuesta de satisfacción.
  * - En el detalle del ticket: el cliente califica (1 a 5) cuando se cierra; el
  *   taller ve la calificación.
- * - En el panel del taller: promedio, distribución y últimos comentarios.
+ * - En el panel del taller: promedio, distribución y qué dijeron (los que quedaron mal, primero).
  */
 const Encuesta = (() => {
     const ETIQUETAS = ['', 'Muy mala', 'Mala', 'Regular', 'Buena', 'Excelente'];
@@ -59,6 +59,10 @@ const Encuesta = (() => {
             return;
         }
         if (!esCliente || ticket.estado !== 'Cerrado' || !(await activa())) { card.classList.add('hidden'); return; }
+        // Rechazó el presupuesto: no se reparó, no hay nada que calificar
+        const presupuesto = await api.getPresupuesto(ticket.id).catch(() => null);
+        if (ui.currentTicketId !== ticket.id) return;
+        if (presupuesto?.estado === 'rechazado') { card.classList.add('hidden'); return; }
         card.innerHTML = `
         <div class="bg-blue-50 border border-blue-100 p-4 rounded-lg">
             <h3 class="text-blue-800 font-bold text-sm mb-1">¿Cómo te fue con la reparación?</h3>
@@ -111,12 +115,13 @@ const Encuesta = (() => {
                 </div>`).join('')}
             </div>
             <div>
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">Últimos comentarios</p>
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">Qué dijeron</p>
                 ${r.comentarios.length ? `<ul class="space-y-2 max-h-40 overflow-y-auto">${r.comentarios.map(c => `
                     <li class="text-sm cursor-pointer hover:bg-gray-50 rounded" onclick="api.getTicket(${c.ticket_id}).then(t => ui.showTicketDetail(t))">
                         <span class="text-amber-400 text-xs">${'★'.repeat(c.puntaje)}</span>
-                        <span class="text-gray-700">“${esc(c.comentario)}”</span>
+                        <span class="text-gray-700">${c.comentario ? `“${esc(c.comentario)}”` : esc(I18N.t('Sin comentario'))}</span>
                         <span class="block text-[11px] text-gray-400">${esc(c.numero_rma)}${c.tecnico ? ' · ' + esc(c.tecnico) : ''}</span>
+                        ${c.puntaje <= 2 ? `<span class="block text-xs text-red-700">${esc(c.cliente || '')}${c.telefono ? ' · ' + esc(c.telefono) : ''}</span>` : ''}
                     </li>`).join('')}</ul>` : '<p class="text-sm text-gray-400 italic">Sin comentarios.</p>'}
             </div>
         </div>`;
