@@ -63,6 +63,9 @@
         const arriba = pila[pila.length - 1]?.el;
         if (!arriba || !visible(arriba)) return;
         if (e.key === 'Escape') {
+            // Una lista abierta debajo de un campo se cierra ella sola (ui/lista.js); el modal queda
+            const campo = document.activeElement;
+            if (campo?.getAttribute('role') === 'combobox' && campo.getAttribute('aria-expanded') === 'true') return;
             e.preventDefault(); e.stopPropagation();
             const b = botonCerrar(arriba);
             if (b) b.click(); else arriba.classList.add('hidden');

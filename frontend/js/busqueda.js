@@ -9,58 +9,36 @@
  */
 const Busqueda = (() => {
     let _iniciada = false, _espera = null, _ultima = 0;
-    let input = null, cont = null, aviso = null;
-    let _sel = -1, _q = '';   // resultado marcado con las flechas (-1 = ninguno) y búsqueda que está pintada
-
-    const opciones = () => [...cont.querySelectorAll('[data-ticket], [data-todos]')];
-
-    function marcar(i) {
-        _sel = i;
-        opciones().forEach((el, n) => {
-            el.setAttribute('aria-selected', String(n === i));
-            el.classList.toggle('bg-blue-50', n === i);
-            if (n === i) el.scrollIntoView({ block: 'nearest' });
-        });
-        if (i >= 0) input.setAttribute('aria-activedescendant', `search-op-${i}`);
-        else input.removeAttribute('aria-activedescendant');
-    }
-
-    function mostrar() {
-        cont.classList.remove('hidden');
-        input.setAttribute('aria-expanded', 'true');
-        marcar(-1);
-    }
+    let input = null, cont = null, lista = null;   // lista: flechas y lector de pantalla (ui/lista.js)
+    let _q = '';   // búsqueda que está pintada
 
     function cerrar() {
         clearTimeout(_espera);
         _ultima++;   // si hay un pedido en curso, su respuesta ya no reabre la lista
-        cont.classList.add('hidden');
-        input.setAttribute('aria-expanded', 'false');
-        aviso.textContent = '';
-        marcar(-1);
+        lista.cerrar();
     }
 
     /** Una sola fila de texto: buscando, sin resultados o error (también la lee el lector de pantalla). */
     function pintarMensaje(texto, clases = 'text-gray-400 italic') {
         cont.innerHTML = `<div role="option" aria-disabled="true" aria-selected="false" class="p-4 ${clases} text-sm">${esc(texto)}</div>`;
-        aviso.textContent = texto;
-        mostrar();
+        lista.decir(texto);
+        lista.mostrar();
     }
 
     function pintar(resultados, q) {
         _q = q;
         if (!resultados.length) return pintarMensaje('Sin resultados');
-        aviso.textContent = '';
+        lista.decir('');
         cont.innerHTML = resultados.slice(0, 6).map((t, i) => `
-                <div role="option" id="search-op-${i}" data-ticket="${t.id}" class="p-4 border-b hover:bg-gray-50 cursor-pointer transition">
+                <div role="option" data-ticket="${t.id}" class="p-4 border-b hover:bg-gray-50 cursor-pointer transition">
                     <div class="flex items-center gap-2">
                         <span class="font-bold text-blue-600 text-sm">${esc(t.numero_rma)}</span>
                         <span class="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded uppercase">${esc(t.estado)}</span>
                     </div>
                     <div class="text-xs text-gray-500 mt-0.5">${esc(t.producto)} · SN: ${esc(t.numero_serie)}</div>
                 </div>`).join('')
-            + (resultados.length > 6 ? `<div role="option" id="search-op-6" data-todos class="p-3 text-center text-blue-600 text-xs font-bold hover:bg-blue-50 cursor-pointer">Ver los ${resultados.length} resultados →</div>` : '');
-        mostrar();
+            + (resultados.length > 6 ? `<div role="option" data-todos class="p-3 text-center text-blue-600 text-xs font-bold hover:bg-blue-50 cursor-pointer">Ver los ${resultados.length} resultados →</div>` : '');
+        lista.mostrar();
     }
 
     function abrir(el) {
@@ -69,45 +47,21 @@ const Busqueda = (() => {
         else ui.loadSearchPage(_q);
     }
 
-    /** Flechas: recorren los resultados; si la lista se cerró con Escape, abajo la vuelve a abrir. */
-    function mover(e) {
-        const total = opciones().length;
-        if (!total) return;
-        if (cont.classList.contains('hidden')) {
-            if (e.key !== 'ArrowDown' || input.value.trim() !== _q) return;
-            mostrar();
-        }
-        e.preventDefault();
-        if (e.key === 'ArrowDown') marcar((_sel + 1) % total);
-        else marcar(_sel <= 0 ? total - 1 : _sel - 1);
-    }
-
-    function prepararAccesibilidad() {
-        for (const [k, v] of Object.entries({ role: 'combobox', autocomplete: 'off', 'aria-autocomplete': 'list',
-                                              'aria-controls': 'search-results', 'aria-expanded': 'false' })) input.setAttribute(k, v);
-        cont.setAttribute('role', 'listbox');
-        cont.setAttribute('aria-label', 'Resultados');
-        aviso = document.createElement('span');
-        aviso.className = 'sr-only';
-        aviso.setAttribute('role', 'status');
-        cont.after(aviso);
-    }
-
     function iniciar() {
         if (_iniciada) return;
         input = document.getElementById('global-search');
         cont = document.getElementById('search-results');
         if (!input || !cont) return;
         _iniciada = true;
-        prepararAccesibilidad();
+        lista = ListaConFlechas(input, cont, '[data-ticket], [data-todos]');
 
         input.addEventListener('keydown', e => {
             if (e.key === 'Escape') { cerrar(); return; }
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { mover(e); return; }
+            if (lista.tecla(e, { reabrir: () => input.value.trim() === _q })) return;
             if (e.key !== 'Enter') return;
             e.preventDefault();
             const q = input.value.trim();
-            const elegido = opciones()[_sel];
+            const elegido = lista.marcada();
             cerrar();
             clearTimeout(_espera);
             _ultima++;   // descarta resultados que lleguen tarde

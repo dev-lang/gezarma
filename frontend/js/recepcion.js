@@ -248,6 +248,10 @@ const Recepcion = (() => {
         await cargarConfig();
         const leerChecklist = checklistForm($('ing-checklist'));
         const pad = firmaPad($('ing-firma'));
+        // Cómo se abrió, para saber si al salir hay algo que se pierda
+        const comoEsta = () => JSON.stringify([...$('mostrador-form').querySelectorAll('input:not([type=file]),select,textarea')]
+            .map(x => (x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.value)));
+        const alAbrir = comoEsta();
 
         // Productos
         try {
@@ -280,35 +284,52 @@ const Recepcion = (() => {
             $('ing-cli-elegido-nombre').textContent = c.nombre;
             $('ing-cli-elegido-datos').textContent = [c.telefono, c.email, c.tipo_cliente === 'empresa' ? 'Empresa' : null]
                 .filter(Boolean).join(' · ') || 'Sin datos de contacto';
-            $('ing-cli-resultados').classList.add('hidden');
+            clientes.cerrar();
             modo('elegido');
+            $('ing-producto').focus();
         };
-        let espera;
+        const clientes = ListaConFlechas($('ing-cli-buscar'), $('ing-cli-resultados'), '[data-i], [data-nuevo]', { etiqueta: 'Clientes' });
+        let espera, pedido = 0, enterAntes = false;      // enterAntes: apretó Enter antes de que llegara la lista
+        const elegirConEnter = () => {
+            const opcion = clientes.marcada() || (clientes.opciones().length === 1 ? clientes.opciones()[0] : null);
+            if (opcion?.dataset.i) opcion.click();
+            else if (opcion && opcion === clientes.marcada()) opcion.click();       // «Cargarlo como nuevo», solo si se eligió
+        };
+        $('ing-cli-buscar').addEventListener('keydown', e => {
+            if (clientes.tecla(e)) return;
+            if (e.key !== 'Enter') return;
+            if (clientes.abierta()) elegirConEnter(); else enterAntes = true;
+        });
         $('ing-cli-buscar').addEventListener('input', e => {
             clearTimeout(espera);
-            const q = e.target.value.trim();
+            const q = e.target.value.trim(), turno = ++pedido;
             const res = $('ing-cli-resultados');
-            if (q.length < 2) { res.classList.add('hidden'); return; }
+            enterAntes = false;
+            clientes.cerrar();          // lo que mostraba era de otro texto
+            if (q.length < 2) return;
             espera = setTimeout(async () => {
                 try {
                     const lista = await api.request(`mostrador/clientes?q=${encodeURIComponent(q)}`);
+                    if (turno !== pedido || !res.isConnected || _estado.modoCliente !== 'buscar') return;
                     res.innerHTML = lista.length ? lista.map((c, i) => `
-                        <button type="button" data-i="${i}" class="w-full text-left px-4 py-2.5 hover:bg-gray-50 border-b last:border-0">
+                        <button type="button" data-i="${i}" tabindex="-1" class="w-full text-left px-4 py-2.5 hover:bg-gray-50 border-b last:border-0">
                             <span class="font-semibold text-gray-800">${esc(c.nombre)}</span>
                             <span class="block text-xs text-gray-500">${esc([c.telefono, c.email].filter(Boolean).join(' · ') || c.username)}</span>
                         </button>`).join('')
                         : `<div class="px-4 py-3 text-sm text-gray-500">No hay clientes con “${esc(q)}”.
-                             <button type="button" data-nuevo class="font-semibold text-blue-600 hover:text-blue-800">Cargarlo como nuevo</button></div>`;
+                             <button type="button" data-nuevo tabindex="-1" class="font-semibold text-blue-600 hover:text-blue-800">Cargarlo como nuevo</button></div>`;
                     res.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => elegir(lista[+b.dataset.i])));
                     res.querySelector('[data-nuevo]')?.addEventListener('click', () => {
-                        res.classList.add('hidden');
+                        clientes.cerrar();
                         modo('nuevo');
                         // Lo que se buscó va al campo que corresponde
                         if (q.includes('@')) $('ing-cli-email').value = q;
                         else if (/^[+\d\s().-]{6,}$/.test(q)) $('ing-cli-telefono').value = q;
                         else $('ing-cli-nombre').value = q;
                     });
-                    res.classList.remove('hidden');
+                    clientes.mostrar();
+                    clientes.decir(lista.length ? I18N.t(lista.length === 1 ? '1 resultado' : '{0} resultados', lista.length) : I18N.t('Sin resultados'));
+                    if (enterAntes) { enterAntes = false; elegirConEnter(); }
                 } catch (err) { toast.error(err.message); }
             }, 250);
         });
@@ -343,7 +364,7 @@ const Recepcion = (() => {
 
         // Volver / cancelar
         const salir = async () => {
-            const hayDatos = _estado.cliente || $('ing-serie').value || $('ing-descripcion').value || _estado.fotos.length || !pad.vacia();
+            const hayDatos = _estado.cliente || _estado.fotos.length || !pad.vacia() || comoEsta() !== alAbrir;
             if (!_estado.ticket && hayDatos && !(await confirmDialog('¿Descartar el ingreso?', 'Se pierden los datos cargados.', 'Sí, descartar',
                                                                      { cancelLabel: 'Seguir cargando' }))) return;
             cerrarMostrador();
@@ -533,6 +554,16 @@ const Recepcion = (() => {
         const CAMPO_DEL_ERROR = [[/tel[eé]fono/i, 'ing-cli-telefono'], [/email/i, 'ing-cli-email'], [/nombre del cliente/i, 'ing-cli-nombre'],
                                  [/serie/i, 'ing-serie'], [/falla/i, 'ing-descripcion'], [/fecha de compra/i, 'ing-compra'],
                                  [/producto/i, 'ing-producto'], [/firma/i, 'ing-firma-aclaracion'], [/cliente/i, 'ing-cli-buscar']];
+
+        // Enter en un campo de una línea nunca registra: el lector de códigos termina con Enter.
+        // En la serie pasa al campo siguiente. Se registra solo con el botón.
+        $('mostrador-form').addEventListener('keydown', e => {
+            if (e.key !== 'Enter' || !e.target.matches('input')) return;
+            e.preventDefault();
+            if (e.target.id !== 'ing-serie') return;
+            const campos = [...$('mostrador-form').querySelectorAll('input,select,textarea')].filter(x => x.offsetParent !== null);
+            campos[campos.indexOf(e.target) + 1]?.focus();
+        });
 
         // Registrar
         $('mostrador-form').addEventListener('submit', async e => {
