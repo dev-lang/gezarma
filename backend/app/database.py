@@ -53,6 +53,18 @@ def bloquear(db, fila) -> None:
     db.expire_all()
 
 
+def _avisar_referencias_rotas(eng, log) -> None:
+    """Las migraciones recrean tablas sin controlar las claves foráneas: se revisa al final.
+    Solo avisa; no frena el arranque."""
+    if eng.dialect.name != "sqlite":
+        return
+    with eng.connect() as conn:
+        rotas = conn.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+    if rotas:
+        tablas = sorted({f"{f[0]} → {f[2]}" for f in rotas})
+        log.warning("Hay %d fila(s) con una referencia a algo que ya no existe: %s", len(rotas), ", ".join(tablas))
+
+
 def run_migrations(bind=None) -> list:
     """Lleva la base a la última versión con Alembic (se llama al arrancar la app).
 
@@ -86,6 +98,7 @@ def run_migrations(bind=None) -> list:
         command.stamp(cfg, base_rev)
 
     command.upgrade(cfg, "head")
+    _avisar_referencias_rotas(eng, log)
 
     with eng.connect() as conn:
         diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
