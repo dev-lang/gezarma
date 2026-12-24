@@ -119,6 +119,23 @@ function renderPresupuestoCard(budget, userRole) {
         !isTechAdmin || (budget.versiones && budget.versiones.length === 0));
 }
 
+/** Cambia el estado de la versión que se está viendo. Si ya no es la vigente, la recarga y avisa (devuelve false). */
+async function cambiarEstado(estado, userRole) {
+    try {
+        _currentBudget = await api.updateEstadoPresupuesto(_currentTicketId, estado, _currentBudget.version);
+        return true;
+    } catch (e) {
+        if (e.status !== 409) throw e;
+        showToast(e.message, "warn");
+        const id = _currentTicketId;
+        const vigente = await api.getPresupuesto(id).catch(() => null);   // el cliente no ve los borradores
+        if (id !== _currentTicketId || !$("presupuesto-empty")) return false;
+        _currentBudget = vigente;
+        renderPresupuestoCard(vigente, userRole);
+        return false;
+    }
+}
+
 function bindCardEvents(userRole) {
     /* Create */
     $("create-presupuesto-btn").onclick = () => openBudgetModal(false);
@@ -130,7 +147,7 @@ function bindCardEvents(userRole) {
     $("send-presupuesto-btn").onclick = async () => {
         if (!await confirmDialog("¿Enviar el presupuesto al cliente?", "El cliente lo va a ver en el portal y podrá aprobarlo o rechazarlo.", "Enviar", { peligro: false })) return;
         try {
-            _currentBudget = await api.updateEstadoPresupuesto(_currentTicketId, "enviado");
+            if (!await cambiarEstado("enviado", userRole)) return;
             renderPresupuestoCard(_currentBudget, userRole);
             showToast("Presupuesto enviado al cliente", "success");
         } catch (e) { showToast(e.message || "Error", "error"); }
@@ -140,7 +157,7 @@ function bindCardEvents(userRole) {
     $("approve-presupuesto-btn").onclick = async () => {
         if (!await confirmDialog("¿Aprobar el presupuesto?", "", "Aprobar", { peligro: false })) return;
         try {
-            _currentBudget = await api.updateEstadoPresupuesto(_currentTicketId, "aprobado");
+            if (!await cambiarEstado("aprobado", userRole)) return;
             renderPresupuestoCard(_currentBudget, userRole);
             showToast("Presupuesto aprobado.", "success");
             // Al aprobar se descuenta stock: el select de repuestos del detalle quedó viejo
@@ -152,7 +169,7 @@ function bindCardEvents(userRole) {
     $("reject-presupuesto-btn").onclick = async () => {
         if (!await confirmDialog("¿Rechazar el presupuesto?", "", "Rechazar")) return;
         try {
-            _currentBudget = await api.updateEstadoPresupuesto(_currentTicketId, "rechazado");
+            if (!await cambiarEstado("rechazado", userRole)) return;
             renderPresupuestoCard(_currentBudget, userRole);
             showToast("Presupuesto rechazado", "warn");
         } catch (e) { showToast(e.message || "Error", "error"); }

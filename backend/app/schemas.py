@@ -515,6 +515,7 @@ class PresupuestoUpdate(BaseModel):
 
 class PresupuestoEstadoUpdate(BaseModel):
     estado: str
+    version: Optional[int] = None   # la que mostraba la pantalla (obligatoria para el cliente)
 
 class PresupuestoVersionOut(BaseModel):
     id:             int

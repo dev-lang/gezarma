@@ -121,7 +121,7 @@ def test_presupuesto_no_descuenta_dos_veces_lo_ya_cargado(client, admin, make_pa
     t = make_ticket(cli)
     client.post(f"/tickets/{t['id']}/parts", headers=tec, json={"part_id": p["id"], "cantidad": 1})   # a mano, al diagnosticar
     _presupuesto(client, tec, t["id"], [{"repuesto_id": p["id"], "cantidad": 3, "costo_interno": 1, "precio_cliente": 2}])
-    client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=cli, json={"estado": "aprobado"})
+    client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=cli, json={"estado": "aprobado", "version": 2})
     assert _stock(client, admin, p["id"]) == 7                      # 3 en total, no 1 + 3
     usados = client.get(f"/tickets/{t['id']}", headers=tec).json()["repuestos_usados"]
     assert [(u["id"], u["cantidad"]) for u in usados] == [(p["id"], 3)]

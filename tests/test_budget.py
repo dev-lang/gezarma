@@ -44,8 +44,8 @@ def test_otro_cliente_no_aprueba_presupuesto_ajeno(client, make_user, ticket_con
 def test_cliente_solo_aprueba_o_rechaza(client, ticket_con_presupuesto):
     a, tid = ticket_con_presupuesto
     url = f"/budget/tickets/{tid}/presupuesto/estado"
-    assert client.patch(url, headers=a, json={"estado": "borrador"}).status_code == 403
-    r = client.patch(url, headers=a, json={"estado": "aprobado"})
+    assert client.patch(url, headers=a, json={"estado": "borrador", "version": 2}).status_code == 403
+    r = client.patch(url, headers=a, json={"estado": "aprobado", "version": 2})
     assert r.status_code == 200 and r.json()["ganancia"] is None
 
 

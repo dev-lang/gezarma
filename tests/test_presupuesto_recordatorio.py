@@ -20,8 +20,9 @@ def cada_3(client, admin):
                json={"presupuesto_recordatorio_dias": 0, "presupuesto_recordatorio_max": 3})
 
 
-def _estado(client, h, t, estado):
-    r = client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=h, json={"estado": estado})
+def _estado(client, h, t, estado, version=None):
+    r = client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=h,
+                     json={"estado": estado, "version": version})
     assert r.status_code == 200, r.text
 
 
@@ -151,7 +152,7 @@ def test_solo_los_enviados(client, admin, make_user, make_ticket, cada_3, estado
     t = make_ticket(h)
     _presupuestar(client, admin, t, enviar=estado != "borrador")
     if estado != "borrador":
-        _estado(client, h, t, estado)
+        _estado(client, h, t, estado, version=2)
     _revisar(10)
     assert _presupuesto(t)[0] == 0 and not _avisos(client, h, ESPERA, t)
 

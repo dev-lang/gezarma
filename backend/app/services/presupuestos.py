@@ -5,6 +5,8 @@ Versiones, ítems vinculados a repuestos, descuento de stock al aprobar y
 estadísticas financieras. Lo usa routers/budget.py. Ninguna función hace commit:
 lo decide quien llama.
 """
+import re
+
 from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -42,6 +44,36 @@ def guardar_version(db: Session, presupuesto: models.Presupuesto, usuario_id: in
         usuario_id=usuario_id,
     )
     db.add(version)
+
+
+# ── Historial ────────────────────────────────────────────────────────────────
+
+def anotar_estado(db: Session, presupuesto: models.Presupuesto, usuario_id: int, anterior: str, nuevo: str,
+                  version_vista: int) -> None:
+    """El único lugar que escribe el evento «presupuesto_estado»: es la prueba de qué se aprobó.
+
+    Los estados van en valor_anterior / valor_nuevo, nunca en estado_nuevo: el seguimiento
+    público muestra todo evento que lo tenga, y «aprobado» no es un estado del equipo."""
+    from .documentos import _pesos
+    anterior, nuevo = (models.PresupuestoEstado(e).value for e in (anterior, nuevo))
+    log_event(db, presupuesto.ticket_id, usuario_id, models.EventoHistorial.PRESUPUESTO_ESTADO,
+              f"Presupuesto: {anterior} → {nuevo} · versión {version_vista} · total {_pesos(presupuesto.precio_total)}",
+              campo="presupuesto", val_ant=anterior, val_nuevo=nuevo)
+
+
+def leer_evento(evento: models.HistorialEstado) -> tuple | None:
+    """(estado anterior, estado nuevo) de un evento «presupuesto_estado». Los anteriores a
+    diciembre de 2026 no tienen los campos: se leen de la frase."""
+    if evento.campo == "presupuesto" and evento.valor_nuevo:
+        return evento.valor_anterior, evento.valor_nuevo
+    m = re.match(r"Presupuesto: (\w+) → (\w+)", evento.detalle or "")
+    return m.groups() if m else None
+
+
+def se_envio(presupuesto: models.Presupuesto) -> bool:
+    """¿El cliente lo recibió alguna vez? Cada cambio guarda antes la versión con su estado."""
+    borrador = models.PresupuestoEstado.BORRADOR
+    return presupuesto.estado != borrador or any(v.estado != borrador for v in presupuesto.versiones)
 
 
 # ── Ítems vinculados a repuestos ─────────────────────────────────────────────

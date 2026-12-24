@@ -78,7 +78,7 @@ def test_presupuesto_con_repuesto_descuenta_al_aprobar(client, admin, make_part,
     assert vista_cliente["stock_disponible"] is None and vista_cliente["repuesto_codigo"] is None
 
     assert client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=cli,
-                        json={"estado": "aprobado"}).status_code == 200
+                        json={"estado": "aprobado", "version": 2}).status_code == 200
     assert _stock(client, admin, p["id"]) == 3
     usados = client.get(f"/tickets/{t['id']}", headers=tec).json()["repuestos_usados"]
     assert [(u["id"], u["cantidad"]) for u in usados] == [(p["id"], 2)]
@@ -92,7 +92,7 @@ def test_aprobar_sin_stock_suficiente_deja_negativo_y_avisa(client, admin, make_
     cli, _ = make_user()
     t = make_ticket(cli)
     _presupuesto(client, tec, t["id"], [{"repuesto_id": p["id"], "cantidad": 3, "precio_cliente": 10}])
-    r = client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=cli, json={"estado": "aprobado"})
+    r = client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=cli, json={"estado": "aprobado", "version": 2})
     assert r.status_code == 200                                  # al cliente no se le rechaza
     assert _stock(client, admin, p["id"]) == -2
     assert _notifs_admin(client, admin, f"Faltan repuestos: {p['nombre']}")

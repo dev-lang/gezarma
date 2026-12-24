@@ -11,7 +11,7 @@ from typing import List
 
 from .. import database, models, schemas, auth
 from ..services.ticket_service import log_event, notify_ticket_actors
-from ..services import email, presupuestos
+from ..services import email, estados, presupuestos
 from ..timeutils import utcnow
 
 router = APIRouter(prefix="/budget", tags=["budget"])
@@ -150,7 +150,7 @@ def update_presupuesto(
     if not presupuesto:
         raise HTTPException(404, "No hay presupuesto para este ticket")
 
-    # Only draft/sent can be edited
+    # El aprobado no se toca; los demás sí
     if presupuesto.estado == models.PresupuestoEstado.APROBADO:
         raise HTTPException(400, "No se puede modificar un presupuesto aprobado")
 
@@ -171,9 +171,8 @@ def update_presupuesto(
     presupuesto.actualizado_por = current_user.id
     presupuesto.fecha_actualizacion = utcnow()
 
-    # If it was sent and is being edited, revert to draft
-    if presupuesto.estado == models.PresupuestoEstado.ENVIADO:
-        presupuesto.estado = models.PresupuestoEstado.BORRADOR
+    # Editar uno enviado o rechazado lo devuelve a borrador: hay que volver a enviarlo
+    presupuesto.estado = models.PresupuestoEstado.BORRADOR
 
     log_event(db, ticket_id, current_user.id, models.EventoHistorial.PRESUPUESTO_MODIFICADO, f"Presupuesto actualizado a versión {presupuesto.version}")
     db.commit()
@@ -197,6 +196,8 @@ def delete_presupuesto(
         raise HTTPException(404, "Presupuesto no encontrado")
     if ticket.presupuesto.estado == models.PresupuestoEstado.APROBADO:
         raise HTTPException(400, "No se puede eliminar un presupuesto aprobado")
+    if presupuestos.se_envio(ticket.presupuesto):
+        raise HTTPException(400, "Este presupuesto ya se le envió al cliente: queda guardado y no se puede eliminar")
     db.delete(ticket.presupuesto)
     db.commit()
 
@@ -222,8 +223,22 @@ def update_estado_presupuesto(
     if not presupuesto:
         raise HTTPException(404, "No hay presupuesto para este ticket")
 
+    es_cliente = current_user.rol == models.UserRole.CLIENTE
     nuevo = body.estado
     actual = presupuesto.estado
+    vista = presupuesto.version
+
+    # Se responde lo que se vio. Va antes que la transición: si el taller lo está corrigiendo
+    # (volvió a borrador), el cliente tiene que leer que cambió y no «transición no permitida».
+    if es_cliente and body.version is None:
+        raise HTTPException(400, "Falta la versión del presupuesto que estás respondiendo. Actualizá la página.")
+    if body.version is not None and body.version != vista:
+        raise HTTPException(409, "El presupuesto cambió: revisalo de nuevo")
+
+    if ticket.estado == models.TicketStatus.CANCELADO.value:
+        raise HTTPException(400, "El ticket está cancelado: hay que reabrirlo antes de enviar o responder el presupuesto")
+    if es_cliente and estados.es_final(db, ticket.estado):   # el taller sí: anota tarde algo ya aceptado
+        raise HTTPException(400, "El ticket ya está cerrado: comunicate con el taller.")
 
     allowed = [t.value for t in TRANSITIONS.get(actual, [])]
     if nuevo not in allowed:
@@ -231,7 +246,7 @@ def update_estado_presupuesto(
 
     # Clients can only approve/reject; tecnico/admin can do any valid transition
     # (tecnico can also approve/reject for workflow flexibility).
-    if current_user.rol == models.UserRole.CLIENTE and nuevo not in (
+    if es_cliente and nuevo not in (
         models.PresupuestoEstado.APROBADO, models.PresupuestoEstado.RECHAZADO
     ):
         raise HTTPException(403, "El cliente solo puede aprobar o rechazar el presupuesto")
@@ -242,7 +257,7 @@ def update_estado_presupuesto(
     presupuesto.actualizado_por = current_user.id
     presupuesto.fecha_actualizacion = utcnow()
 
-    log_event(db, ticket_id, current_user.id, models.EventoHistorial.PRESUPUESTO_ESTADO, f"Presupuesto: {actual} → {nuevo}")
+    presupuestos.anotar_estado(db, presupuesto, current_user.id, actual, nuevo, vista)
     if nuevo == models.PresupuestoEstado.APROBADO:
         presupuestos.descontar_repuestos(db, ticket, presupuesto, current_user.id)
     if nuevo == models.PresupuestoEstado.ENVIADO:

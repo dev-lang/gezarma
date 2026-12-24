@@ -12,7 +12,7 @@ def test_presupuestos_sin_respuesta(client, admin, make_user, make_ticket):
     client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=admin, json={"estado": "enviado"})
     fila = next(p for p in client.get("/tickets/presupuestos/pendientes", headers=admin).json() if p["id"] == t["id"])
     assert fila["total"] == 2000 and fila["dias_esperando"] == 0
-    client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=h, json={"estado": "aprobado"})
+    client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=h, json={"estado": "aprobado", "version": 2})
     assert t["id"] not in ids()
     assert client.get("/tickets/presupuestos/pendientes", headers=h).status_code == 403
 
