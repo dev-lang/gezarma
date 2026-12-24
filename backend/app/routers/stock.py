@@ -40,31 +40,6 @@ def get_stock_history(
         q = q.filter(M.repuesto_id == repuesto_id)
     return [_enrich(m) for m in q.limit(300).all()]
 
-@router.patch("/{mov_id}", response_model=schemas.StockMovimientoOut)
-def update_stock_mov(
-    mov_id: int,
-    upd: schemas.StockMovimientoUpdate,
-    db: Session = Depends(database.get_db),
-    current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
-):
-    mov = db.query(models.StockMovimiento).filter_by(id=mov_id).first()
-    if not mov:
-        raise HTTPException(status_code=404, detail="Movimiento no encontrado")
-    if upd.nota is not None:
-        mov.nota = upd.nota
-    db.commit()
-    db.refresh(mov)
-    return _enrich(mov)
-
-@router.delete("/{mov_id}")
-def delete_stock_mov(
-    mov_id: int,
-    db: Session = Depends(database.get_db),
-    current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
-):
-    """Anula el movimiento (ver anular_stock_movimiento). Se mantiene por compatibilidad."""
-    return anular_stock_movimiento(mov_id, db, current_user)
-
 @router.post("/reposicion", response_model=schemas.StockMovimientoOut)
 def reponer_stock(
     repuesto_id: int, cantidad: int, nota: Optional[str] = None,

@@ -57,10 +57,6 @@ class UserUpdateProfile(BaseModel):
     email:    Optional[str] = None
     telefono: Optional[str] = None
 
-class UserResetPassword(BaseModel):
-    """Admin resets a user password; returns the temp password."""
-    pass
-
 class User(UserBase):
     email:                Optional[str] = None   # los clientes cargados en mostrador pueden no tener
     id:                   int
@@ -101,15 +97,6 @@ class SparePartEdit(SparePartCreate):
     """Editar: el stock que no viene no se toca."""
     stock_visto:  Optional[int] = None        # el que mostraba la pantalla: si ya no es ese, 409
     motivo_stock: str = Field("", max_length=120)
-
-class SparePartUpdate(BaseModel):
-    nombre:    Optional[str]   = None
-    codigo:    Optional[str]   = None
-    stock:     Optional[int]   = None
-    proveedor: Optional[str]   = None
-    precio:    Optional[float] = None
-    categoria: Optional[str]   = None
-    stock_minimo: Optional[int] = None
 
 class SparePartWithQty(SparePart):
     cantidad: int = 1
@@ -239,14 +226,6 @@ class TicketCreate(TicketBase):
 
 class TicketUpdateStatus(BaseModel):
     estado: str
-
-class TicketUpdatePriority(BaseModel):
-    prioridad: str
-
-    @field_validator("prioridad")
-    @classmethod
-    def _v_prioridad(cls, v):
-        return _prioridad_valida(v)
 
 class TicketUpdateAssignment(BaseModel):
     tecnico_id: Optional[int] = None
@@ -621,17 +600,7 @@ class DashboardStats(BaseModel):
     tickets_por_tecnico:             Dict[str, int]
 
 # ── System Config ─────────────────────────────────────────────────────────────
-class ConfigSistemaItem(BaseModel):
-    clave: str
-    valor: str
-    model_config = ConfigDict(from_attributes=True)
-
 class ConfigSistemaUpdate(BaseModel):
     valor: str
 
 # ── Rate Limit Info ───────────────────────────────────────────────────────────
-class RateLimitStatus(BaseModel):
-    ip_address:      str
-    intentos_recientes: int
-    bloqueado:       bool
-    segundos_restantes: Optional[int] = None
