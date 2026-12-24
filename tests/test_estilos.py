@@ -17,6 +17,14 @@ def test_tailwind_css_al_dia():
     assert not nuevas, f"clases sin estilo, correr python herramientas/estilos.py: {sorted(nuevas)}"
 
 
+def test_una_clase_mal_escrita_no_se_acepta_sola(monkeypatch):
+    propias = est.propias()
+    monkeypatch.setattr(est, "clases_usadas", lambda: {"flex", "felx", *propias})
+    quedan, nuevas = est.sin_regla(aceptar=False)
+    assert nuevas == {"felx"} and "felx" not in quedan
+    assert "felx" in est.sin_regla(aceptar=True)[0]
+
+
 def test_las_paginas_no_piden_nada_afuera():
     afuera = re.compile(r"""<(?:script|link|img|iframe)\b[^>]*\b(?:src|href)=["'](?:https?:)?//|@import|url\(["']?(?:https?:)?//""", re.I)
     archivos = est.archivos() + [os.path.join(est.FRONTEND, "css", f) for f in os.listdir(os.path.join(est.FRONTEND, "css"))

@@ -16,12 +16,21 @@ if hasattr(time, "tzset"):
     time.tzset()
 
 _TMP = tempfile.mkdtemp(prefix="gezarma-tests-")
-os.environ["DATABASE_URL"] = f"sqlite:///{os.path.join(_TMP, 'test.db')}"
-os.environ["UPLOAD_DIR"] = os.path.join(_TMP, "uploads")
-os.environ["SECRET_KEY"] = "clave-de-test"
-os.environ["ADMIN_PASSWORD"] = "admin-test-123"
-os.environ["TIMEZONE"] = "America/Argentina/Buenos_Aires"
-os.environ["TAREAS_PERIODICAS"] = "0"   # la revisión de SLA se prueba llamándola directo
+# Todas las variables que lee la app: la que falte acá la puede traer el .env de la PC
+# (tests/test_convenciones.py avisa si aparece una nueva).
+ENTORNO = {
+    "DATABASE_URL": f"sqlite:///{os.path.join(_TMP, 'test.db')}",
+    "UPLOAD_DIR": os.path.join(_TMP, "uploads"),
+    "SECRET_KEY": "clave-de-test", "SECRET_KEY_FILE": "",
+    "ADMIN_PASSWORD": "admin-test-123", "ADMIN_EMAIL": "admin@gezarma.local",
+    "ACCESS_TOKEN_EXPIRE_MINUTES": "1440",
+    "CORS_ORIGINS": "*", "PUBLIC_URL": "",
+    "TIMEZONE": "America/Argentina/Buenos_Aires",
+    "TAREAS_PERIODICAS": "0",           # la revisión de SLA se prueba llamándola directo
+    "BACKUP_DIR": os.path.join(_TMP, "backups"), "BACKUP_DIARIOS": "7", "BACKUP_SEMANALES": "4", "BACKUP_AUTOMATICO": "1",
+    "SMTP_HOST": "", "SMTP_PORT": "587", "SMTP_SECURITY": "starttls", "SMTP_USER": "", "SMTP_PASSWORD": "", "SMTP_FROM": "",
+}
+os.environ.update(ENTORNO)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

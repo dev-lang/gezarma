@@ -105,7 +105,7 @@ def test_no_viaja_en_la_copia_de_seguridad(tmp_path, monkeypatch):
 def _servidor(tmp_path, codigo="", segundos=25):
     """Arranca la app de verdad (con uvicorn) en una carpeta propia y devuelve el registro."""
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path / 'b.db'}", "UPLOAD_DIR": str(tmp_path / "up"),
-           "TAREAS_PERIODICAS": "0", "SECRET_KEY": "x" * 40}
+           "TAREAS_PERIODICAS": "0", "SECRET_KEY": "x" * 40, "BACKUP_DIR": ""}
     programa = ("import threading, uvicorn, backend.app.main as m\n" + codigo +
                 "\ns = uvicorn.Server(uvicorn.Config(m.app, port=0))\n"
                 "threading.Timer(4, lambda: setattr(s, 'should_exit', True)).start()\ns.run()\n")

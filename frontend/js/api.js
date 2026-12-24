@@ -254,10 +254,6 @@ const api = {
     resetPassword(userId)  { return this.request(`users/${userId}/reset-password`, { method: "POST" }); },
     changePassword(currentPw, newPw) { return this.request("users/change-password", { method: "POST", body: JSON.stringify({ current_password: currentPw, new_password: newPw }) }); },
 
-    // ── Tickets: edit fields, clone, relation ─────────────────────────────
-    editTicketFields(id, data)   { return this.request(`tickets/${id}/fields`, { method: "PATCH", body: JSON.stringify(data) }); },
-    setTicketRelation(id, relId) { return this.request(`tickets/${id}/relation`, { method: "PATCH", body: JSON.stringify({ ticket_relacionado_id: relId }) }); },
-
     // ── Stock: edit/delete movement ───────────────────────────────────────
     updateStockMovimiento(id, nota) { return this.request(`stock/history/${id}`, { method: "PATCH", body: JSON.stringify({ nota }) }); },
     deleteStockMovimiento(id)       { return this.request(`stock/history/${id}`, { method: "DELETE" }); },

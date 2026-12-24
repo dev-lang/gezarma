@@ -534,7 +534,7 @@ La app no pide nada afuera: los estilos, la letra (Inter) y los gráficos (Chart
 python herramientas/estilos.py
 ```
 
-Si te olvidás, `tests/test_estilos.py` falla y dice cuál falta. El mismo test revisa que ninguna página pida algo a otro sitio.
+Si te olvidás, `tests/test_estilos.py` falla y dice cuál falta. Una clase propia (la que no es de Tailwind) se da por buena con `--aceptar`. El mismo test revisa que ninguna página pida algo a otro sitio.
 
 ### Modo oscuro
 

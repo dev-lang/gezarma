@@ -2,6 +2,7 @@
 import io
 import shutil
 import sqlite3
+import warnings
 import zipfile
 from collections import namedtuple
 from datetime import datetime, timedelta
@@ -86,7 +87,10 @@ def test_no_incluye_secretos(client, admin, carpeta, tmp_path, monkeypatch):
     (datos / "secret_key").write_text("CLAVE-DEL-SISTEMA")
     (datos / "otra_clave").write_text("CLAVE-DEL-SISTEMA")
     (datos / ".env").write_text("SMTP_PASSWORD=x")
-    (datos / "enlace.txt").symlink_to(datos / "secret_key")
+    try:
+        (datos / "enlace.txt").symlink_to(datos / "secret_key")
+    except OSError:              # Windows sin permiso para crearlos: el resto se prueba igual
+        warnings.warn("no se pudo crear un enlace simbólico: esa parte quedó sin probar")
     (datos / "backups").mkdir()
     (datos / "backups" / "gezarma-20200101-000000.zip").write_bytes(b"vieja")
     monkeypatch.setattr(config, "UPLOAD_DIR", str(datos))
