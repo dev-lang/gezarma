@@ -13,7 +13,9 @@ router = APIRouter(prefix="/tags", tags=["tags"])
 @router.get("/", response_model=List[schemas.Tag])
 def list_tags(
     db: Session = Depends(database.get_db),
-    current_user: models.Usuario = Depends(auth.get_current_user)
+    current_user: models.Usuario = Depends(auth.check_role([
+        models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO
+    ]))
 ):
     return db.query(models.Tag).order_by(models.Tag.nombre).all()
 

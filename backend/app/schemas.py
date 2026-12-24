@@ -373,14 +373,23 @@ class Ticket(TicketBase):
 
     @classmethod
     def for_viewer(cls, obj, user):
-        """Serialize a ticket for `user`. Clients don't get internal parts data
-        (stock, supplier, cost price) — only name, code and quantity."""
+        """El ticket como lo puede ver `user`. Al cliente no le va lo interno: de los repuestos,
+        solo nombre, código y cantidad; ni dónde está el equipo, ni las etiquetas, ni el RMA de
+        un ticket vinculado que es de otro cliente."""
         data = cls.from_orm_with_tecnico(obj, user.id)
         if user.rol == "cliente":
             for r in data.repuestos_usados:
                 r.stock = r.proveedor = r.proveedor_id = r.precio = r.stock_minimo = None
                 r.ubicacion_id = r.ubicacion_ruta = None
             data.ubicacion_id = data.ubicacion_ruta = data.ubicacion_fecha = data.envio_abierto = None
+            data.tags = []
+            propio = lambda t: t is not None and t.usuario_id == user.id   # noqa: E731
+            if not propio(obj.origen):
+                data.clonado_de = data.rma_clonado_de = None
+            if not propio(obj.relacionado):
+                data.ticket_relacionado = data.rma_relacionado = None
+            if not propio(obj.reingreso_origen):
+                data.reingreso_de = data.rma_reingreso_de = None
         return data
 
     model_config = ConfigDict(from_attributes=True)

@@ -23,18 +23,21 @@ router = APIRouter(prefix="/tickets", tags=["tickets"])
 VALID_ESTADOS = {s.value for s in models.TicketStatus}
 
 # ── Helper: serialize historial entries ──────────────────────────────────────
-def _historial_out(entries):
+def _historial_out(entries, para_cliente=False):
+    """Al cliente no le va el texto de los cambios de estado: puede nombrar al fabricante o a
+    otro ticket. La pantalla arma la frase con el estado anterior y el nuevo."""
     result = []
     for e in entries:
+        tipo = e.tipo_evento or models.EventoHistorial.CAMBIO_ESTADO.value
         result.append(schemas.HistorialEntry(
             id=e.id, ticket_id=e.ticket_id,
-            tipo_evento=e.tipo_evento or "cambio_estado",
+            tipo_evento=tipo,
             estado_anterior=e.estado_anterior,
             estado_nuevo=e.estado_nuevo,
             campo=e.campo,
             valor_anterior=e.valor_anterior,
             valor_nuevo=e.valor_nuevo,
-            detalle=e.detalle,
+            detalle=None if para_cliente and tipo == models.EventoHistorial.CAMBIO_ESTADO else e.detalle,
             usuario_nombre=e.usuario.nombre if e.usuario else None,
             fecha=e.fecha,
         ))
@@ -479,14 +482,14 @@ def get_ticket_history(
     ticket = ticket_o_404(db, ticket_id)
     if current_user.rol == models.UserRole.CLIENTE and ticket.usuario_id != current_user.id:
         raise HTTPException(status_code=403, detail="Acceso denegado")
+    es_cliente = current_user.rol == models.UserRole.CLIENTE
     query = db.query(models.HistorialEstado).filter_by(ticket_id=ticket_id)
-    if current_user.rol == models.UserRole.CLIENTE:
-        # Las notas internas se registran en el historial con su texto: no son para el cliente
-        # ni las correcciones de horas del taller
-        query = query.filter(models.HistorialEstado.tipo_evento.notin_([models.EventoHistorial.NOTA_INTERNA,
-                                                                         models.EventoHistorial.TIEMPO_EDITADO]))
+    if es_cliente:
+        # Solo lo permitido. Los registros muy viejos sin tipo son cambios de estado
+        tipo = models.HistorialEstado.tipo_evento
+        query = query.filter(tipo.in_([t.value for t in models.EVENTOS_VISIBLES_CLIENTE]) | tipo.is_(None))
     entries = query.order_by(models.HistorialEstado.fecha.desc()).all()
-    return _historial_out(entries)
+    return _historial_out(entries, para_cliente=es_cliente)
 
 # ── Diagnostic ───────────────────────────────────────────────────────────────
 @router.put("/{ticket_id}/diagnostic", response_model=schemas.Ticket)

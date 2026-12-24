@@ -64,6 +64,17 @@ class EventoHistorial(str, enum.Enum):
     TIEMPO_EDITADO   = "tiempo_editado"     # horas cargadas, movidas o corregidas desde el calendario
     UBICACION_CAMBIADA = "ubicacion_cambiada" # el equipo se guardó en otro lugar
     ENVIO_EXTERNO    = "envio_externo"      # enviado al fabricante / servicio oficial, o de vuelta
+    PRESUPUESTO_CREADO = "presupuesto_creado"
+    PRESUPUESTO_MODIFICADO = "presupuesto_modificado"
+    PRESUPUESTO_ESTADO = "presupuesto_estado"   # enviado, aprobado, rechazado…
+
+# Lo que el cliente ve en el historial de su ticket. Lo que no está acá es interno: un tipo
+# nuevo nace oculto, y tests/test_visible_cliente.py pide decidir en qué lista va.
+EVENTOS_VISIBLES_CLIENTE = frozenset({
+    EventoHistorial.CAMBIO_ESTADO, EventoHistorial.COMENTARIO, EventoHistorial.ARCHIVO_SUBIDO,
+    EventoHistorial.ARCHIVO_ELIMINADO, EventoHistorial.CHECKLIST_INGRESO, EventoHistorial.FIRMA_REGISTRADA,
+    EventoHistorial.REPUESTO_AGREGADO, EventoHistorial.TECNICO_ASIGNADO, EventoHistorial.PRESUPUESTO_ESTADO,
+})
 
 # ── Models ────────────────────────────────────────────────────────────────────
 class Usuario(Base):

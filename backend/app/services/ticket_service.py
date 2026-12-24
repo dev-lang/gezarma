@@ -128,6 +128,9 @@ def log_event(db: Session, ticket_id: int, usuario_id: int,
                tipo: str, detalle: str = None,
                estado_ant=None, estado_nuevo=None,
                campo=None, val_ant=None, val_nuevo=None):
+    """Anota un evento en el historial del ticket. `tipo` tiene que ser uno de
+    models.EventoHistorial (si no, ValueError): de ahí sale si el cliente lo ve."""
+    tipo = models.EventoHistorial(tipo).value
     entry = models.HistorialEstado(
         ticket_id=ticket_id,
         usuario_id=usuario_id,

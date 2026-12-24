@@ -281,6 +281,8 @@ def condiciones(db: Session, f: Filtros, usuario: models.Usuario, cx: _Contexto 
     c = []
     if usuario.rol == models.UserRole.CLIENTE:
         c.append(T.usuario_id == usuario.id)
+        # Datos internos: si filtraran, por el resultado se sabría lo que no se le muestra
+        f = f.sin("etiqueta", "ubicacion", "rapido")
     if f.estado:
         c.append(T.estado.in_(f.estado))
     if f.tecnico:

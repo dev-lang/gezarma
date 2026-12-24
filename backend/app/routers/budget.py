@@ -127,7 +127,7 @@ def create_presupuesto(
 
     presupuestos.crear_items(db, presupuesto, body.items)
 
-    log_event(db, ticket_id, current_user.id, "presupuesto_creado", "Presupuesto creado")
+    log_event(db, ticket_id, current_user.id, models.EventoHistorial.PRESUPUESTO_CREADO, "Presupuesto creado")
     db.commit()
     db.refresh(presupuesto)
     return _presupuesto_out(presupuesto, current_user)
@@ -174,7 +174,7 @@ def update_presupuesto(
     if presupuesto.estado == models.PresupuestoEstado.ENVIADO:
         presupuesto.estado = models.PresupuestoEstado.BORRADOR
 
-    log_event(db, ticket_id, current_user.id, "presupuesto_modificado", f"Presupuesto actualizado a versión {presupuesto.version}")
+    log_event(db, ticket_id, current_user.id, models.EventoHistorial.PRESUPUESTO_MODIFICADO, f"Presupuesto actualizado a versión {presupuesto.version}")
     db.commit()
     db.refresh(presupuesto)
     return _presupuesto_out(presupuesto, current_user)
@@ -237,7 +237,7 @@ def update_estado_presupuesto(
     presupuesto.actualizado_por = current_user.id
     presupuesto.fecha_actualizacion = utcnow()
 
-    log_event(db, ticket_id, current_user.id, "presupuesto_estado", f"Presupuesto: {actual} → {nuevo}")
+    log_event(db, ticket_id, current_user.id, models.EventoHistorial.PRESUPUESTO_ESTADO, f"Presupuesto: {actual} → {nuevo}")
     if nuevo == models.PresupuestoEstado.APROBADO:
         presupuestos.descontar_repuestos(db, ticket, presupuesto, current_user.id)
     if nuevo == models.PresupuestoEstado.ENVIADO:

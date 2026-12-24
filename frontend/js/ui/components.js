@@ -357,6 +357,8 @@ const components = (() => {
         let body = "";
         if (h.tipo_evento === "cambio_estado" && h.estado_anterior && h.estado_nuevo) {
             body = `<span class="text-gray-400">${esc(h.estado_anterior)}</span> → <strong>${esc(h.estado_nuevo)}</strong>`;
+        } else if (h.tipo_evento === "cambio_estado" && h.estado_nuevo && !h.detalle) {
+            body = `<strong>${esc(h.estado_nuevo)}</strong>`;   // el ingreso, como lo recibe el cliente
         } else if (h.tipo_evento === "campo_editado" && h.campo) {
             const campo = { descripcion:"Descripción", numero_serie:"Nº Serie", prioridad:"Prioridad", diagnostico:"Diagnóstico",
                             fecha_compra:"Fecha de compra", en_garantia:"En garantía" }[h.campo] || h.campo;
