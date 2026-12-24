@@ -137,6 +137,7 @@
  "Al unificar, los repuestos y pedidos del que se va pasan al que queda, y su nombre se sigue reconociendo. Los pedidos ya enviados no cambian su PDF.": "Ao unificar, as peças e pedidos do que sai passam para o que fica, e o nome dele continua sendo reconhecido. Os pedidos já enviados não mudam o PDF.",
  "Alertas del taller": "Alertas da oficina",
  "Alertas desactivadas": "Alertas desativados",
+ "Algo falló en el servidor. Código: {0}": "Algo falhou no servidor. Código: {0}",
  "Alternar modo oscuro": "Alternar modo escuro",
  "Alícuota de IVA (%)": "Alíquota de impostos (%)",
  "Amoladoras": "Esmerilhadeiras",

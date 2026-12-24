@@ -428,7 +428,7 @@ Object.assign(ui, {
                 filtered = data.filter(m => ids.has(m.repuesto_id));
             }
             this.renderStockHistory(filtered);
-        } catch(e) { toast.error('No se pudo cargar el historial.'); }
+        } catch(e) { toast.error(I18N.t('No se pudo cargar el historial.') + ' ' + e.message); }
     },
 
     async populateStockFilters() {

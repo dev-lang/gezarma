@@ -324,7 +324,7 @@ const ui = {
                 }).catch(() => this._resumenNoCargo(() => this.loadTickets()));
         } catch (err) {
             this._resumenNoCargo(() => this.loadTickets());
-            toast.error('Error al cargar los tickets.');
+            toast.error(I18N.t('Error al cargar los tickets.') + ' ' + err.message);
             console.error(err);
         }
     },
@@ -1165,7 +1165,7 @@ const ui = {
 
     async openEditProductForm(id) {
         if (this._productsCache.length === 0) {
-            try { this._productsCache = await api.getProducts(); } catch { toast.error('No se pudo cargar el producto.'); return; }
+            try { this._productsCache = await api.getProducts(); } catch (e) { toast.error(I18N.t('No se pudo cargar el producto.') + ' ' + e.message); return; }
         }
         const p = this._productsCache.find(x => x.id === id);
         if (!p) { toast.error('Producto no encontrado.'); return; }
@@ -1219,7 +1219,7 @@ const ui = {
                     try {
                         const ticket = await api.getTicket(id);
                         await this.showTicketDetail(ticket);
-                    } catch { toast.error('No se pudo cargar el ticket.'); }
+                    } catch (e) { toast.error(I18N.t('No se pudo cargar el ticket.') + ' ' + e.message); }
                 });
             });
 

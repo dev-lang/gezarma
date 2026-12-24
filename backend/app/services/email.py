@@ -142,6 +142,17 @@ def programar(db: Session, trabajo) -> None:
     db.info.setdefault("emails_pendientes", []).append(trabajo)
 
 
+def _para_el_registro(e: ErrorEmail) -> str:
+    """Tipo de falla y código. La respuesta del servidor no: puede traer la dirección del cliente."""
+    causa = e.__cause__ or e.__context__
+    if causa is None:
+        return "sin servidor configurado"
+    codigo = getattr(causa, "smtp_code", None)
+    if isinstance(causa, smtplib.SMTPRecipientsRefused):
+        codigo = next((c for c, _ in causa.recipients.values()), None)
+    return f"{type(causa).__name__}{f' {codigo}' if codigo else ''}"
+
+
 def _ejecutar(trabajo) -> None:
     db = database.SessionLocal()
     try:
@@ -149,7 +160,10 @@ def _ejecutar(trabajo) -> None:
     except Exception as e:  # el mail nunca rompe nada: se registra y se sigue
         estado["ultimo_error"] = str(e)
         estado["ultimo_error_fecha"] = utcnow()
-        log.warning("No se pudo enviar un email: %s", e)
+        if isinstance(e, ErrorEmail):
+            log.warning("No se pudo enviar un email: %s", _para_el_registro(e))
+        else:                # un error nuestro (una plantilla, un dato que falta): con archivo y línea
+            log.warning("No se pudo enviar un email", exc_info=True)
     finally:
         db.close()
 
@@ -198,8 +212,8 @@ def _adjuntar(db, ticket, tipo, base_url, idioma=None) -> list:
         return []
     try:
         return [_pdf(db, ticket, tipo, base_url, idioma)]
-    except Exception as e:
-        log.warning("No se pudo adjuntar el %s del %s; el mail sale sin él: %s", tipo, ticket.numero_rma, e)
+    except Exception:
+        log.warning("No se pudo adjuntar el %s; el mail sale sin él", tipo, exc_info=True)
         return []
 
 

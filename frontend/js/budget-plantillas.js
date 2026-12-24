@@ -209,8 +209,8 @@ async function loadPlantillasPresupuesto() {
         _syncCatsFromItems(items);
         _renderCatFilterPills(items);
         _renderPlantillaRows(items);
-    } catch {
-        list.innerHTML = '<p class="text-red-400 text-sm p-5 text-center">Error al cargar plantillas</p>';
+    } catch (e) {
+        list.innerHTML = `<p class="text-red-400 text-sm p-5 text-center"><span>Error al cargar plantillas</span> · ${escHtml(e.message)}</p>`;
     }
 }
 

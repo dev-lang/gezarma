@@ -559,8 +559,8 @@ async function openVersionesModal() {
     try {
         const versiones = await api.getVersionesPresupuesto(_currentTicketId);
         renderVersiones(versiones);
-    } catch {
-        $("versiones-list").innerHTML = '<p class="text-red-400 text-sm text-center">Error al cargar versiones</p>';
+    } catch (e) {
+        $("versiones-list").innerHTML = `<p class="text-red-400 text-sm text-center"><span>Error al cargar versiones</span> · ${escHtml(e.message)}</p>`;
     }
 }
 

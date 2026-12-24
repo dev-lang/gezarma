@@ -407,7 +407,7 @@ Si en lugar del volumen usás una carpeta del host (por ejemplo en un NAS: `./da
 
 ### Registro de errores
 
-Lo que sale por la ventana del servidor queda también en `registros/gezarma.log`, al lado de la base (en Docker, `/data/registros`): cinco archivos de 1 MB como mucho. Cada arranque anota la versión de la base, de Python y del sistema, el espacio libre y la última copia de seguridad. Si algo falla, alcanza con mandar ese archivo.
+Lo que sale por la ventana del servidor queda también en `registros/gezarma.log`, al lado de la base (en Docker, `/data/registros`): cinco archivos de 1 MB como mucho. Cada arranque anota la versión de la base, de Python y del sistema, el espacio libre y la última copia de seguridad. Cuando la pantalla dice «Algo falló en el servidor», muestra un código de seis caracteres: con ese código se encuentra la línea en el archivo.
 
 No lleva los pedidos ni los valores que fallaron, para que no queden datos de clientes. Igual conviene mirarlo antes de mandarlo. No viaja en las copias de seguridad.
 

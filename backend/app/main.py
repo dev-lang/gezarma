@@ -9,7 +9,7 @@ import os
 from .database import SessionLocal, run_migrations
 from .routers import auth as auth_router, tickets, comments, users, products, parts, stock, export as export_router, tags as tags_router, config as config_router, budget as budget_router, notifications as notif_router, favorites as fav_router, public as public_router, documentos as documentos_router, recepcion as recepcion_router, encuestas as encuestas_router, portal as portal_router, tiempos as tiempos_router, pedidos as pedidos_router, proveedores as proveedores_router, cotizaciones as cotizaciones_router, bi as bi_router, ticket_tags, ticket_repuestos, ticket_adjuntos, importacion as importacion_router, ubicaciones as ubicaciones_router, envios as envios_router, setup as setup_router, vistas as vistas_router, backups as backups_router
 from . import ajustes as ajustes_mod, config, idiomas
-from .services import registro, semilla, sla as sla_service
+from .services import errores, registro, semilla, sla as sla_service
 from .services import costos as _costos, proveedores as _proveedores  # noqa: F401 — registran sus eventos (costos, enlace de proveedores)
 
 UPLOAD_DIR  = config.UPLOAD_DIR
@@ -102,6 +102,14 @@ async def _error_traducido(request: Request, exc: StarletteHTTPException):
     if isinstance(detalle, str):
         detalle = idiomas.tr(detalle, idiomas.desde_header(request.headers.get("accept-language")))
     return JSONResponse({"detail": detalle}, status_code=exc.status_code, headers=getattr(exc, "headers", None))
+
+
+@app.exception_handler(Exception)
+async def _error_inesperado(request: Request, exc: Exception):
+    """Un 500 con un código para buscarlo en el registro. El traceback lo escribe uvicorn."""
+    detalle = f"Algo falló en el servidor. Código: {errores.anotar(request, exc)}"
+    return JSONResponse({"detail": idiomas.tr(detalle, idiomas.desde_header(request.headers.get("accept-language")))},
+                        status_code=500)
 
 
 @app.get("/i18n/idiomas")

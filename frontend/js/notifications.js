@@ -176,7 +176,7 @@ async function _loadDropdown({ silencioso = false } = {}) {
                     const ticket = await api.getTicket(ticketId);
                     await ui.showTicketDetail(ticket);
                     poll();
-                } catch { toast.error("No se pudo abrir el ticket."); }
+                } catch (e) { toast.error(I18N.t("No se pudo abrir el ticket.") + " " + e.message); }
             });
         });
 
@@ -204,8 +204,8 @@ async function _loadDropdown({ silencioso = false } = {}) {
                 try { _updateBadge((await api.getUnreadCount()).count); } catch { /* el próximo poll lo corrige */ }
             }, 2000);
         }
-    } catch {
-        if (!silencioso) list.innerHTML = `<p class="text-sm text-red-400 text-center py-4">Error al cargar notificaciones</p>`;
+    } catch (e) {
+        if (!silencioso) list.innerHTML = `<p class="text-sm text-red-400 text-center py-4"><span>Error al cargar notificaciones</span> · ${esc(e.message)}</p>`;
     }
 }
 

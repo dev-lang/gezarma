@@ -147,6 +147,7 @@
  "Alertas de SLA": "SLA alerts",
  "Alertas del taller": "Workshop alerts",
  "Alertas desactivadas": "Alerts off",
+ "Algo falló en el servidor. Código: {0}": "Something went wrong on the server. Code: {0}",
  "Alta": "High",
  "Alternar modo oscuro": "Toggle dark mode",
  "Alícuota de IVA (%)": "VAT rate (%)",

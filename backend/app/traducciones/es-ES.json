@@ -28,6 +28,7 @@
  "Al elegirlo se listan sus repuestos; poné la cantidad en los que quieras pedir.": "Al elegirlo se listan sus repuestos; pon la cantidad en los que quieras pedir.",
  "Al pasar a este estado se avisa al cliente y empieza a correr el plazo de guarda.": "Al pasar a este estado se avisa al cliente y empieza a correr el plazo de custodia.",
  "Al unificar, los repuestos y pedidos del que se va pasan al que queda, y su nombre se sigue reconociendo. Los pedidos ya enviados no cambian su PDF.": "Al unificar, los recambios y pedidos del que se va pasan al que queda, y su nombre se sigue reconociendo. Los pedidos ya enviados no cambian su PDF.",
+ "Algo falló en el servidor. Código: {0}": "Algo ha fallado en el servidor. Código: {0}",
  "Ancho del rollo de la ticketera": "Ancho del rollo de la impresora de tickets",
  "Armar": "Preparar",
  "Armar pedido": "Preparar pedido",
