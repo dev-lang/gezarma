@@ -200,6 +200,7 @@ def enviar(pedido_id: int, data: EnviarIn, db: Session = Depends(database.get_db
 def recibir(pedido_id: int, data: RecibirIn, db: Session = Depends(database.get_db), u: models.Usuario = Depends(ADMIN)):
     """Registra lo que llegó (todo o una parte) y lo suma al stock."""
     p = _pedido(db, pedido_id)
+    database.bloquear(db, p)
     pedidos.recibir(db, p, {i.item_id: i.cantidad for i in data.items}, u,
                     precios={i.item_id: i.precio for i in data.items},
                     factura_con_iva=data.factura_con_iva, actualizar_precio=data.actualizar_precio)

@@ -145,6 +145,7 @@ def update_presupuesto(
     ticket = db.query(models.Ticket).filter_by(id=ticket_id).first()
     if not ticket:
         raise HTTPException(404, "Ticket no encontrado")
+    database.bloquear(db, ticket)
     presupuesto = ticket.presupuesto
     if not presupuesto:
         raise HTTPException(404, "No hay presupuesto para este ticket")
@@ -191,6 +192,9 @@ def delete_presupuesto(
     ticket = db.query(models.Ticket).filter_by(id=ticket_id).first()
     if not ticket or not ticket.presupuesto:
         raise HTTPException(404, "Presupuesto no encontrado")
+    database.bloquear(db, ticket)
+    if not ticket.presupuesto:
+        raise HTTPException(404, "Presupuesto no encontrado")
     if ticket.presupuesto.estado == models.PresupuestoEstado.APROBADO:
         raise HTTPException(400, "No se puede eliminar un presupuesto aprobado")
     db.delete(ticket.presupuesto)
@@ -212,6 +216,7 @@ def update_estado_presupuesto(
         raise HTTPException(404, "Ticket no encontrado")
     if current_user.rol == models.UserRole.CLIENTE and ticket.usuario_id != current_user.id:
         raise HTTPException(403, "Sin acceso")
+    database.bloquear(db, ticket)
 
     presupuesto = ticket.presupuesto
     if not presupuesto:

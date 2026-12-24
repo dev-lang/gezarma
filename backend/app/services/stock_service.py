@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .. import models
+from ..database import bloquear
 from . import avisos
 from .ticket_service import log_event
 
@@ -80,6 +81,9 @@ def anular_movimiento(db: Session, mov: models.StockMovimiento, usuario: models.
     o ajuste) o lo recibido de un pedido. Lo que no se puede deshacer limpio —
     una devolución o un ajuste dentro de un ticket— se corrige desde el ticket.
     """
+    if mov.ticket:
+        bloquear(db, mov.ticket)     # el mismo candado que usa quitar un repuesto del ticket
+    bloquear(db, mov)
     if mov.anulado or mov.anula_id:
         raise HTTPException(400, "Ese movimiento ya está anulado (o es una anulación)")
     delta = -(mov.cantidad or 0)

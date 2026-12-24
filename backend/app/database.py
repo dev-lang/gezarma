@@ -35,6 +35,23 @@ def get_db():
         db.close()
 
 
+def bloquear(db, fila) -> None:
+    """Candado sobre una fila hasta el commit: si dos pedidos llegan juntos (doble clic,
+    dos personas), el segundo espera y después lee lo que dejó el primero.
+
+    Se llama ANTES de validar y antes de cambiar nada en la sesión: descarta lo leído
+    (expire_all) para que lo que se valide sea lo vigente. Es un UPDATE que no cambia nada
+    porque SQLite no tiene SELECT … FOR UPDATE; en PostgreSQL bloquea solo esa fila."""
+    from fastapi import HTTPException
+    from sqlalchemy import update
+    modelo = type(fila)
+    r = db.execute(update(modelo).where(modelo.id == fila.id).values(id=modelo.id)
+                   .execution_options(synchronize_session=False))
+    if not r.rowcount:
+        raise HTTPException(status_code=404, detail="Ese registro ya no existe")
+    db.expire_all()
+
+
 def run_migrations(bind=None) -> list:
     """Lleva la base a la última versión con Alembic (se llama al arrancar la app).
 

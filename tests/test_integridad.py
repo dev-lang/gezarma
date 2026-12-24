@@ -9,7 +9,7 @@ import pytest
 from backend.app import database, models
 from backend.app.services import sla, ticket_service
 from backend.app.timeutils import now_local
-from test_stock import _presupuesto, _stock, make_part  # noqa: F401  (fixture)
+from test_stock import _presupuesto, _stock
 
 
 # ── N° de RMA ────────────────────────────────────────────────────────────────

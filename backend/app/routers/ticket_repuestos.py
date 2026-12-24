@@ -24,6 +24,7 @@ def add_ticket_part(
     ]))
 ):
     db_ticket = ticket_o_404(db, ticket_id)
+    database.bloquear(db, db_ticket)
     part = db.query(models.Repuesto).filter(models.Repuesto.id == part_add.part_id).first()
     if not part:
         raise HTTPException(status_code=404, detail="Repuesto no encontrado")
@@ -45,6 +46,7 @@ def update_ticket_part(
 ):
     """Change the quantity of a part already assigned to a ticket."""
     db_ticket = ticket_o_404(db, ticket_id)
+    database.bloquear(db, db_ticket)
     assoc = db.query(models.TicketRepuesto).filter_by(
         ticket_id=ticket_id, repuesto_id=part_id
     ).first()
@@ -84,6 +86,7 @@ def remove_ticket_part(
 ):
     """Remove a part from a ticket and return its stock."""
     db_ticket = ticket_o_404(db, ticket_id)
+    database.bloquear(db, db_ticket)
     assoc = db.query(models.TicketRepuesto).filter_by(
         ticket_id=ticket_id, repuesto_id=part_id
     ).first()

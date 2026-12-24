@@ -76,6 +76,18 @@ def make_ticket(client):
 
 
 @pytest.fixture
+def make_part(client, admin):
+    def _make(stock=5, minimo=0, precio=40.0):
+        codigo = f"R-{uuid.uuid4().hex[:6]}"
+        r = client.post("/parts/", headers=admin, json={
+            "nombre": f"Repuesto {codigo}", "codigo": codigo, "stock": stock, "proveedor": "Prov",
+            "precio": precio, "stock_minimo": minimo})
+        assert r.status_code == 201, r.text
+        return r.json()
+    return _make
+
+
+@pytest.fixture
 def upload(client):
     def _upload(headers, ticket_id, name="nota.txt", content=b"hola"):
         return client.post(f"/tickets/{ticket_id}/attachments", headers=headers,
