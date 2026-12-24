@@ -496,6 +496,11 @@ const ui = {
         campo.max = [hoy.getFullYear(), hoy.getMonth() + 1, hoy.getDate()].map(n => String(n).padStart(2, '0')).join('-');
     },
 
+    /** El ticket ya terminó: los estados marcados como finales, más Cerrado y Cancelado. */
+    _esEstadoFinal(estado) {
+        return ['Cerrado', 'Cancelado'].includes(estado) || !!this._estadosCache.find(e => e.valor === estado)?.es_final;
+    },
+
     /** Botón de WhatsApp junto al teléfono del cliente (solo taller; whatsapp.js es opcional). */
     async _botonWhatsApp(ticket) {
         const caja = document.getElementById('client-whatsapp');
@@ -503,10 +508,10 @@ const ui = {
         await WhatsApp.preparar();
         const texto = () => {
             const t = this._ticketCache[ticket.id] || ticket;
-            const acciones = document.getElementById('client-presupuesto-actions');   // a la vista = presupuesto enviado
+            const pres = window.Budget?.estadoDe(t.id);
             const cual = t.estado === this._estadoRetiro ? 'retiro'
-                : acciones && !acciones.classList.contains('hidden') ? 'presupuesto' : 'saludo';
-            return WhatsApp.mensajes[cual](t);
+                : pres === 'enviado' && !this._esEstadoFinal(t.estado) ? 'presupuesto' : 'saludo';
+            return WhatsApp.mensajes[cual]({ ...t, sin_reparar: pres === 'rechazado' });
         };
         caja.innerHTML = WhatsApp.boton(ticket.usuario_telefono, texto());
         // El estado y el presupuesto cambian sin redibujar la pantalla: el mensaje se arma de nuevo al tocarlo

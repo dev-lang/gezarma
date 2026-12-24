@@ -14,20 +14,18 @@ from sqlalchemy.orm import Session, joinedload
 
 from .. import ajustes, models
 from ..timeutils import utcnow
-from . import avisos
+from . import avisos, estados
 
 P = models.Presupuesto
 
 
 def _sin_respuesta(db: Session, antes: datetime) -> list:
     """Enviados hasta `antes`, de tickets que siguen abiertos."""
-    finales = {e.valor for e in db.query(models.TicketStatusConfig).filter_by(es_final=True).all()}
-    finales |= {models.TicketStatus.CERRADO.value, models.TicketStatus.CANCELADO.value}
     return (db.query(P).join(P.ticket)
             .options(joinedload(P.ticket).joinedload(models.Ticket.cliente),
                      joinedload(P.ticket).joinedload(models.Ticket.tecnico))
             .filter(P.estado == models.PresupuestoEstado.ENVIADO.value, P.fecha_actualizacion <= antes,
-                    models.Ticket.estado.notin_(finales))
+                    models.Ticket.estado.notin_(estados.finales(db)))
             .order_by(P.fecha_actualizacion.asc()).all())
 
 

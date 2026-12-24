@@ -80,7 +80,9 @@ const WhatsApp = (() => {
         return I18N.t(plantilla, t.cliente || t.usuario_nombre || '', taller, equipo).replace(/^(\S+) ,/, '$1,');
     }
     const mensajes = {
-        retiro: t => armar('Hola {0}, te escribimos de {1}. Tu equipo ({2}) ya está listo para retirar.', t),
+        retiro: t => armar(t.sin_reparar   // rechazó el presupuesto (GET tickets/retiro/pendientes)
+            ? 'Hola {0}, te escribimos de {1}. Ya podés pasar a buscar tu equipo ({2}); no se hizo la reparación.'
+            : 'Hola {0}, te escribimos de {1}. Tu equipo ({2}) ya está listo para retirar.', t),
         presupuesto: t => armar('Hola {0}, te escribimos de {1}. Ya está el presupuesto de tu equipo ({2}) y esperamos tu respuesta para seguir.', t),
         saludo: t => armar('Hola {0}, te escribimos de {1} por tu equipo ({2}).', t),
     };

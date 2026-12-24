@@ -79,6 +79,7 @@ def _retiro(db: Session, ticket: models.Ticket):
         return None
     i = retiro.info(db, ticket)
     return {"listo_desde": iso_utc(i["listo_desde"]), "vence": iso_utc(i["vence"]),
+            "vencido": i["vencido"], "sin_reparar": i["sin_reparar"],
             "politica": ajustes.politica_retiro(db)}
 
 
@@ -147,11 +148,20 @@ def seguimiento(
         if not linea or linea[-1]["estado"]["valor"] != h.estado_nuevo:
             linea.append({"estado": estado_info(h.estado_nuevo), "fecha": iso_utc(h.fecha)})
 
+    from ..services import estados as estados_service
+    from ..services import retiro
+    estado, retiro_info = estado_info(ticket.estado), _retiro(db, ticket)
+    if retiro.sin_reparar(db, ticket):
+        # Rechazó el presupuesto: «Reparado» acá sería mentira. Solo cambia lo que lee el cliente.
+        estado["etiqueta"] = "Listo para retirar"
+        if linea and linea[-1]["estado"]["valor"] == ticket.estado:
+            linea[-1]["estado"]["etiqueta"] = "Listo para retirar"
+
     pres = ticket.presupuesto
     return {
         "numero_rma": ticket.numero_rma,
         "producto": ticket.producto,
-        "estado": estado_info(ticket.estado),
+        "estado": estado,
         "en_garantia": bool(ticket.en_garantia),
         "fecha_ingreso": iso_utc(ticket.fecha_creacion) if ticket.fecha_creacion else None,
         "ultima_actualizacion": iso_utc(ticket.fecha_actualizacion) if ticket.fecha_actualizacion else None,
@@ -159,8 +169,9 @@ def seguimiento(
                    "fecha": iso_utc(ticket.fecha_envio) if ticket.fecha_envio else None}
                   if ticket.tracking_number or ticket.empresa_transporte else None),
         # Solo si hay algo que el cliente tenga que hacer; sin montos
-        "presupuesto_pendiente": bool(pres and pres.estado == models.PresupuestoEstado.ENVIADO),
-        "retiro": _retiro(db, ticket),
+        "presupuesto_pendiente": bool(pres and pres.estado == models.PresupuestoEstado.ENVIADO
+                                      and ticket.estado not in estados_service.finales(db)),
+        "retiro": retiro_info,
         "encuesta": _encuesta(db, ticket),
         "historial": linea,
         "empresa": ajustes.get(db, "empresa_nombre"),

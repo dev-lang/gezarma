@@ -30,6 +30,9 @@ let _repuestos       = [];   // catálogo (solo taller), para vincular ítems a 
 let _esTaller        = false;
 let _tiempo          = null; // tiempo registrado en el ticket (GET /tickets/{id}/tiempo), para la mano de obra
 
+/** Estado del presupuesto que se está viendo, o null si no hay (o todavía no cargó) para ese ticket. */
+export const estadoDe = ticketId => (_currentBudget?.ticket_id === ticketId ? _currentBudget.estado : null);
+
 let _productoTicket = null;   // producto_id del ticket: sus plantillas se sugieren primero
 
 export async function initPresupuestoCard(ticketId, userRole, productoId = null) {

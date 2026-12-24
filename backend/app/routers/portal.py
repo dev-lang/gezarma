@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from .. import auth, database, models
-from ..services import encuestas, retiro
+from ..services import encuestas, estados as estados_service, retiro
 from ..timeutils import iso_utc
 
 router = APIRouter(prefix="/portal", tags=["portal"])
@@ -33,12 +33,13 @@ def mis_equipos(db: Session = Depends(database.get_db),
     tickets = (db.query(T).options(joinedload(T.presupuesto), joinedload(T.encuesta), selectinload(T.firmas))
                .filter(T.usuario_id == current_user.id)
                .order_by(T.fecha_creacion.desc()).all())
+    finales = estados_service.finales(db)     # en un ticket terminado ya no puede responderlo
     equipos, pendientes = {}, []
     for t in tickets:
         cfg = estados.get(t.estado)
         pres = t.presupuesto
         acciones = []
-        if pres and pres.estado == models.PresupuestoEstado.ENVIADO:
+        if pres and pres.estado == models.PresupuestoEstado.ENVIADO and t.estado not in finales:
             acciones.append({"tipo": "presupuesto", "texto": "Presupuesto para aprobar"})
         if t.estado == retiro.estado_retiro(db) and t.fecha_listo:
             acciones.append({"tipo": "retiro", "texto": "Listo para retirar",

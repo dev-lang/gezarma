@@ -192,6 +192,17 @@ def _pdf(db, ticket, tipo, base_url, idioma=None):
             documentos.generar_pdf(db, ticket, tipo, base_url, idioma), "application/pdf")
 
 
+def _adjuntar(db, ticket, tipo, base_url, idioma=None) -> list:
+    """[el PDF], o [] si no se piden adjuntos o no se pudo armar: el mail sale igual, sin él."""
+    if not ajustes.get(db, "email_adjuntar_pdf"):
+        return []
+    try:
+        return [_pdf(db, ticket, tipo, base_url, idioma)]
+    except Exception as e:
+        log.warning("No se pudo adjuntar el %s del %s; el mail sale sin él: %s", tipo, ticket.numero_rma, e)
+        return []
+
+
 def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
     if not ticket.cliente or ticket.cliente.rol != models.UserRole.CLIENTE:
         return
@@ -219,6 +230,12 @@ def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
                    ("Calificar la reparación", documentos.url_seguimiento(base, t) + "#encuesta"), idioma=idioma)
             return
         from . import documentos
+        m = retiro.mensaje(s, t)
+        if m["sin_reparar"]:
+            enviar(s, [_mail_usuario(t.cliente)], f"{t.numero_rma}: para pasar a buscar, sin reparar", m["titulo"],
+                   [f"Hola {t.cliente.nombre},", f"Es por tu equipo {t.producto} (RMA {t.numero_rma}).", m["texto"]],
+                   ("Ver el seguimiento", documentos.url_seguimiento(base, t)), idioma=idioma)
+            return
         parrafos = [f"Hola {t.cliente.nombre},",
                     f"Tu equipo {t.producto} (RMA {t.numero_rma}) cambió de estado: ahora está «{etiqueta}»."]
         adjuntos = []
@@ -226,8 +243,8 @@ def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
             if t.empresa_transporte or t.tracking_number:
                 parrafos.append(f"Lo despachamos por {t.empresa_transporte or 'transporte'}"
                                 + (f", con N° de seguimiento {t.tracking_number}." if t.tracking_number else "."))
-            if ajustes.get(s, "email_adjuntar_pdf"):
-                adjuntos.append(_pdf(s, t, "remito", base, idioma))
+            adjuntos = _adjuntar(s, t, "remito", base, idioma)
+            if adjuntos:
                 parrafos.append("Te adjuntamos el remito de entrega.")
         enviar(s, [_mail_usuario(t.cliente)], f"{t.numero_rma}: {etiqueta}", f"Tu equipo está «{etiqueta}»",
                parrafos, ("Ver el seguimiento", documentos.url_seguimiento(base, t)), adjuntos, idioma=idioma)
@@ -249,7 +266,12 @@ def cliente_retiro(db: Session, ticket: models.Ticket, recordatorio: bool = Fals
         v = retiro.vence(s, t)
         hasta = utc_to_local(v).strftime("%d/%m/%Y") if v else ""
         parrafos = [f"Hola {t.cliente.nombre},"]
-        if recordatorio:
+        m = retiro.mensaje(s, t)
+        if m["sin_reparar"]:
+            desde = utc_to_local(t.fecha_listo).strftime("%d/%m/%Y")
+            parrafos += [f"Te recordamos que tu equipo {t.producto} (RMA {t.numero_rma}) te espera desde el {desde}."
+                         if recordatorio else f"Es por tu equipo {t.producto} (RMA {t.numero_rma}).", m["texto"]]
+        elif recordatorio:
             parrafos.append(f"Te recordamos que tu equipo {t.producto} (RMA {t.numero_rma}) está listo para retirar "
                             f"desde el {utc_to_local(t.fecha_listo).strftime('%d/%m/%Y')}.")
         else:
@@ -257,9 +279,10 @@ def cliente_retiro(db: Session, ticket: models.Ticket, recordatorio: bool = Fals
         if hasta:
             parrafos.append(f"Podés retirarlo hasta el {hasta}. {ajustes.politica_retiro(s)}")
         parrafos.append("Traé el comprobante de ingreso o tu N° de RMA.")
-        asunto = f"{t.numero_rma}: " + ("recordatorio, tu equipo te espera" if recordatorio else "listo para retirar")
+        asunto = f"{t.numero_rma}: " + ("recordatorio, tu equipo te espera" if recordatorio
+                                        else "para pasar a buscar, sin reparar" if m["sin_reparar"] else "listo para retirar")
         enviar(s, [_mail_usuario(t.cliente)], asunto,
-               "Tu equipo te espera" if recordatorio else "Tu equipo está listo para retirar",
+               "Tu equipo te espera" if recordatorio else m["titulo"] if m["sin_reparar"] else "Tu equipo está listo para retirar",
                parrafos, ("Ver el seguimiento", documentos.url_seguimiento(base, t)), idioma=idiomas.de_usuario(s, t.cliente))
     programar(db, trabajo)
 
@@ -280,7 +303,7 @@ def cliente_presupuesto(db: Session, ticket: models.Ticket) -> None:
                     f"{documentos._pesos(total)}.",
                     "Ingresá al sistema para aprobarlo o rechazarlo. Hasta que lo apruebes no avanzamos con la reparación."]
         idioma = idiomas.de_usuario(s, t.cliente)
-        adjuntos = [_pdf(s, t, "presupuesto", base, idioma)] if ajustes.get(s, "email_adjuntar_pdf") else []
+        adjuntos = _adjuntar(s, t, "presupuesto", base, idioma)
         if adjuntos:
             parrafos.append("Te adjuntamos el presupuesto en PDF.")
         enviar(s, [_mail_usuario(t.cliente)], f"{t.numero_rma}: presupuesto para aprobar",

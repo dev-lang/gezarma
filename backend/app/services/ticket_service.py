@@ -224,17 +224,18 @@ def notify_ticket_actors(
     mensaje: str,
     origen_usuario_id: int,
     extra_recipient_ids: list = None,
+    sin_cliente: bool = False,
 ):
     """
     Create in-app notifications for all relevant users of a ticket:
       - the assigned technician (if any, and not the one who triggered it)
-      - the ticket owner/cliente (if not the one who triggered it)
+      - the ticket owner/cliente (if not the one who triggered it), salvo sin_cliente=True
       - any extra recipient ids passed in
     """
     recipients = set()
     if ticket.tecnico_asignado and ticket.tecnico_asignado != origen_usuario_id:
         recipients.add(ticket.tecnico_asignado)
-    if ticket.usuario_id and ticket.usuario_id != origen_usuario_id:
+    if ticket.usuario_id and ticket.usuario_id != origen_usuario_id and not sin_cliente:
         recipients.add(ticket.usuario_id)
     if extra_recipient_ids:
         for uid in extra_recipient_ids:

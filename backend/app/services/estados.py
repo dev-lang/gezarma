@@ -33,6 +33,13 @@ def es_final(db: Session, estado: str) -> bool:
     return cfg.es_final if cfg else estado in (models.TicketStatus.CERRADO, models.TicketStatus.CANCELADO)
 
 
+def finales(db: Session) -> set:
+    """Los estados en los que el ticket ya terminó: los marcados como finales en
+    Administración → Estados, más Cerrado y Cancelado."""
+    marcados = {e.valor for e in db.query(models.TicketStatusConfig).filter_by(es_final=True).all()}
+    return marcados | {models.TicketStatus.CERRADO.value, models.TicketStatus.CANCELADO.value}
+
+
 def cambiar(db: Session, ticket: models.Ticket, estado: str, usuario: models.Usuario, detalle: str = None) -> bool:
     """Devuelve False si ya estaba en ese estado (no deja historial ni avisa). No hace commit."""
     cfg = validar(db, estado)
@@ -45,10 +52,12 @@ def cambiar(db: Session, ticket: models.Ticket, estado: str, usuario: models.Usu
     # reabierto: deja de contar como cerrado (promedios, garantía)
     ticket.fecha_cierre = utcnow() if final else None
     ticket.deadline_sla = calculate_sla_deadline(estado, db)
-    if retiro_service.al_cambiar_estado(db, ticket) and ticket.cliente:
+    avisado = retiro_service.al_cambiar_estado(db, ticket) and bool(ticket.cliente)
+    if avisado:
+        m = retiro_service.mensaje(db, ticket)
         avisos.notificar(db, [ticket.cliente], models.TipoNotificacion.CAMBIO_ESTADO,
-                         f"Listo para retirar: {ticket.numero_rma}",
-                         f"Tu {ticket.producto} está listo. {ajustes.politica_retiro(db)}", ticket_id=ticket.id)
+                         f"{m['titulo']}: {ticket.numero_rma}",
+                         f"{m['texto']} {ajustes.politica_retiro(db)}", ticket_id=ticket.id)
     log_event(db, ticket.id, usuario.id, models.EventoHistorial.CAMBIO_ESTADO,
               detalle=detalle or f"Estado: {estado_ant} → {estado}",
               estado_ant=estado_ant, estado_nuevo=estado)
@@ -58,6 +67,7 @@ def cambiar(db: Session, ticket: models.Ticket, estado: str, usuario: models.Usu
         titulo=f"Estado actualizado: {ticket.numero_rma}",
         mensaje=f"{usuario.nombre} cambió el estado a «{estado}»",
         origen_usuario_id=usuario.id,
+        sin_cliente=avisado,     # ya tiene la suya: dos avisos del mismo hecho se contradecían
     )
     email.cliente_cambio_estado(db, ticket)   # se envía después del commit
     return True

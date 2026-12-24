@@ -9,7 +9,7 @@ from typing import List
 from .. import database, models, schemas, auth
 from ..timeutils import utcnow, to_utc_naive, iso_utc, utc_to_local
 from ..services import email, filtros
-from ..services import sla as sla_service
+from ..services import estados as estados_service, sla as sla_service
 from ..services import retiro as retiro_service, avisos
 from .. import ajustes
 from ._tickets_comun import con_relaciones, ticket_o_404
@@ -191,13 +191,16 @@ def presupuestos_pendientes(
         models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO
     ]))
 ):
-    """Presupuestos enviados que el cliente todavía no aprobó ni rechazó, del más viejo al más nuevo."""
+    """Presupuestos enviados que el cliente todavía no aprobó ni rechazó, del más viejo al más nuevo.
+    Los de tickets ya terminados no esperan nada."""
     from sqlalchemy.orm import joinedload, selectinload
     P = models.Presupuesto
     ahora = utcnow()
     filas = (db.query(P).options(joinedload(P.ticket).joinedload(models.Ticket.cliente),
                                  selectinload(P.items))
-             .filter(P.estado == models.PresupuestoEstado.ENVIADO.value)
+             .join(P.ticket)
+             .filter(P.estado == models.PresupuestoEstado.ENVIADO.value,
+                     models.Ticket.estado.notin_(estados_service.finales(db)))
              .order_by(P.fecha_actualizacion.asc()).limit(100).all())
     return [{"id": p.ticket_id, "numero_rma": p.ticket.numero_rma, "producto": p.ticket.producto,
              "cliente": p.ticket.cliente.nombre if p.ticket.cliente else None,
@@ -223,7 +226,7 @@ def retiro_pendientes(
                     "telefono": t.cliente.telefono if t.cliente else None,
                     "listo_desde": iso_utc(i["listo_desde"]), "vence": iso_utc(i["vence"]),
                     "dias_esperando": i["dias_esperando"], "dias_restantes": i["dias_restantes"],
-                    "vencido": i["vencido"], "recordatorios": i["recordatorios"]})
+                    "vencido": i["vencido"], "sin_reparar": i["sin_reparar"], "recordatorios": i["recordatorios"]})
     return out
 
 # ── Global search ─────────────────────────────────────────────────────────────

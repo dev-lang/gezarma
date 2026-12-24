@@ -21,6 +21,21 @@ def estado_retiro(db: Session) -> str:
     return ajustes.get(db, "retiro_estado")
 
 
+def sin_reparar(db: Session, t: models.Ticket) -> bool:
+    """Listo para retirar con el presupuesto rechazado: se lo lleva como lo trajo."""
+    return bool(t.estado == estado_retiro(db) and t.presupuesto
+                and t.presupuesto.estado == models.PresupuestoEstado.RECHAZADO.value)
+
+
+def mensaje(db: Session, t: models.Ticket) -> dict:
+    """Qué se le dice al cliente cuando su equipo está para retirar. Lo usan los mails, las
+    notificaciones, el seguimiento y las alertas: que nadie viaje creyendo que se lo repararon."""
+    if sin_reparar(db, t):
+        return {"sin_reparar": True, "titulo": "Para pasar a buscar, sin reparar",
+                "texto": "Podés pasar a buscarlo; no se hizo la reparación."}
+    return {"sin_reparar": False, "titulo": "Listo para retirar", "texto": f"Tu {t.producto} está listo."}
+
+
 def vence(db: Session, t: models.Ticket):
     if not t.fecha_listo:
         return None
@@ -40,7 +55,7 @@ def al_cambiar_estado(db: Session, t: models.Ticket, ahora: datetime = None) -> 
 
 def pendientes(db: Session) -> list:
     from sqlalchemy.orm import joinedload
-    return (db.query(models.Ticket).options(joinedload(models.Ticket.cliente))
+    return (db.query(models.Ticket).options(joinedload(models.Ticket.cliente), joinedload(models.Ticket.presupuesto))
             .filter(models.Ticket.estado == estado_retiro(db), models.Ticket.fecha_listo.isnot(None))
             .order_by(models.Ticket.fecha_listo.asc()).all())
 
@@ -52,6 +67,7 @@ def info(db: Session, t: models.Ticket, ahora: datetime = None) -> dict:
             # Días que quedan, redondeando para arriba: el día del aviso con 90 de plazo, "quedan 90"
             "dias_restantes": max(0, math.ceil((v - ahora).total_seconds() / 86400)) if v else None,
             "vencido": bool(v and ahora >= v),
+            "sin_reparar": sin_reparar(db, t),
             "recordatorios": t.retiro_recordatorios}
 
 
@@ -75,9 +91,11 @@ def revisar(db: Session, ahora: datetime = None) -> int:
             continue
         if cada and t.retiro_ultimo_aviso and ahora - t.retiro_ultimo_aviso >= timedelta(days=cada):
             if t.cliente:
+                dias, m = (ahora - t.fecha_listo).days, mensaje(db, t)
                 avisos.notificar(db, [t.cliente], models.TipoNotificacion.CAMBIO_ESTADO,
                                  f"Tu equipo te espera: {t.numero_rma}",
-                                 f"Tu {t.producto} está listo para retirar desde hace {(ahora - t.fecha_listo).days} días.",
+                                 f"Tu {t.producto} te espera desde hace {dias} días. {m['texto']}" if m["sin_reparar"]
+                                 else f"Tu {t.producto} está listo para retirar desde hace {dias} días.",
                                  ticket_id=t.id)
             email.cliente_retiro(db, t, recordatorio=True)
             t.retiro_ultimo_aviso = ahora
