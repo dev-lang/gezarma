@@ -1,18 +1,57 @@
-fastapi
-uvicorn
-sqlalchemy
-alembic
-bcrypt
-python-jose[cryptography]
-cryptography  # cifrado de secretos guardados en la base (ajustes.py)
-python-multipart
-pydantic[email]
-python-dotenv
-openpyxl
-tzdata  # base de zonas horarias para zoneinfo (Windows no la trae)
+# Versiones exactas: el taller instala lo mismo que se probó.
+# Se actualizan a propósito (por una alerta de seguridad o al empezar una tanda de
+# cambios), con la suite completa y en un commit aparte. Ver "Versiones de las
+# dependencias" en el README.
+fastapi==0.168.4
+uvicorn==0.58.0
+sqlalchemy==2.1.10
+alembic==1.20.1
+bcrypt==5.1.0
+python-jose[cryptography]==3.5.0
+cryptography==51.0.1  # cifrado de secretos guardados en la base (ajustes.py)
+python-multipart==0.0.37
+pydantic[email]==2.14.4
+python-dotenv==1.2.4
+openpyxl==3.1.5
+tzdata==2026.6  # base de zonas horarias para zoneinfo (Windows no la trae)
 # Documentos (orden de ingreso, remito, presupuesto, etiqueta)
-jinja2
-xhtml2pdf
-qrcode[pil]
-python-barcode
-pillow
+jinja2==3.1.6
+xhtml2pdf==0.2.29
+qrcode[pil]==8.3.1
+python-barcode==0.16.1
+pillow==13.0.0
+
+# Lo que piden las de arriba
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+arabic-reshaper==3.1.0
+cffi==2.1.1
+charset-normalizer==3.5.3
+click==8.5.1
+colorama==0.4.6 ; sys_platform == "win32"
+cssselect2==0.10.1
+dnspython==2.9.2
+ecdsa==0.19.2
+email-validator==2.4.0
+et_xmlfile==2.0.0
+h11==0.16.0
+html5lib==1.1
+idna==3.22
+lxml==6.2.1
+Mako==1.4.3
+MarkupSafe==3.0.4
+opentelemetry-api==1.46.2
+pyasn1==0.6.5
+pycparser==3.12
+pydantic_core==2.50.5
+pypdf==7.4.2
+reportlab==5.2.0
+rsa==4.9.1
+six==1.17.0
+starlette==1.11.2
+svglib==2.6.0
+tinycss2==1.5.1
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+webencodings==0.6.1

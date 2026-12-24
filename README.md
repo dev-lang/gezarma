@@ -177,7 +177,7 @@ Para actualizar: `git pull && docker compose up -d --build`. Las migraciones de 
 
 ### Local (sin Docker)
 
-Requiere Python 3.11 o superior.
+Requiere Python 3.12 o más nuevo (hay paquetes listos para Windows y Linux hasta la 3.15).
 
 ```bash
 python -m venv .venv
@@ -193,7 +193,7 @@ Se ejecuta desde la raíz del repo. Por defecto la base (`rma_system.db`) y los 
 
 #### En Windows, con doble clic
 
-Doble clic en **`GEZARMA.bat`**: arranca el servidor y abre el navegador cuando está listo. La primera vez arma el entorno solo (hace falta Python 3.12 o más nuevo, e internet). Después de un `git pull` instala lo que haya cambiado, y si el servidor ya estaba andando solo abre el navegador. Para frenarlo, `Ctrl + C` o cerrar la ventana.
+Doble clic en **`GEZARMA.bat`**: arranca el servidor y abre el navegador cuando está listo. La primera vez arma el entorno solo (hace falta Python 3.12 a 3.15, e internet). Después de un `git pull` instala lo que haya cambiado, y si el servidor ya estaba andando solo abre el navegador. Para frenarlo, `Ctrl + C` o cerrar la ventana.
 
 Para tenerlo a mano: clic derecho sobre `GEZARMA.bat` → *Enviar a* → *Escritorio (crear acceso directo)*. Para usar otro puerto: `GEZARMA.bat 8080`.
 
@@ -429,6 +429,26 @@ pytest
 ```
 
 Usan una base y una carpeta de adjuntos temporales: no tocan los datos locales. Cubren permisos por rol, adjuntos, presupuestos, stock, pedidos a proveedor, ingreso en mostrador (clientes sin clave, checklist, firmas), ubicaciones y envíos al fabricante, configuración inicial (rubros, datos de ejemplo), retiro, encuestas, portal del cliente, garantía de la reparación, tiempos de trabajo, documentos, seguimiento público, email (contra un servidor SMTP de prueba), SLA, fechas, contraseñas y migraciones, más regresiones de la revisión de seguridad (XSS, sesiones, permisos) e integridad (N° de RMA con altas simultáneas, stock, estados, garantía). Las etiquetas y los comprobantes se pasan a imagen a la resolución de cada impresora, en blanco y negro puro como una térmica, y se comprueba con un lector real que el QR y el código de barras se lean.
+
+### Versiones de las dependencias
+
+`backend/requirements.txt` y `requirements-dev.txt` llevan la versión exacta de cada paquete, también de los que instalan otros paquetes: el taller instala lo mismo que se probó. Se actualizan a propósito, por una alerta de seguridad o al empezar una tanda de cambios, con la suite completa y en un commit aparte:
+
+```bash
+python -m venv /tmp/nuevo && /tmp/nuevo/bin/pip install fastapi uvicorn …   # las directas, sin versión
+/tmp/nuevo/bin/pip freeze                                                   # de acá salen las versiones nuevas
+```
+
+Antes de commitear, comprobar que haya paquetes ya compilados para cada sistema y versión de Python que promete este README (si falta uno, a alguien le va a fallar la instalación):
+
+```bash
+pip install --dry-run --ignore-installed --only-binary=:all: --target /tmp/x \
+    --platform win_amd64 --python-version 3.12 -r backend/requirements.txt
+```
+
+Se repite para 3.13, 3.14 y 3.15, y con `--platform manylinux_2_28_x86_64 --platform manylinux_2_17_x86_64 --platform manylinux2014_x86_64`. `pip` decide qué es "solo de Windows" según el sistema donde corre: `colorama` hay que mirarla aparte.
+
+`frontend/js/externos/chart-4.6.3.min.js` está copiado a mano: ninguna alerta de GitHub avisa si tiene una falla.
 
 ### Estilos (sin internet)
 

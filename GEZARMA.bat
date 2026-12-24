@@ -65,12 +65,16 @@ pause
 exit /b 1
 
 :sin_python
-echo No se encontro Python. Instalalo desde https://www.python.org/downloads/ (version 3.12 o mas nueva)
+echo No se encontro Python. Instalalo desde https://www.python.org/downloads/ (version 3.12 a 3.15)
 echo y marca "Add python.exe to PATH".
 pause
 exit /b 1
 
 :falta_instalar
-echo No se pudieron instalar las dependencias. Hace falta internet la primera vez.
+echo No se pudieron instalar las dependencias. Puede ser por dos cosas:
+echo   - No hay internet: hace falta la primera vez.
+echo   - La version de Python: tiene que ser 3.12 a 3.15. La de este entorno es:
+"%PY%" --version
+echo Si es otra, instala una de esas, borra la carpeta %ENTORNO% y volve a abrir GEZARMA.bat.
 pause
 exit /b 1
