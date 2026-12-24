@@ -169,3 +169,15 @@ def test_historial_orden_estable_y_sin_ticket(client, admin, make_part):
     assert [m["id"] for m in lista] == [ids[1], ids[3], ids[2], ids[0]]
     assert all(m["ticket_id"] is None and m["ticket_rma"] is None for m in lista)
     assert all(m["repuesto_nombre"] == p["nombre"] and m["usuario_nombre"] for m in lista)
+
+
+# ── Editar un repuesto ───────────────────────────────────────────────────────
+def test_editar_sin_mandar_el_stock_no_lo_toca(client, admin, make_part, make_user, make_ticket):
+    """El formulario mandaba siempre el stock de la lista: si mientras tanto se usó uno, volvía al número viejo."""
+    p = make_part(stock=5)
+    t = make_ticket(make_user()[0])
+    client.post(f"/tickets/{t['id']}/parts", headers=admin, json={"part_id": p["id"], "cantidad": 1})
+    antes = len(client.get(f"/stock/history?repuesto_id={p['id']}", headers=admin).json())
+    r = client.put(f"/parts/{p['id']}", headers=admin, json={"nombre": p["nombre"], "codigo": p["codigo"], "precio": 99})
+    assert r.status_code == 200 and r.json()["precio"] == 99 and r.json()["stock"] == 4
+    assert len(client.get(f"/stock/history?repuesto_id={p['id']}", headers=admin).json()) == antes

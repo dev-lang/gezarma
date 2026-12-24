@@ -243,17 +243,7 @@ Object.assign(ui, {
     openAdminEditPart(id) {
         const part = this._adminPartsCache.find(p => p.id === id);
         if (!part) { toast.error('Repuesto no encontrado.'); return; }
-        document.getElementById('part-form-id').value        = part.id;
-        document.getElementById('part-form-nombre').value    = part.nombre;
-        document.getElementById('part-form-codigo').value    = part.codigo;
-        document.getElementById('part-form-proveedor').value = part.proveedor;
-        document.getElementById('part-form-stock').value     = part.stock;
-        document.getElementById('part-form-precio').value    = part.precio;
-        const minEl = document.getElementById('part-form-stock-minimo');
-        if (minEl) minEl.value = part.stock_minimo ?? 0;
-        document.getElementById('part-form-title').textContent = 'Editar Repuesto';
-        if (typeof Ubic !== 'undefined') Ubic.llenarSelect('part-form-ubicacion', part.ubicacion_id);
-        document.getElementById('parts-form-modal').classList.remove('hidden');
+        this._abrirFormRepuesto(part);
     },
 
     // ── Admin: Plantillas CRUD ───────────────────────────────────────────────

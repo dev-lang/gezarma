@@ -1038,19 +1038,22 @@ const ui = {
         } catch (err) { toast.error(err.message); }
     },
 
-    openNewPartForm() {
-        ['part-form-id','part-form-nombre','part-form-codigo','part-form-proveedor'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.value = '';
-        });
-        const stockEl = document.getElementById('part-form-stock');
-        const precioEl = document.getElementById('part-form-precio');
-        if (stockEl) stockEl.value = '0';
-        if (precioEl) precioEl.value = '0';
-        const minEl = document.getElementById('part-form-stock-minimo');
-        if (minEl) minEl.value = '0';
-        document.getElementById('part-form-title').innerText = 'Nuevo Repuesto';
-        if (typeof Ubic !== 'undefined') Ubic.llenarSelect('part-form-ubicacion', null);
+    openNewPartForm() { this._abrirFormRepuesto(null); },
+
+    /** Carga TODOS los campos del formulario (con `null`, vacíos): el que se saltea queda con lo del repuesto anterior. */
+    _abrirFormRepuesto(part) {
+        const poner = (campo, valor) => { const el = document.getElementById(`part-form-${campo}`); if (el) el.value = valor ?? ''; };
+        poner('id', part?.id);
+        poner('nombre', part?.nombre);
+        poner('codigo', part?.codigo);
+        poner('proveedor', part?.proveedor);
+        poner('categoria', part?.categoria);
+        poner('stock', part?.stock ?? 0);
+        poner('stock-minimo', part?.stock_minimo ?? 0);
+        poner('precio', part?.precio ?? 0);
+        document.getElementById('part-form-stock').dataset.visto = part ? part.stock : '';
+        document.getElementById('part-form-title').innerText = part ? 'Editar Repuesto' : 'Nuevo Repuesto';
+        if (typeof Ubic !== 'undefined') Ubic.llenarSelect('part-form-ubicacion', part?.ubicacion_id ?? null);
         document.getElementById('parts-form-modal').classList.remove('hidden');
     },
 
@@ -1069,17 +1072,7 @@ const ui = {
             toast.error('Repuesto no encontrado.');
             return;
         }
-        document.getElementById('part-form-id').value        = part.id;
-        document.getElementById('part-form-nombre').value    = part.nombre;
-        document.getElementById('part-form-codigo').value    = part.codigo;
-        document.getElementById('part-form-proveedor').value = part.proveedor;
-        document.getElementById('part-form-stock').value     = part.stock;
-        document.getElementById('part-form-precio').value    = part.precio;
-        const minEl = document.getElementById('part-form-stock-minimo');
-        if (minEl) minEl.value = part.stock_minimo ?? 0;
-        document.getElementById('part-form-title').innerText = 'Editar Repuesto';
-        if (typeof Ubic !== 'undefined') Ubic.llenarSelect('part-form-ubicacion', part.ubicacion_id);
-        document.getElementById('parts-form-modal').classList.remove('hidden');
+        this._abrirFormRepuesto(part);
     },
 
     // ── Products management ───────────────────────────────────────────────────

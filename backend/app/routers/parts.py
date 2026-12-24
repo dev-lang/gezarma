@@ -95,6 +95,8 @@ def update_part(
     if "ubicacion_id" in part.model_fields_set:      # si no viene en el pedido, la ubicación no se toca
         ubicaciones.mover_repuestos(db, [db_part.id], ubic, current_user)
     nuevo_stock = datos.pop("stock", None)
+    if "stock" not in part.model_fields_set:         # ídem el stock: quien edita el precio no lo pisa
+        nuevo_stock = None
     for key, value in datos.items():
         setattr(db_part, key, value)
     # Un cambio de stock a mano queda como movimiento de ajuste (si no, el

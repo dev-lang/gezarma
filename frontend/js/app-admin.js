@@ -28,19 +28,7 @@ Object.assign(app, {
         on('admin-product-filter-cat',   'change', () => ui.adminRenderProducts());
 
         // Parts tab
-        on('admin-new-part-btn',  'click', () => {
-            // Reset form for new part
-            ['part-form-id','part-form-nombre','part-form-codigo','part-form-proveedor'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.value = '';
-            });
-            const s = document.getElementById('part-form-stock');   if (s) s.value = '0';
-            const pr = document.getElementById('part-form-precio');  if (pr) pr.value = '0';
-            const sm = document.getElementById('part-form-stock-minimo'); if (sm) sm.value = '0';
-            document.getElementById('part-form-title').textContent = 'Nuevo Repuesto';
-            if (typeof Ubic !== 'undefined') Ubic.llenarSelect('part-form-ubicacion', null);
-            document.getElementById('parts-form-modal').classList.remove('hidden');
-        });
+        on('admin-new-part-btn',  'click', () => ui.openNewPartForm());
         on('admin-parts-search',  'input', () => ui.adminRenderParts());
 
         // New user from admin
@@ -306,11 +294,13 @@ Object.assign(app, {
                 nombre:     document.getElementById('part-form-nombre').value,
                 codigo:     document.getElementById('part-form-codigo').value,
                 proveedor:  document.getElementById('part-form-proveedor').value,
-                stock:      parseInt(document.getElementById('part-form-stock').value),
                 precio:     parseFloat(document.getElementById('part-form-precio').value),
                 stock_minimo: parseInt(document.getElementById('part-form-stock-minimo')?.value || '0') || 0,
                 categoria:  document.getElementById('part-form-categoria')?.value || 'General',
             };
+            // Al editar, el stock viaja solo si la persona lo cambió: la lista pudo quedar vieja
+            const stock = document.getElementById('part-form-stock');
+            if (!id || stock.value !== stock.dataset.visto) data.stock = parseInt(stock.value);
             const ubicSel = document.getElementById('part-form-ubicacion');
             if (ubicSel && ubicSel.options.length > 1) data.ubicacion_id = Number(ubicSel.value) || null;
             try {
