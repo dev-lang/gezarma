@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import ajustes, auth, database, models
-from ..services import costos, horas
+from ..services import costos, estados, horas
 from ..timeutils import iso_utc, to_utc_naive, utcnow
 
 router = APIRouter(tags=["tiempos"])
@@ -39,14 +39,6 @@ def _minutos(r: models.TiempoTrabajo, ahora) -> float:
 def _costo(db: Session, registros, ahora) -> float | None:
     """Costo de mano de obra de los tramos, cada uno con la tarifa con la que se cargó."""
     return costos.costo_tramos(db, [(r, _minutos(r, ahora)) for r in registros])
-
-
-def _cerrar(db: Session, r: models.TiempoTrabajo, ahora) -> None:
-    """Pausa un cronómetro. Si duró menos de un minuto (iniciar y pausar enseguida),
-    no deja un tramo de 0 min en el calendario."""
-    r.fin = ahora
-    if ahora - r.inicio < timedelta(minutes=1):
-        db.delete(r)
 
 
 def _en_curso(db: Session, usuario_id: int):
@@ -94,8 +86,10 @@ def iniciar(ticket_id: int, data: IniciarIn = IniciarIn(), db: Session = Depends
     actual = _en_curso(db, u.id)
     if actual and actual.ticket_id == t.id:
         return _estado(db, t, u)              # ya estaba corriendo acá
+    if estados.es_final(db, t.estado):
+        raise HTTPException(status_code=400, detail="Está cerrado: reabrilo o cargá las horas a mano.")
     if actual:
-        _cerrar(db, actual, ahora)            # un solo trabajo en curso por técnico
+        horas.cerrar(db, actual, ahora)            # un solo trabajo en curso por técnico
     db.add(models.TiempoTrabajo(ticket_id=t.id, usuario_id=u.id, inicio=ahora, nota=data.nota.strip() or None))
     db.commit()
     db.refresh(t)
@@ -107,7 +101,7 @@ def pausar(ticket_id: int, db: Session = Depends(database.get_db), u: models.Usu
     t = _ticket(db, ticket_id)
     actual = _en_curso(db, u.id)
     if actual and actual.ticket_id == t.id:
-        _cerrar(db, actual, utcnow())
+        horas.cerrar(db, actual, utcnow())
         db.commit()
         db.refresh(t)
     return _estado(db, t, u)
@@ -115,10 +109,9 @@ def pausar(ticket_id: int, db: Session = Depends(database.get_db), u: models.Usu
 
 @router.post("/tickets/{ticket_id}/tiempo/manual")
 def manual(ticket_id: int, data: ManualIn, db: Session = Depends(database.get_db), u: models.Usuario = Depends(TALLER)):
+    """Tiempo de hoy, solo con la duración: se ubica y se controla igual que en Horas."""
     t = _ticket(db, ticket_id)
-    fin = utcnow()
-    db.add(models.TiempoTrabajo(ticket_id=t.id, usuario_id=u.id, inicio=fin - timedelta(minutes=data.minutos),
-                                fin=fin, nota=data.nota.strip() or None, manual=True))
+    horas.crear(db, u, ticket_id=t.id, dia=horas.hoy(), minutos_=data.minutos, nota=data.nota)
     db.commit()
     db.refresh(t)
     return _estado(db, t, u)

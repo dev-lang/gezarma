@@ -1,8 +1,34 @@
 """Registro de tiempo de trabajo por técnico."""
-from datetime import timedelta
+from datetime import datetime, time, timedelta
+
+import pytest
 
 from backend.app import database, models
-from backend.app.timeutils import utcnow
+from backend.app.routers import tiempos
+from backend.app.services import horas
+
+# Reloj fijo: ayer a las 17 (hora del negocio). Así ninguna prueba depende de a qué hora corre
+# la suite: cargar 90 minutos «hoy» fallaba a las 00:30.
+DIA = horas.hoy() - timedelta(days=1)
+
+
+@pytest.fixture(autouse=True)
+def reloj(monkeypatch):
+    ahora = {"es": horas.a_utc(datetime.combine(DIA, time(17, 0)))}
+    for modulo in (horas, tiempos):
+        monkeypatch.setattr(modulo, "utcnow", lambda: ahora["es"])
+
+    def poner(hora, minuto=0, dias=0):
+        ahora["es"] = horas.a_utc(datetime.combine(DIA + timedelta(days=dias), time(hora, minuto)))
+    return poner
+
+
+def utcnow():
+    return horas.utcnow()
+
+
+def _avisos(client, h):
+    return [n for n in client.get("/notifications/", headers=h).json() if "corriendo" in n["titulo"]]
 
 
 def _atrasar_en_curso(usuario_id, minutos):
@@ -28,7 +54,9 @@ def test_iniciar_pausar_y_total(client, admin, make_user, make_ticket):
     assert d["en_curso_mio"] is None and 44.9 <= d["total_minutos"] <= 45.5
     assert client.get("/tiempo/actual", headers=tec).json() is None
     d = client.post(f"/tickets/{t['id']}/tiempo/manual", headers=tec, json={"minutos": 30, "nota": "Prueba de carga"}).json()
-    assert 74.9 <= d["total_minutos"] <= 75.5 and d["registros"][0]["manual"] is True
+    assert 74.9 <= d["total_minutos"] <= 75.5
+    # Va en el hueco de antes del cronómetro (que terminó recién): queda segundo en la lista
+    assert [r["manual"] for r in d["registros"]] == [False, True]
     assert d["por_tecnico"][0]["nombre"] == datos["nombre"]
 
 
@@ -99,3 +127,70 @@ def test_iniciar_y_pausar_enseguida_no_deja_tramos_de_0_min(client, make_user, m
     client.post(f"/tickets/{t2['id']}/tiempo/iniciar", headers=tec)          # cambiar enseguida tampoco
     assert client.get(f"/tickets/{t1['id']}/tiempo", headers=tec).json()["registros"] == []
     client.post(f"/tickets/{t2['id']}/tiempo/pausar", headers=tec)
+
+
+def test_cargar_a_mano_usa_las_reglas_de_horas(client, make_user, make_ticket):
+    cli, _ = make_user()
+    tec, yo = make_user(rol="tecnico")
+    t = make_ticket(cli)
+    url = f"/tickets/{t['id']}/tiempo/manual"
+    assert client.post(url, headers=tec, json={"minutos": 1440}).status_code == 400
+    a = client.post(url, headers=tec, json={"minutos": 60}).json()["registros"][0]
+    b = client.post(url, headers=tec, json={"minutos": 60}).json()["registros"][0]
+    assert b["inicio"] == a["fin"]                       # a continuación, no encima
+    # Queda en el registro de cambios, como en Horas
+    assert [c["accion"] for c in client.get(f"/tiempo/{b['id']}/cambios", headers=tec).json()] == ["alta"]
+
+
+def test_a_la_madrugada_no_entra_lo_del_dia_anterior(client, reloj, make_user, make_ticket):
+    cli, _ = make_user()
+    tec, _ = make_user(rol="tecnico")
+    t = make_ticket(cli)
+    reloj(0, 30)
+    r = client.post(f"/tickets/{t['id']}/tiempo/manual", headers=tec, json={"minutos": 120})
+    assert r.status_code == 400 and "desde / hasta" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("como", ["pausar", "iniciar otro"])
+def test_cronometro_que_quedo_de_noche_avisa_una_vez(client, reloj, make_user, make_ticket, como):
+    cli, _ = make_user()
+    tec, _ = make_user(rol="tecnico")
+    t, otro = make_ticket(cli), make_ticket(cli)
+
+    def cerrar():
+        destino = f"{t['id']}/tiempo/pausar" if como == "pausar" else f"{otro['id']}/tiempo/iniciar"
+        assert client.post(f"/tickets/{destino}", headers=tec).status_code == 200
+    reloj(9)
+    client.post(f"/tickets/{t['id']}/tiempo/iniciar", headers=tec)
+    reloj(13)
+    cerrar()
+    assert _avisos(client, tec) == []                    # de 9 a 13 no avisa
+    reloj(18)
+    client.post(f"/tickets/{t['id']}/tiempo/iniciar", headers=tec)
+    reloj(9, dias=1)
+    cerrar()
+    avisos = _avisos(client, tec)
+    assert len(avisos) == 1 and t["numero_rma"] in avisos[0]["mensaje"] and "15 h" in avisos[0]["mensaje"]
+    # No recorta nada: decide la persona
+    assert max(r["minutos"] for r in client.get(f"/tickets/{t['id']}/tiempo", headers=tec).json()["registros"]) == 900
+
+
+def test_mas_de_16_horas_el_mismo_dia_tambien_avisa(client, reloj, make_user, make_ticket):
+    cli, _ = make_user()
+    tec, _ = make_user(rol="tecnico")
+    t = make_ticket(cli)
+    reloj(1)
+    client.post(f"/tickets/{t['id']}/tiempo/iniciar", headers=tec)
+    reloj(18)
+    client.post(f"/tickets/{t['id']}/tiempo/pausar", headers=tec)
+    assert len(_avisos(client, tec)) == 1
+
+
+def test_en_un_ticket_cerrado_no_se_inicia_pero_se_carga_a_mano(client, admin, make_user, make_ticket):
+    cli, _ = make_user()
+    tec, _ = make_user(rol="tecnico")
+    t = make_ticket(cli)
+    client.put(f"/tickets/{t['id']}/status", headers=admin, json={"estado": "Cerrado"})
+    r = client.post(f"/tickets/{t['id']}/tiempo/iniciar", headers=tec)
+    assert r.status_code == 400 and "a mano" in r.json()["detail"]
+    assert client.post(f"/tickets/{t['id']}/tiempo/manual", headers=tec, json={"minutos": 20}).status_code == 200

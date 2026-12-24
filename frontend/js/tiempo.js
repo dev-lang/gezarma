@@ -46,7 +46,7 @@ const Tiempo = (() => {
             </div>
             <form data-manual class="hidden mt-3 flex flex-wrap items-end gap-2">
                 <label class="text-xs font-semibold text-gray-600">Minutos
-                    <input type="number" min="1" max="1440" required data-min class="block w-24 px-3 py-1.5 border rounded-lg text-sm"></label>
+                    <input type="number" min="1" max="960" required data-min class="block w-24 px-3 py-1.5 border rounded-lg text-sm"></label>
                 <label class="text-xs font-semibold text-gray-600 flex-1 min-w-[160px]">Qué se hizo (opcional)
                     <input type="text" maxlength="200" data-nota class="block w-full px-3 py-1.5 border rounded-lg text-sm"></label>
                 <button class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm font-bold">Agregar</button>

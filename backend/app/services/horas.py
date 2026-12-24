@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from .. import ajustes, config, models
 from ..timeutils import iso_utc, tz, utcnow
+from . import avisos
 from .ticket_service import log_event
 
 CATEGORIAS = {
@@ -224,6 +225,25 @@ def a_local_iso(iso: str) -> str:
 
 
 # ── Operaciones ──────────────────────────────────────────────────────────────
+def cerrar(db: Session, r: models.TiempoTrabajo, ahora: datetime) -> None:
+    """Pausa un cronómetro, por el camino que sea (pausar, iniciar otro, cerrar el ticket).
+
+    Si duró menos de un minuto (iniciar y pausar enseguida) no deja un tramo de 0 min. Si pasó
+    la medianoche o las 16 h, seguramente quedó olvidado: se avisa al técnico para que lo
+    corrija. No se recorta: cuánto trabajó de verdad lo sabe él."""
+    r.fin = ahora
+    if ahora - r.inicio < timedelta(minutes=1):
+        db.delete(r)
+        return
+    if dia_de(r.inicio) == dia_de(ahora) and ahora - r.inicio <= MAX_TRAMO:
+        return
+    h, m = divmod(round(minutos(r)), 60)
+    cuanto = f"{h} h {m:02d} min" if m else f"{h} h"
+    donde = r.ticket.numero_rma if r.ticket else CATEGORIAS.get(r.categoria, "")
+    avisos.notificar(db, [r.usuario], models.TipoNotificacion.CAMPO_EDITADO, "Un cronómetro quedó corriendo",
+                     f"Quedó corriendo de noche: {cuanto} en {donde}. Corregilo en Horas.", ticket_id=r.ticket_id)
+
+
 def crear(db: Session, usuario: models.Usuario, *, tecnico_id=None, ticket_id=None, categoria=None,
           inicio: datetime = None, fin: datetime = None, dia: date = None, minutos_: int = None, nota: str = "") -> models.TiempoTrabajo:
     tecnico = _tecnico(db, usuario, tecnico_id)
