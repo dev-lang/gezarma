@@ -17,7 +17,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .. import auth, database, models, schemas
-from ..services import estados, recepcion
+from ..services import estados, recepcion, ubicaciones
 from ..services.ticket_service import log_event, process_ticket_creation
 
 router = APIRouter(tags=["recepcion"])
@@ -154,6 +154,9 @@ def firmar(ticket_id: int, momento: Literal["ingreso", "entrega"], data: FirmaIn
     log_event(db, t.id, current_user.id, models.EventoHistorial.FIRMA_REGISTRADA,
               detalle=("Firma de " + ("ingreso" if momento == "ingreso" else "entrega")
                        + (" reemplazada" if habia else " registrada")))
+    if momento == "entrega" and t.estado in estados.finales(db):
+        # Un cancelado que se retira: recién ahora deja libre el estante
+        ubicaciones.mover_ticket(db, t, None, current_user, motivo="salida", permitir_externa=True)
     db.commit()
     db.refresh(t)
     return schemas.Ticket.for_viewer(t, current_user)

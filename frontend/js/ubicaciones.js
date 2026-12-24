@@ -139,7 +139,7 @@ const Ubic = (() => {
         let filas = [];
         try { filas = await api.request(`tickets/${ticketId}/ubicacion/historial`); } catch (e) { toast.error(e.message); return; }
         const MOTIVO = { manual: 'A mano', escaneo: 'Escaneado', mostrador: 'Ingreso', envio: 'Envío al fabricante',
-                         regreso: 'Vuelta del fabricante', lote: 'En lote', importacion: 'Importación', alta: 'Al crearlo' };
+                         regreso: 'Vuelta del fabricante', salida: 'Salió del taller', lote: 'En lote', importacion: 'Importación', alta: 'Al crearlo' };
         ventana(I18N.t('Por dónde pasó el equipo'), filas.length ? `
             <ol class="space-y-3">${filas.map(f => `
                 <li class="border-l-2 border-blue-200 pl-3">
@@ -254,7 +254,8 @@ const Ubic = (() => {
         let l, pend;
         try { [l, pend] = await Promise.all([lista(true), api.request('ubicaciones/pendientes')]); }
         catch (e) { components.noCargo(raiz, cargarAdmin, I18N.t('No se pudieron cargar las ubicaciones.'), { entero: true, detalle: e.message }); return; }
-        const n = { sin: pend.equipos_sin_ubicacion.length, quietos: pend.equipos_quietos.length, rep: pend.repuestos_sin_ubicacion.length };
+        const n = { sin: pend.equipos_sin_ubicacion.length, quietos: pend.equipos_quietos.length, rep: pend.repuestos_sin_ubicacion.length,
+                    terminados: pend.terminados_en_estante.length };
         const chipPend = (clave, num, texto) => `
             <button type="button" data-pend="${clave}" ${num ? '' : 'disabled'}
                 class="flex items-center gap-3 text-left bg-white border ${num ? 'border-amber-200 hover:border-amber-400' : 'border-gray-200 opacity-60'} rounded-xl px-4 py-3 transition">
@@ -289,9 +290,10 @@ const Ubic = (() => {
             </tr>`;
         }).join('');
         raiz.innerHTML = `
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
                 ${chipPend('sin', n.sin, 'Equipos sin ubicación')}
                 ${chipPend('quietos', n.quietos, 'Equipos en el mismo lugar hace más de {0} días')}
+                ${chipPend('terminados', n.terminados, 'Cerrados, enviados o cancelados que siguen en un estante')}
                 ${chipPend('rep', n.rep, 'Repuestos sin ubicación')}
             </div>
             <div class="bg-white rounded-2xl shadow border border-gray-100 overflow-hidden">
@@ -322,6 +324,7 @@ const Ubic = (() => {
             if (b.dataset.pend) {
                 const p = { sin: ['Equipos sin ubicación', pend.equipos_sin_ubicacion, filaEquipo],
                             quietos: [I18N.t('Equipos en el mismo lugar hace más de {0} días', pend.dias), pend.equipos_quietos, filaEquipo],
+                            terminados: ['Cerrados, enviados o cancelados que siguen en un estante', pend.terminados_en_estante, filaEquipo],
                             rep: ['Repuestos sin ubicación', pend.repuestos_sin_ubicacion, filaRepuesto] }[b.dataset.pend];
                 const div = ventana(I18N.t(p[0]), `<ul class="divide-y -mx-3">${p[1].map(p[2]).join('')}</ul>
                     ${b.dataset.pend === 'rep' ? `<p class="text-xs text-gray-400 mt-3">${esc(I18N.t('Para ubicarlos de a varios: Administración → Repuestos, marcalos y usá "Cambiar ubicación".'))}</p>` : ''}`, { ancho: 'max-w-2xl' });

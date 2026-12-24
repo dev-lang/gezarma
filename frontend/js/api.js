@@ -135,8 +135,8 @@ const api = {
     editTicketFields(id, data) {
         return this.request(`tickets/${id}/fields`, { method: "PATCH", body: JSON.stringify(data) });
     },
-    updateTicketStatus(id, estado) {
-        return this.request(`tickets/${id}/status`, { method: "PUT", body: JSON.stringify({ estado }) });
+    updateTicketStatus(id, estado, extra = {}) {
+        return this.request(`tickets/${id}/status`, { method: "PUT", body: JSON.stringify({ estado, ...extra }) });
     },
     assignTechnician(id, tecnico_id) {
         return this.request(`tickets/${id}/assign`, { method: "PUT", body: JSON.stringify({ tecnico_id }) });

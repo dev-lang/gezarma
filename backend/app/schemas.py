@@ -224,8 +224,13 @@ class TicketBase(BaseModel):
 class TicketCreate(TicketBase):
     pass
 
+class RepuestoDevuelto(BaseModel):
+    part_id:  int
+    cantidad: int = Field(..., ge=0)
+
 class TicketUpdateStatus(BaseModel):
     estado: str
+    devolver: List[RepuestoDevuelto] = []     # al cancelar: lo que vuelve al stock
 
 class TicketUpdateAssignment(BaseModel):
     tecnico_id: Optional[int] = None

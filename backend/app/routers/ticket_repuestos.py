@@ -87,24 +87,8 @@ def remove_ticket_part(
     """Remove a part from a ticket and return its stock."""
     db_ticket = ticket_o_404(db, ticket_id)
     database.bloquear(db, db_ticket)
-    assoc = db.query(models.TicketRepuesto).filter_by(
-        ticket_id=ticket_id, repuesto_id=part_id
-    ).first()
-    if not assoc:
-        raise HTTPException(status_code=404, detail="Repuesto no asignado a este ticket")
-    part = assoc.repuesto
-    stock_anterior, _ = stock_service.ajustar(db, part, assoc.cantidad)  # vuelve al stock
-    mov = models.StockMovimiento(
-        repuesto_id=part_id, ticket_id=ticket_id,
-        usuario_id=current_user.id, tipo="devolucion",
-        cantidad=assoc.cantidad,
-        stock_anterior=stock_anterior, stock_nuevo=part.stock,
-        nota=f"Devuelto al quitar de ticket {db_ticket.numero_rma}",
-    )
-    db.add(mov)
-    log_event(db, ticket_id, current_user.id, models.EventoHistorial.CAMPO_EDITADO,
-              detalle=f"Repuesto '{part.nombre}' eliminado del ticket")
-    db.delete(assoc)
+    stock_service.devolver_del_ticket(db, db_ticket, part_id, None, current_user,
+                                      f"Devuelto al quitar de ticket {db_ticket.numero_rma}")
     db_ticket.fecha_actualizacion = utcnow()
     db.commit()
     db.refresh(db_ticket)

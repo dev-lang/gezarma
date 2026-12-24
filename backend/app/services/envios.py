@@ -101,6 +101,7 @@ def recibir(db: Session, e: models.EnvioExterno, usuario: models.Usuario, datos:
         _error("Si lo reemplazaron, anotá el número de serie del equipo nuevo.")
     t = e.ticket
     e.estado, e.fecha_recepcion, e.resultado = "recibido", fecha, resultado
+    db.flush()      # estados.cambiar mira en la base si queda un envío abierto
     e.serie_nueva = serie if resultado == "reemplazado" else None
     e.comprobante = _texto(datos.get("comprobante"), 80)
     e.nota_recepcion = _texto(datos.get("nota_recepcion"), 2000)

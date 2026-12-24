@@ -93,7 +93,8 @@ const Kanban = (() => {
         });
     }
 
-    /** Lo que el detalle del ticket pregunta antes de cambiar el estado. true = se puede mover. */
+    /** Lo que el detalle del ticket pregunta antes de cambiar el estado. Devuelve lo que va con
+     *  el pedido, o algo falso si no se mueve. */
     async function permitido(id, estado) {
         const cfg = _estados.find(e => e.valor === estado);
         const nombre = I18N.t(cfg?.etiqueta || estado);
@@ -105,21 +106,21 @@ const Kanban = (() => {
             if (abrir) app.viewTicket(id);
             return false;
         }
-        if (!cfg?.es_final) return true;
-        return confirmDialog(I18N.t('¿Pasar el ticket a «{0}»?', nombre),
-            I18N.t('El ticket se cierra y, si está activado, se le avisa al cliente.'), I18N.t('Confirmar'), { peligro: false });
+        return cfg?.es_final ? TerminarTicket.preguntar(id, estado, cfg.etiqueta) : {};
     }
 
     async function mover(id, estado) {
         const buscar = () => _tickets.find(x => x.id === id && x.estado !== estado);
-        if (!buscar() || !await permitido(id, estado)) return;
+        if (!buscar()) return;
+        const extra = await permitido(id, estado);
+        if (!extra) return;
         const t = buscar();          // mientras se confirmaba, el tablero se pudo recargar
         if (!t) return;
         const anterior = t.estado;
         t.estado = estado;           // se mueve ya; si el servidor lo rechaza, vuelve
         render();
         try {
-            const actualizado = await api.updateTicketStatus(id, estado);
+            const actualizado = await api.updateTicketStatus(id, estado, extra);
             Object.assign(t, actualizado);
             render();
             const cfg = _estados.find(e => e.valor === estado);

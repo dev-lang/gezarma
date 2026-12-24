@@ -73,14 +73,14 @@ const Gestion = (() => {
         ui.toggleShippingFields(null);
         const cfg = etiquetaEstado(nuevo);
         const final = cfg ? cfg.es_final : ['Cerrado', 'Cancelado'].includes(nuevo);
+        let extra = {};
         if (final) {
-            const ok = await confirmDialog(I18N.t('¿Pasar el ticket a «{0}»?', I18N.t(cfg?.etiqueta || nuevo)),
-                I18N.t('El ticket se cierra y, si está activado, se le avisa al cliente.'), I18N.t('Confirmar'), { peligro: false });
-            if (!ok) { volver(); return; }
+            extra = await TerminarTicket.preguntar(ticketId, nuevo, cfg?.etiqueta);
+            if (!extra) { volver(); return; }
         }
         ocupado(sel, true);
         try {
-            await api.updateTicketStatus(ticketId, nuevo);
+            await api.updateTicketStatus(ticketId, nuevo, extra);
             await refrescar(ticketId);
             toast.success([I18N.t('Estado: {0}', I18N.t(cfg?.etiqueta || nuevo)),
                 cfg?.es_retiro ? I18N.t('El cliente ya lo ve como listo para retirar.') : ''].filter(Boolean).join('. '));

@@ -5,12 +5,13 @@
  *
  *   const ok = await confirmDialog('¿Eliminar este repuesto?', 'No podrá recuperarse.')
  *   const ok = await confirmDialog('¿Aprobar el presupuesto?', '', 'Aprobar', { peligro: false })
+ *   confirmDialog(…, { extra: elemento })   // con algo más para completar, debajo del texto
  *   const txt = await promptDialog('Editar nota', 'valor actual')   // null si cancelan
  *
  * Escape, foco y Tab los maneja ui/modales.js.
  */
 const confirmDialog = (title = '¿Estás seguro?', message = 'Esta acción no se puede deshacer.', okLabel = 'Eliminar',
-                       { peligro = true, cancelLabel = 'Cancelar' } = {}) => {
+                       { peligro = true, cancelLabel = 'Cancelar', extra = null } = {}) => {
     return new Promise((resolve) => {
         const modal   = document.getElementById('confirm-modal');
         const titleEl = document.getElementById('confirm-title');
@@ -31,11 +32,13 @@ const confirmDialog = (title = '¿Estás seguro?', message = 'Esta acción no se
         okBtn.classList.toggle('hover:bg-blue-700', !peligro);
         modal.querySelector('[data-confirm-icono]')?.classList.toggle('hidden', !peligro);
 
+        if (extra) msgEl.after(extra);           // campos propios de esa pregunta (los lee quien la hizo)
         modal.classList.remove('hidden');
         (peligro ? cancelBtn : okBtn).focus();   // en lo destructivo, Enter no borra por accidente
 
         const cleanup = (result) => {
             modal.classList.add('hidden');
+            extra?.remove();
             okBtn.removeEventListener('click', onOk);
             cancelBtn.removeEventListener('click', onCancel);
             resolve(result);

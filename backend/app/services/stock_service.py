@@ -74,6 +74,31 @@ def agregar_al_ticket(db: Session, ticket: models.Ticket, repuesto: models.Repue
     revisar_minimo(db, repuesto, anterior)
 
 
+def devolver_del_ticket(db: Session, ticket: models.Ticket, repuesto_id: int, cantidad: int | None,
+                        usuario: models.Usuario, nota: str) -> None:
+    """Saca `cantidad` unidades del ticket (None = todas) y las devuelve al stock."""
+    assoc = db.query(models.TicketRepuesto).filter_by(ticket_id=ticket.id, repuesto_id=repuesto_id).first()
+    if not assoc:
+        raise HTTPException(status_code=404, detail="Repuesto no asignado a este ticket")
+    if cantidad is None:
+        cantidad = assoc.cantidad
+    if cantidad == 0:
+        return
+    parte = assoc.repuesto
+    if cantidad > assoc.cantidad:
+        raise HTTPException(400, f"El ticket tiene {assoc.cantidad} de {parte.nombre}: no se pueden devolver más.")
+    anterior, nuevo = ajustar(db, parte, cantidad)
+    db.add(models.StockMovimiento(repuesto_id=repuesto_id, ticket_id=ticket.id, usuario_id=usuario.id, tipo="devolucion",
+                                  cantidad=cantidad, stock_anterior=anterior, stock_nuevo=nuevo, nota=nota))
+    if cantidad == assoc.cantidad:
+        detalle = f"Repuesto '{parte.nombre}' eliminado del ticket"
+        db.delete(assoc)
+    else:
+        detalle = f"Repuesto '{parte.nombre}': {cantidad} de {assoc.cantidad} vuelven al stock"
+        assoc.cantidad -= cantidad
+    log_event(db, ticket.id, usuario.id, models.EventoHistorial.CAMPO_EDITADO, detalle=detalle)
+
+
 def anular_movimiento(db: Session, mov: models.StockMovimiento, usuario: models.Usuario) -> models.StockMovimiento:
     """Anula un movimiento con otro inverso (no se borra: queda el registro).
 

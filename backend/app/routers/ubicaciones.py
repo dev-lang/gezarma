@@ -116,7 +116,8 @@ def contenido(uid: int, incluir_sub: bool = True, db: Session = Depends(database
 def pendientes(dias: int = Query(None, ge=1, le=365), db: Session = Depends(database.get_db),
                u: models.Usuario = Depends(TALLER)):
     """Para ordenar: equipos abiertos sin ubicación, equipos que no se mueven hace `dias`
-    (ajuste ubicacion_dias_quieto) y repuestos sin ubicación."""
+    (ajuste ubicacion_dias_quieto), equipos terminados que siguen en un estante y repuestos
+    sin ubicación."""
     from ..services import estados
     dias = dias or int(ajustes.get(db, "ubicacion_dias_quieto"))
     finales = estados.finales(db) | {models.TicketStatus.ENVIADO.value}
@@ -129,7 +130,12 @@ def pendientes(dias: int = Query(None, ge=1, le=365), db: Session = Depends(data
     quietos = (abiertos.filter(T.ubicacion_id.isnot(None), T.ubicacion_id.notin_(externas or {-1}),
                                func.coalesce(T.ubicacion_fecha, T.fecha_creacion) < limite)
                .order_by(func.coalesce(T.ubicacion_fecha, T.fecha_creacion)).all())
+    # Lo que quedó de antes, y los cancelados que no se retiraron. No se vacía solo: decide quien mira el estante
+    terminados = (db.query(T).options(joinedload(T.cliente))
+                  .filter(T.estado.in_(finales), T.ubicacion_id.isnot(None), T.ubicacion_id.notin_(externas or {-1}))
+                  .order_by(func.coalesce(T.ubicacion_fecha, T.fecha_creacion)).all())
     return {"dias": dias,
+            "terminados_en_estante": [_equipo(t, mapa, ahora) for t in terminados],
             "equipos_sin_ubicacion": [_equipo(t, mapa, ahora) for t in sin],
             "equipos_quietos": [_equipo(t, mapa, ahora) for t in quietos],
             "repuestos_sin_ubicacion": [_repuesto(r, mapa) for r in db.query(R).filter(R.ubicacion_id.is_(None)).order_by(R.nombre).all()]}

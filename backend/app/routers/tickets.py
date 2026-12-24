@@ -8,7 +8,7 @@ from typing import List
 
 from .. import database, models, schemas, auth
 from ..timeutils import utcnow, to_utc_naive, iso_utc, utc_to_local
-from ..services import avisos, email, filtros, reportes
+from ..services import avisos, email, filtros, reportes, stock_service
 from ..services import estados as estados_service, sla as sla_service
 from ..services import retiro as retiro_service
 from ._tickets_comun import con_relaciones, ticket_o_404
@@ -389,14 +389,18 @@ def update_ticket_status(
     from ..services import estados
     estados.validar(db, update.estado)
     ticket = ticket_o_404(db, ticket_id)
-    if ticket.estado == models.TicketStatus.SERVICIO_EXTERNO.value and update.estado != ticket.estado and \
-            db.query(models.EnvioExterno).filter_by(ticket_id=ticket.id, estado="enviado").first():
-        raise HTTPException(status_code=400, detail="El equipo está en el servicio técnico oficial: registrá primero la vuelta.")
+    if update.devolver:
+        if update.estado != models.TicketStatus.CANCELADO:
+            raise HTTPException(status_code=400, detail="Los repuestos se devuelven al stock solo al cancelar el ticket.")
+        database.bloquear(db, ticket)     # un doble clic no devuelve dos veces
     if update.estado == models.TicketStatus.SERVICIO_EXTERNO.value and ticket.estado != update.estado and \
             not db.query(models.EnvioExterno).filter_by(ticket_id=ticket.id, estado="enviado").first():
         raise HTTPException(status_code=400, detail="Para pasarlo a este estado, usá \"Enviar al fabricante\" en el ticket.")
     if not estados.cambiar(db, ticket, update.estado, current_user):
         return schemas.Ticket.from_orm_with_tecnico(ticket, current_user.id)
+    for d in update.devolver:
+        stock_service.devolver_del_ticket(db, ticket, d.part_id, d.cantidad, current_user,
+                                          f"Devuelto al cancelar el ticket {ticket.numero_rma}")
     db.commit()
     db.refresh(ticket)
     return schemas.Ticket.from_orm_with_tecnico(ticket, current_user.id)

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .. import ajustes, models
 from ..timeutils import utcnow
-from . import avisos, email
+from . import avisos, email, horas, ubicaciones
 from . import retiro as retiro_service
 from .ticket_service import calculate_sla_deadline, log_event, notify_ticket_actors
 
@@ -46,6 +46,18 @@ def terminados(db: Session) -> set:
     return (finales(db) - {models.TicketStatus.CANCELADO.value}) | {models.TicketStatus.ENVIADO.value}
 
 
+def _no_dejar_colgado(db: Session, ticket: models.Ticket, estado: str, usuario: models.Usuario) -> None:
+    """El ticket terminó o el equipo se fue: se pausan sus cronómetros, de cualquier técnico, y se
+    desocupa el estante. Cancelado no lo desocupa: el equipo sigue en el taller hasta que lo retiren."""
+    for r in db.query(models.TiempoTrabajo).filter_by(ticket_id=ticket.id, fin=None).all():
+        horas.cerrar(db, r, utcnow())
+        # TIEMPO_EDITADO: el historial no se lo muestra al cliente
+        log_event(db, ticket.id, usuario.id, models.EventoHistorial.TIEMPO_EDITADO,
+                  detalle=f"Cronómetro de {r.usuario.nombre} pausado: el ticket pasó a «{estado}»")
+    if estado != models.TicketStatus.CANCELADO:
+        ubicaciones.mover_ticket(db, ticket, None, usuario, motivo="salida", permitir_externa=True)
+
+
 def cambiar(db: Session, ticket: models.Ticket, estado: str, usuario: models.Usuario, detalle: str = None,
             automatico: bool = False) -> bool:
     """Devuelve False si ya estaba en ese estado (no deja historial ni avisa). No hace commit.
@@ -59,11 +71,16 @@ def cambiar(db: Session, ticket: models.Ticket, estado: str, usuario: models.Usu
     if ticket.estado == estado:
         return False
     estado_ant = ticket.estado
+    if estado_ant == models.TicketStatus.SERVICIO_EXTERNO.value and \
+            db.query(models.EnvioExterno).filter_by(ticket_id=ticket.id, estado="enviado").first():
+        raise HTTPException(status_code=400, detail="El equipo está en el servicio técnico oficial: registrá primero la vuelta.")
     ticket.estado = estado
     ticket.fecha_actualizacion = utcnow()
     final = cfg.es_final if cfg else estado in (models.TicketStatus.CERRADO, models.TicketStatus.CANCELADO)
     # reabierto: deja de contar como cerrado (promedios, garantía)
     ticket.fecha_cierre = utcnow() if final else None
+    if final or estado == models.TicketStatus.ENVIADO:
+        _no_dejar_colgado(db, ticket, estado, usuario)
     ticket.deadline_sla = calculate_sla_deadline(estado, db)
     avisado = retiro_service.al_cambiar_estado(db, ticket) and bool(ticket.cliente)
     if avisado:

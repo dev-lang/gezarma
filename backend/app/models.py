@@ -523,7 +523,7 @@ class UbicacionMovimiento(Base):
     desde_id    = Column(Integer, ForeignKey("ubicaciones.id", ondelete="SET NULL"), nullable=True)
     hacia_id    = Column(Integer, ForeignKey("ubicaciones.id", ondelete="SET NULL"), nullable=True)
     usuario_id  = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
-    motivo      = Column(String(30), nullable=True)   # manual, escaneo, mostrador, lote, envio, regreso, importacion
+    motivo      = Column(String(30), nullable=True)   # manual, escaneo, mostrador, lote, envio, regreso, salida, importacion
     fecha       = Column(DateTime, default=utcnow, index=True)
     desde   = relationship("Ubicacion", foreign_keys=[desde_id])
     hacia   = relationship("Ubicacion", foreign_keys=[hacia_id])
