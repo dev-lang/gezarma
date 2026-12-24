@@ -12,7 +12,7 @@ WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install -r backend/requirements.txt
 
-COPY alembic.ini ./
+COPY alembic.ini NOVEDADES.md ./
 COPY backend ./backend
 COPY frontend ./frontend
 

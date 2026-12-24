@@ -23,6 +23,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .. import ajustes, config, database
+from ..version import VERSION
 from . import candado, copia_previa
 from ..timeutils import iso_utc, now_local, to_utc_naive
 
@@ -105,6 +106,7 @@ def _leeme(fecha: datetime, version: str, ruta_base: Path) -> str:
     base = ruta_base.name
     return f"""COPIA DE SEGURIDAD DE GEZARMA
 Fecha: {fecha:%d/%m/%Y %H:%M:%S} ({config.TIMEZONE})
+Versión de GEZARMA: {VERSION}
 Versión de la base (Alembic): {version}
 
 QUÉ INCLUYE

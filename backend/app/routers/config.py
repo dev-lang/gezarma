@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from .. import database, models, schemas, auth, ajustes as ajustes_mod
 from ..timeutils import utcnow
+from ..version import VERSION
 
 router = APIRouter(prefix="/config", tags=["config"])
 
@@ -219,6 +220,11 @@ def listar_ajustes(
     current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR])),
 ):
     return ajustes_mod.listado(db)
+
+
+@router.get("/version")
+def ver_version(current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))):
+    return {"version": VERSION}
 
 
 @router.put("/ajustes")

@@ -171,7 +171,7 @@ docker compose up -d --build
 
 La app queda en <http://localhost:8000> (el puerto se cambia con `PORT` en `.env`). La base de datos y los adjuntos se guardan en el volumen `gezarma-data`, así que sobreviven a reconstruir o borrar el contenedor.
 
-Para actualizar: `git pull && docker compose up -d --build`. Las migraciones de la base corren solas al arrancar.
+Para pasar a una versión nueva, ver [Actualizar](#actualizar).
 
 > **Al actualizar una instalación anterior a noviembre 2026:** una migración pasa a UTC las fechas que se guardaban en hora local, usando `TIMEZONE`. Si el servidor viejo no estaba en hora argentina, definí `TIMEZONE` con su zona **antes** de actualizar.
 
@@ -193,7 +193,7 @@ Se ejecuta desde la raíz del repo. Por defecto la base (`rma_system.db`) y los 
 
 #### En Windows, con doble clic
 
-Doble clic en **`GEZARMA.bat`**: arranca el servidor y abre el navegador cuando está listo. La primera vez arma el entorno solo (hace falta Python 3.12 a 3.15, e internet). Después de un `git pull` instala lo que haya cambiado, y si el servidor ya estaba andando solo abre el navegador. Para frenarlo, `Ctrl + C` o cerrar la ventana.
+Doble clic en **`GEZARMA.bat`**: arranca el servidor y abre el navegador cuando está listo. La primera vez arma el entorno solo (hace falta Python 3.12 a 3.15, e internet). Si el servidor ya estaba andando, solo abre el navegador. Para frenarlo, `Ctrl + C` o cerrar la ventana.
 
 Para tenerlo a mano: clic derecho sobre `GEZARMA.bat` → *Enviar a* → *Escritorio (crear acceso directo)*. Para usar otro puerto: `GEZARMA.bat 8080`.
 
@@ -220,7 +220,7 @@ cd C:\ruta\a\gezarma
 uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 ```
 
-Para actualizar, con el servidor frenado: `git pull` y después `pip install -r backend\requirements.txt`. La base y los adjuntos no se tocan, y las migraciones corren solas al arrancar.
+Para pasar a una versión nueva, ver [Actualizar](#actualizar).
 
 Problemas comunes:
 
@@ -421,9 +421,37 @@ Sin Docker, alcanza con copiar `rma_system.db`, la carpeta `uploads/` y el archi
 
 Si en lugar del volumen usás una carpeta del host (por ejemplo en un NAS: `./data:/data`), esa carpeta tiene que pertenecer al usuario del contenedor: `sudo chown -R 10001 ./data`.
 
+### Actualizar
+
+Qué cambió está en [`NOVEDADES.md`](NOVEDADES.md); la versión instalada se ve en *Administración → Ajustes → General*. La base se actualiza sola al abrir, y antes queda una copia en `antes-de-actualizar/`.
+
+**Con Docker:** `git pull && docker compose up -d --build`.
+
+**Sin Docker, siempre con GEZARMA cerrado** (con el servidor andando, el doble clic solo abre el navegador y quedan pantallas nuevas con el programa viejo):
+
+- Con git: `git pull`, y abrir de nuevo con `GEZARMA.bat`, que instala lo que haga falta. Si lo arrancás a mano, antes corré `pip install -r backend/requirements.txt`.
+- Con el ZIP de GitHub, **en la misma carpeta de siempre** (en otra arrancaría vacío):
+  1. Si alguna ruta del `.env` apunta adentro de `backend` o `frontend`, mové esos datos a otro lado.
+  2. Si quedaron `backend-anterior` y `frontend-anterior` de la vez pasada, borralas.
+  3. Renombrá `backend` a `backend-anterior` y `frontend` a `frontend-anterior`. Descomprimir encima no alcanza: quedarían archivos viejos mezclados.
+  4. Copiá el **contenido** del ZIP (no la carpeta que trae adentro).
+  5. No toques `rma_system.db`, `uploads`, `backups`, `secret_key` ni `.env`.
+
+### Volver atrás
+
+Si la versión nueva no anda, se vuelve a la anterior con los datos del momento en que actualizaste. Lo cargado después hay que cargarlo de nuevo. El orden importa:
+
+1. Conseguí la versión anterior **antes de borrar nada**: con el ZIP, son `backend-anterior` y `frontend-anterior`.
+2. Cerrá GEZARMA.
+3. Con el programa **nuevo**, sin abrirlo, restaurá la última copia de `antes-de-actualizar/`: arrastrala sobre `GEZARMA.bat`, o `python -m backend.app.restaurar antes-de-actualizar/base-….db`. Con Docker: `docker compose stop` y `docker compose run --rm gezarma python -m backend.app.restaurar /data/antes-de-actualizar/base-….db`. Si la carpeta no existe o la copia es de otra actualización, esta versión no cambió la base: salteá este paso.
+4. Poné el programa anterior: con git, `git checkout` a esa versión; con el ZIP, sacá `backend` y `frontend` y devolvé el nombre a las anteriores.
+5. Abrí GEZARMA (con Docker, `docker compose up -d --build`).
+
+Los adjuntos no se tocan en ningún paso.
+
 ### Registro de errores
 
-Lo que sale por la ventana del servidor queda también en `registros/gezarma.log`, al lado de la base (en Docker, `/data/registros`): cinco archivos de 1 MB como mucho. Cada arranque anota la versión de la base, de Python y del sistema, el espacio libre y la última copia de seguridad. Cuando la pantalla dice «Algo falló en el servidor», muestra un código de seis caracteres: con ese código se encuentra la línea en el archivo.
+Lo que sale por la ventana del servidor queda también en `registros/gezarma.log`, al lado de la base (en Docker, `/data/registros`): cinco archivos de 1 MB como mucho. Cada arranque anota la versión de GEZARMA y la de la base, de Python y del sistema, el espacio libre y la última copia de seguridad. Cuando la pantalla dice «Algo falló en el servidor», muestra un código de seis caracteres: con ese código se encuentra la línea en el archivo.
 
 No lleva los pedidos ni los valores que fallaron, para que no queden datos de clientes. Igual conviene mirarlo antes de mandarlo. No viaja en las copias de seguridad.
 

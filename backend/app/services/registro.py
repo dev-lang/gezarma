@@ -17,7 +17,7 @@ from contextlib import closing
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from .. import config
+from .. import config, version
 
 log = logging.getLogger("uvicorn.error")
 ARCHIVO = "gezarma.log"
@@ -106,4 +106,4 @@ def anotar_arranque() -> None:
                  f"última copia: {copias[0]['nombre'] if copias else 'ninguna'}"]
     except Exception as e:
         datos = [f"no se pudieron leer los datos del sistema ({type(e).__name__})"]
-    log.info("Arranca GEZARMA · %s", " · ".join(datos))
+    log.info("Arranca GEZARMA %s · %s", version.VERSION, " · ".join(datos))

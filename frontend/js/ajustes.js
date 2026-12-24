@@ -20,6 +20,7 @@ const Ajustes = (() => {
     let _items = [];
     let _destinoPrueba = '';   // se conserva al volver a dibujar el formulario
     let _busqueda = '';
+    let _version = '';
     // Qué grupos están abiertos (por navegador). La primera vez, todos cerrados: el panorama
     const _abiertos = new Set((() => { try { return JSON.parse(localStorage.getItem('gezarma-ajustes-abiertos') || '[]'); } catch { return []; } })());
     const recordar = () => { try { localStorage.setItem('gezarma-ajustes-abiertos', JSON.stringify([..._abiertos])); } catch { /* sin almacenamiento */ } };
@@ -109,6 +110,7 @@ const Ajustes = (() => {
                 <div class="pt-3 mt-2 border-t border-gray-100 flex flex-wrap items-center gap-x-5 gap-y-2">
                     <button type="button" id="aj-setup-btn" class="text-sm font-semibold border border-blue-200 text-blue-600 hover:bg-blue-50 px-3 py-2 rounded-lg transition">${icono('engranaje', 'w-4 h-4 mr-1.5')}Abrir la configuración inicial</button>
                     <button type="button" id="aj-guia-btn" class="text-sm font-semibold text-blue-600 hover:text-blue-800">Mostrar la guía de primer uso en el panel</button>
+                    ${_version ? `<p class="w-full text-xs text-gray-400"><span>Versión de GEZARMA:</span> <span>${esc(_version)}</span></p>` : ''}
                 </div>` : g.id === 'impresion' ? `
                 <div class="pt-3 mt-2 border-t border-gray-100 flex flex-wrap gap-2">
                     <button type="button" id="aj-prueba-etiqueta" class="text-sm font-semibold border border-blue-200 text-blue-600 hover:bg-blue-50 px-3 py-2 rounded-lg transition">${icono('etiqueta', 'w-4 h-4 mr-1.5')}Etiqueta de prueba</button>
@@ -355,7 +357,9 @@ const Ajustes = (() => {
         const cont = document.getElementById('ajustes-form');
         if (cont) cont.innerHTML = '<p class="text-gray-400 italic text-sm p-4">Cargando…</p>';
         try {
+            const version = api.request('config/version').catch(() => null);
             _items = await api.request('config/ajustes');
+            _version = (await version)?.version || '';
             render();
         } catch (e) { toast.error(e.message); }
     }
