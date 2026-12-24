@@ -152,3 +152,59 @@ def test_historial_con_duracion(client, admin, make_user, make_ticket):
     assert len(filas) >= 2
     assert filas[0]["hasta"] == filas[1]["desde"] and filas[0]["horas"] is not None
     assert filas[-1]["hasta"] is None and filas[-1]["horas"] is None              # el estado actual sigue abierto
+
+
+def test_lo_aprobado_a_la_noche_toma_el_mismo_dolar_que_finanzas(client, admin, make_user, make_ticket):
+    """A las 22:30 en Argentina ya es el día siguiente en UTC: el dólar es el del día del negocio."""
+    from datetime import datetime, time
+    from backend.app.services import horas
+    cli, _ = make_user()
+    t = make_ticket(cli)
+    dia = hoy() - timedelta(days=2)
+    db = database.SessionLocal()
+    try:
+        guardadas = [(c.fecha, c.valor, c.fuente) for c in db.query(models.Cotizacion).all()]
+        aprobados = db.query(models.Presupuesto).filter_by(estado="aprobado")
+        otros = [p.id for p in aprobados]
+        aprobados.update({"estado": "borrador"})            # que Finanzas sume solo este
+        db.query(models.Cotizacion).delete()
+        db.add_all([models.Cotizacion(fecha=dia, valor=1000, fuente="manual"),
+                    models.Cotizacion(fecha=dia + timedelta(days=1), valor=2000, fuente="manual")])
+        p = models.Presupuesto(ticket_id=t["id"], estado="aprobado", version=1)
+        p.fecha_creacion = p.fecha_actualizacion = horas.a_utc(datetime.combine(dia, time(22, 30)))
+        db.add(p)
+        db.flush()
+        db.add(models.PresupuestoItem(presupuesto_id=p.id, descripcion="Arreglo", cantidad=1, costo_interno=0, precio_cliente=6000))
+        db.commit()
+        h = _basic(_token(client, admin)["token"])
+        fila = next(x for x in client.get("/bi/v1/presupuesto_items", headers=h).json()["value"] if x["ticket_id"] == t["id"])
+        finanzas = client.get("/budget/stats/financiero", headers=admin, params={"moneda": "USD"}).json()
+        assert fila["precio_usd"] == finanzas["ingreso_total"] == 6
+    finally:
+        db.rollback()
+        db.query(models.PresupuestoItem).filter_by(descripcion="Arreglo").delete()
+        db.query(models.Presupuesto).filter_by(ticket_id=t["id"]).delete()
+        db.query(models.Presupuesto).filter(models.Presupuesto.id.in_(otros)).update({"estado": "aprobado"})
+        db.query(models.Cotizacion).delete()
+        db.add_all([models.Cotizacion(fecha=f, valor=v, fuente=o) for f, v, o in guardadas])
+        db.commit()
+        db.close()
+
+
+@pytest.mark.parametrize("zona", ["", "Z", "-03:00", "+02:00"])
+def test_actualizacion_incremental_de_stock_diario(client, admin, zona):
+    """stock_diario[fecha] es fecha y RangeStart / RangeEnd son fecha y hora."""
+    dias = [hoy() - timedelta(days=400 - n) for n in range(3)]
+    db = database.SessionLocal()
+    rep = models.Repuesto(nombre="Rep incremental", codigo=f"INC-{zona or 'x'}", stock=1, precio=1, proveedor="")
+    db.add(rep)
+    db.flush()
+    db.add_all([models.StockDiario(fecha=d, repuesto_id=rep.id, stock=1, costo_unitario=1) for d in dias])
+    db.commit()
+    rid = rep.id
+    db.close()
+    h = _basic(_token(client, admin)["token"])
+    f = f"fecha ge {dias[1]}T00:00:00{zona} and fecha lt {dias[2]}T00:00:00{zona} and repuesto_id eq {rid}"
+    r = client.get("/bi/v1/stock_diario", headers=h, params={"$filter": f})
+    assert r.status_code == 200, r.text
+    assert [x["fecha"] for x in r.json()["value"]] == [dias[1].isoformat()]

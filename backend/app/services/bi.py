@@ -30,7 +30,7 @@ from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session, aliased
 
 from .. import models
-from ..timeutils import iso_utc
+from ..timeutils import iso_utc, utc_to_local
 from .cotizaciones import Conversor
 
 NS = "GEZARMA"
@@ -60,7 +60,8 @@ class Contexto:
     def usd(self, pesos, cuando):
         if pesos is None or cuando is None:
             return None
-        d = cuando.date() if isinstance(cuando, datetime) else cuando
+        # El día del negocio, igual que Finanzas: a las 22 en Argentina, en UTC ya es mañana
+        d = utc_to_local(cuando).date() if isinstance(cuando, datetime) else cuando
         v = self.conv.valor(d)
         return round(pesos / v, 4) if v else None
 
@@ -317,6 +318,8 @@ def _literal(texto: str, tipo: str):
         return None
     if t.startswith("'") and t.endswith("'"):
         valor = t[1:-1].replace("''", "'")
+    elif _DT.match(t) and tipo == "date":
+        valor = date.fromisoformat(t[:10])      # RangeStart / RangeEnd: el día que dice, sin pasarlo a UTC
     elif _DT.match(t):
         dt = datetime.fromisoformat(t.replace("Z", "+00:00"))
         valor = (dt.astimezone(timezone.utc) if dt.tzinfo else dt).replace(tzinfo=None)
@@ -329,8 +332,6 @@ def _literal(texto: str, tipo: str):
             valor = float(t) if any(ch in t for ch in ".eE") else int(t)
         except ValueError:
             raise ErrorOData(f"No se entiende el valor «{t}» del filtro")
-    if tipo == "date" and isinstance(valor, datetime):
-        valor = valor.date()
     if tipo == "dt" and isinstance(valor, date) and not isinstance(valor, datetime):
         valor = datetime.combine(valor, datetime.min.time())
     return valor

@@ -102,19 +102,58 @@ Aprobación % =
         CALCULATE ( DISTINCTCOUNT ( presupuesto_items[ticket_id] ),
                     presupuesto_items[estado_presupuesto] IN { "aprobado", "rechazado" } ) )
 Mano de obra = SUM ( mano_obra[costo] )
+Horas sin tarifa = DIVIDE ( CALCULATE ( SUM ( mano_obra[minutos] ), ISBLANK ( mano_obra[tarifa_hora] ) ), 60 )
 
 -- Taller
 Horas promedio por estado = AVERAGE ( historial_estados[horas] )
+Siguen en ese estado = COUNTROWS ( FILTER ( historial_estados, ISBLANK ( historial_estados[hasta] ) ) )
+Mediana de horas por estado (90 días) =
+    VAR terminados =
+        FILTER ( historial_estados,
+                 NOT ISBLANK ( historial_estados[hasta] ) && historial_estados[hasta] >= UTCNOW () - 90 )
+    RETURN IF ( COUNTROWS ( terminados ) >= 5, MEDIANX ( terminados, historial_estados[horas] ) )
 Reingresos en garantía = CALCULATE ( COUNTROWS ( tickets ), tickets[reingreso_en_garantia] = TRUE () )
 ```
 
+Cómo leerlas:
+
+- **Horas promedio por estado** cuenta solo los pasos que ya terminaron. Un equipo
+  trabado en «Esperando repuestos» no suma ahí hasta que sale: mirala siempre al lado
+  de *Siguen en ese estado*.
+- **La mediana y el promedio no coinciden**, y está bien: un solo equipo olvidado dos
+  meses sube el promedio y casi no mueve la mediana. Con menos de 5 casos queda vacía.
+  Un equipo que pasó dos veces por un estado cuenta dos veces.
+- **Horas sin tarifa** son horas cargadas cuando no había costo de la hora en Ajustes.
+  En `mano_obra` su `costo` queda vacío y `SUM` lo ignora sin avisar; la pantalla del
+  ticket, en cambio, las calcula con la tarifa de hoy. Si no da 0, *Mano de obra* está
+  contando de menos.
+
+### El día y el mes, en la hora del taller
+
+Las fechas con hora vienen en UTC: algo de las 22:30 del 31 figura el 1. Antes de sacar
+el día o el mes, pasalas a tu hora en Power Query (*Agregar columna → Columna
+personalizada*). Para Argentina, 3 horas menos:
+
+```
+= DateTime.Date ( DateTimeZone.SwitchZone ( [fecha_respuesta], -3 ) )
+```
+
+Usá esa columna nueva para la relación con el calendario. Las que ya son solo fecha
+(`stock_diario[fecha]`, `cotizaciones[fecha]`) van como están.
+
 ## 5. Actualización incremental (opcional)
 
-Para tablas grandes (`movimientos_stock`, `stock_diario`, `historial_estados`),
-Power BI puede pedir solo un rango de fechas. Con los parámetros `RangeStart` y
-`RangeEnd` (tipo fecha/hora) filtrá la columna de fecha con
-`>= RangeStart` y `< RangeEnd`: el feed recibe un `$filter` con esas fechas y
-devuelve solo ese tramo.
+Sirve **solo para `stock_diario`**, que es la tabla que más crece y cuyos días pasados
+no cambian. Con los parámetros `RangeStart` y `RangeEnd` (tipo fecha/hora) filtrá
+`fecha` con `>= RangeStart` y `< RangeEnd`: el feed devuelve solo ese tramo. Del lado
+de GEZARMA está probado; **en Power BI está sin comprobar**.
+
+- `stock` y `valor` de un día pasado no cambian, pero **`valor_usd` sí**, si se carga,
+  se corrige o se borra una cotización de ese día. Después de tocar cotizaciones viejas,
+  hacé una actualización completa.
+- **No la uses en `historial_estados`**: `hasta` y `horas` se completan después, cuando
+  el equipo cambia de estado, y Power BI se quedaría con el valor vacío.
+- **Tampoco en `movimientos_stock`**: `anulado` puede cambiar días más tarde.
 
 ## 6. Qué promete el feed
 
@@ -133,6 +172,8 @@ devuelve solo ese tramo.
 | diciembre de 2026 | `presupuesto_items` | Columna nueva `cantidad_decimal`. Un presupuesto ahora acepta 1,5 horas; `cantidad` sigue siendo entera (1,5 sale como 1). |
 | diciembre de 2026 | `tickets` | `producto` ya no trae la categoría entre paréntesis en los tickets nuevos («ASUS X515», antes «ASUS X515 (Notebooks)»). Para contar por producto, agrupá por `producto_id` y mostrá `marca` y `modelo`, que son los de hoy: así el mismo modelo no se parte en dos. |
 | diciembre de 2026 | `tickets`, `repuestos` | Corregir la forma de una categoría («baterias» → «Baterías») la cambia en todos los registros, también en los viejos. |
+| diciembre de 2026 | todas las `*_usd` | El dólar es el del día en la hora del taller, igual que en *Finanzas*. Antes, lo de después de las 21 tomaba el del día siguiente. Pueden moverse algunos números viejos. |
+| diciembre de 2026 | — | La guía ya no recomienda la actualización incremental en `movimientos_stock` ni en `historial_estados`: si tu informe la usa ahí, sacala. Medidas nuevas para copiar: *Horas sin tarifa*, *Siguen en ese estado* y *Mediana de horas por estado*. |
 
 ## 7. Si algo falla
 
