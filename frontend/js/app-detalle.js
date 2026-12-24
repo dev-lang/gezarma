@@ -14,7 +14,17 @@ Object.assign(app, {
         const _user = auth.getUser();
         if (_user && _user.role !== 'cliente') {
             document.getElementById('internal-note-row')?.classList.replace('hidden','flex');
+            document.getElementById('new-comment')?.setAttribute('aria-describedby', 'internal-note-hint');
         }
+
+        // Antes de apretar se ve quién lo va a leer: la línea de al lado y el botón
+        const pintarQuienLoVe = () => {
+            const interna = document.getElementById('is-internal-toggle')?.checked;
+            const linea = document.getElementById('internal-note-hint'), boton = document.getElementById('add-comment-btn');
+            if (linea) linea.textContent = I18N.t(interna ? 'Solo lo ve el taller' : 'Visible para el cliente');
+            if (boton) boton.textContent = I18N.t(interna ? 'Guardar nota interna' : 'Enviar');
+        };
+        on('is-internal-toggle', 'change', pintarQuienLoVe);
 
         // ── Detail: comment ───────────────────────────────────────────────
         on('add-comment-btn', 'click', async () => {
@@ -28,7 +38,7 @@ Object.assign(app, {
                 if (ui.currentTicketId !== ticketId) return;   // se abrió otro ticket: lo escrito ahí no se toca
                 document.getElementById('new-comment').value = '';
                 const tog = document.getElementById('is-internal-toggle');
-                if (tog) tog.checked = false;
+                if (tog) { tog.checked = false; pintarQuienLoVe(); }
                 ui.loadComments(ticketId);
             } catch (err) { toast.error(err.message); }
         });

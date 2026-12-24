@@ -467,6 +467,7 @@ class StatusConfigCreate(StatusConfigBase):
 
 class StatusConfig(StatusConfigBase):
     id: int
+    es_retiro: bool = False      # el de «listo para retirar» (Ajustes)
     model_config = ConfigDict(from_attributes=True)
 
 # ── Budget / Presupuesto ──────────────────────────────────────────────────────
@@ -603,4 +604,3 @@ class DashboardStats(BaseModel):
 class ConfigSistemaUpdate(BaseModel):
     valor: str
 
-# ── Rate Limit Info ───────────────────────────────────────────────────────────

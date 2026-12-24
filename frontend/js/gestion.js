@@ -82,7 +82,8 @@ const Gestion = (() => {
         try {
             await api.updateTicketStatus(ticketId, nuevo);
             await refrescar(ticketId);
-            toast.success(I18N.t('Estado: {0}', I18N.t(cfg?.etiqueta || nuevo)));
+            toast.success([I18N.t('Estado: {0}', I18N.t(cfg?.etiqueta || nuevo)),
+                cfg?.es_retiro ? I18N.t('El cliente ya lo ve como listo para retirar.') : ''].filter(Boolean).join('. '));
         } catch (err) {
             volver();
             toast.error(err.message);

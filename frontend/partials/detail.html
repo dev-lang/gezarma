@@ -155,7 +155,7 @@
                                 </div>
                                 <span class="text-sm font-semibold text-gray-600 peer-checked:text-violet-700"><i data-icono="candado" class="w-4 h-4 mr-1"></i>Nota interna</span>
                             </label>
-                            <span id="internal-note-hint" class="text-xs text-gray-400">(solo visible para técnicos y administradores)</span>
+                            <span id="internal-note-hint" class="text-xs text-gray-500" aria-live="polite">Visible para el cliente</span>
                         </div>
 
                         <button type="button" id="add-comment-btn" class="bg-blue-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-blue-700 transition">Enviar</button>
@@ -177,7 +177,7 @@
 
                     <!-- ── Sección: Estado y técnico ── -->
                     <div>
-                        <label for="update-status" class="block text-sm font-semibold mb-1">Estado <span class="font-normal text-xs text-gray-400">· se guarda al elegirlo</span></label>
+                        <label for="update-status" class="block text-sm font-semibold mb-1">Estado <span class="font-normal text-xs text-gray-500">· se guarda al elegirlo y el cliente lo ve</span></label>
                         <select id="update-status" class="w-full px-3 py-2 border rounded-md text-sm focus:ring-2 focus:ring-blue-500">
                             <option value="En revisión">En revisión</option>
                             <option value="Aprobado para RMA">Aprobado para RMA</option>
@@ -233,7 +233,8 @@
                         <div class="flex flex-wrap gap-1 mb-2" id="diag-templates-container" role="group" aria-label="Plantillas de diagnóstico">
                             <span class="text-[10px] text-gray-400 font-semibold uppercase mr-1 self-center">Plantillas:</span>
                         </div>
-                        <textarea id="update-diagnostic" class="w-full px-3 py-2 border rounded-md text-sm" rows="3" placeholder="Detalle técnico de la reparación..."></textarea>
+                        <textarea id="update-diagnostic" aria-describedby="diagnostico-ayuda" class="w-full px-3 py-2 border rounded-md text-sm" rows="3" placeholder="Detalle técnico de la reparación..."></textarea>
+                        <p id="diagnostico-ayuda" class="text-xs text-gray-500">Visible para el cliente</p>
                     </div>
 
                     <button type="button" id="save-mgmt-btn" disabled class="w-full bg-gray-800 text-white py-2 rounded-lg text-sm font-bold hover:bg-gray-900 disabled:opacity-40 disabled:cursor-not-allowed transition">Guardar diagnóstico</button>
@@ -421,10 +422,11 @@
 
                         <!-- Notes -->
                         <div>
-                            <label for="presupuesto-notas" class="block text-xs font-bold text-gray-500 uppercase mb-1">Notas</label>
-                            <textarea id="presupuesto-notas" rows="2"
+                            <label for="presupuesto-notas" class="block text-xs font-bold text-gray-500 uppercase mb-1">Notas para el cliente</label>
+                            <textarea id="presupuesto-notas" aria-describedby="presupuesto-notas-ayuda" rows="2"
                                 class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                                placeholder="Notas internas o para el cliente..."></textarea>
+                                placeholder="Ej.: validez, plazo, qué no incluye"></textarea>
+                            <p id="presupuesto-notas-ayuda" class="text-xs text-gray-500">Sale en el presupuesto y la ve el cliente. Lo interno va en una nota interna del ticket.</p>
                         </div>
                     </div>
                     <div class="px-6 py-4 border-t flex gap-3">

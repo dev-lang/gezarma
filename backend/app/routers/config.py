@@ -67,8 +67,12 @@ def delete_plantilla(pid: int, db: Session = Depends(database.get_db),
 @router.get("/estados", response_model=List[schemas.StatusConfig])
 def list_estados(db: Session = Depends(database.get_db),
                  current_user: models.Usuario = Depends(auth.get_current_user)):
-    return db.query(models.TicketStatusConfig).order_by(
+    retiro = ajustes_mod.get(db, "retiro_estado")
+    filas = db.query(models.TicketStatusConfig).order_by(
         models.TicketStatusConfig.orden, models.TicketStatusConfig.id).all()
+    for e in filas:
+        e.es_retiro = e.valor == retiro
+    return filas
 
 @router.post("/estados", response_model=schemas.StatusConfig)
 def create_estado(s: schemas.StatusConfigCreate,

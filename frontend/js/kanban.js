@@ -122,7 +122,9 @@ const Kanban = (() => {
             const actualizado = await api.updateTicketStatus(id, estado);
             Object.assign(t, actualizado);
             render();
-            toast.success(`#${id} → ${(_estados.find(e => e.valor === estado) || {}).etiqueta || estado}`);
+            const cfg = _estados.find(e => e.valor === estado);
+            toast.success([`#${id} → ${I18N.t(cfg?.etiqueta || estado)}`,
+                cfg?.es_retiro ? I18N.t('El cliente ya lo ve como listo para retirar.') : ''].filter(Boolean).join('. '));
             if (typeof Alertas !== 'undefined') Alertas.cargar();
         } catch (err) {
             t.estado = anterior;

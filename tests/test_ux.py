@@ -110,3 +110,15 @@ def test_registro_publico_desactivable(client, admin):
         assert client.post("/register", headers=admin, json=datos()).status_code == 200   # el taller sí crea cuentas
     finally:
         client.put("/config/ajustes", headers=admin, json={"registro_publico": True})
+
+
+def test_se_sabe_que_estado_es_el_de_retiro(client, admin):
+    """La pantalla avisa «el cliente ya lo ve como listo para retirar» al pasar a ese estado."""
+    def cual():
+        return [e["valor"] for e in client.get("/config/estados", headers=admin).json() if e["es_retiro"]]
+    assert cual() == ["Reparado"]
+    try:
+        assert client.put("/config/ajustes", headers=admin, json={"retiro_estado": "En revisión"}).status_code == 200
+        assert cual() == ["En revisión"]
+    finally:
+        client.put("/config/ajustes", headers=admin, json={"retiro_estado": "Reparado"})
