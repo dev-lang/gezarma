@@ -70,13 +70,16 @@ def create_part(
 @router.put("/{part_id}", response_model=schemas.SparePart)
 def update_part(
     part_id: int,
-    part: schemas.SparePartCreate,
+    part: schemas.SparePartEdit,
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
 ):
     db_part = db.query(models.Repuesto).filter(models.Repuesto.id == part_id).first()
     if not db_part:
         raise HTTPException(status_code=404, detail="Repuesto no encontrado")
+    database.bloquear(db, db_part)
+    if "stock" in part.model_fields_set and part.stock_visto is not None and part.stock_visto != db_part.stock:
+        raise HTTPException(status_code=409, detail=f"El stock cambió mientras editabas: ahora hay {db_part.stock}")
 
     if part.codigo != db_part.codigo:
         existing = db.query(models.Repuesto).filter(
@@ -89,7 +92,7 @@ def update_part(
     if part.stock_minimo < 0:
         raise HTTPException(status_code=400, detail="El stock mínimo no puede ser negativo")
     stock_anterior = db_part.stock
-    datos = part.model_dump()
+    datos = part.model_dump(exclude={"stock_visto", "motivo_stock"})
     ubic = datos.pop("ubicacion_id", None)
     _proveedor_elegido(db, datos)
     if "ubicacion_id" in part.model_fields_set:      # si no viene en el pedido, la ubicación no se toca
@@ -103,9 +106,10 @@ def update_part(
     # historial no cierra con el stock real)
     if nuevo_stock is not None and nuevo_stock != stock_anterior:
         anterior, nuevo = stock_service.ajustar(db, db_part, nuevo_stock - stock_anterior)
+        motivo = part.motivo_stock.strip()
         db.add(models.StockMovimiento(repuesto_id=db_part.id, usuario_id=current_user.id, tipo="ajuste",
                                       cantidad=nuevo - anterior, stock_anterior=anterior, stock_nuevo=nuevo,
-                                      nota=f"Ajuste manual de stock por {current_user.nombre}"))
+                                      nota=f"Ajuste manual de stock por {current_user.nombre}" + (f" · {motivo}" if motivo else "")))
     stock_service.revisar_minimo(db, db_part, stock_anterior)
 
     db.commit()

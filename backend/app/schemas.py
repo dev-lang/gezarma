@@ -97,6 +97,11 @@ class SparePartCreate(BaseModel):
     stock_minimo: int = 0
     ubicacion_id: Optional[int] = None        # si no viene, no se toca
 
+class SparePartEdit(SparePartCreate):
+    """Editar: el stock que no viene no se toca."""
+    stock_visto:  Optional[int] = None        # el que mostraba la pantalla: si ya no es ese, 409
+    motivo_stock: str = Field("", max_length=120)
+
 class SparePartUpdate(BaseModel):
     nombre:    Optional[str]   = None
     codigo:    Optional[str]   = None

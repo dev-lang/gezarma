@@ -38,7 +38,7 @@ def sugeridos(db: Session) -> list:
     pedidos = en_pedido(db)
     grupos = {}
     for r in stock_service.alertas(db):
-        objetivo = max(r.stock_minimo * 2, 1)
+        objetivo = r.stock_minimo * 2        # sin mínimo: solo lo que falta para llegar a 0
         falta = objetivo - r.stock - pedidos.get(r.id, 0)
         if falta <= 0:
             continue

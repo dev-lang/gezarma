@@ -32,7 +32,7 @@ def test_sugeridos_llevan_al_doble_del_minimo(client, admin, proveedor):
     b = _repuesto(client, admin, proveedor, stock=-2, minimo=0)      # negativo sin mínimo: reponer lo que falta
     g = _grupo(client, admin, proveedor)
     cant = {i["repuesto_id"]: i["cantidad"] for i in g["items"]}
-    assert cant == {a["id"]: 9, b["id"]: 3}
+    assert cant == {a["id"]: 9, b["id"]: 2}
 
 
 def test_flujo_completo_con_recepcion_parcial(client, admin, proveedor):

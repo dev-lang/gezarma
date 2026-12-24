@@ -181,3 +181,21 @@ def test_editar_sin_mandar_el_stock_no_lo_toca(client, admin, make_part, make_us
     r = client.put(f"/parts/{p['id']}", headers=admin, json={"nombre": p["nombre"], "codigo": p["codigo"], "precio": 99})
     assert r.status_code == 200 and r.json()["precio"] == 99 and r.json()["stock"] == 4
     assert len(client.get(f"/stock/history?repuesto_id={p['id']}", headers=admin).json()) == antes
+
+
+def test_corregir_el_stock_partiendo_de_un_numero_viejo(client, admin, make_part, make_user, make_ticket):
+    p = make_part(stock=5)
+    t = make_ticket(make_user()[0])
+    client.post(f"/tickets/{t['id']}/parts", headers=admin, json={"part_id": p["id"], "cantidad": 1})
+    base = {"nombre": p["nombre"], "codigo": p["codigo"], "precio": 77}
+    movs = lambda: client.get(f"/stock/history?repuesto_id={p['id']}", headers=admin).json()   # noqa: E731
+    antes = len(movs())
+    r = client.put(f"/parts/{p['id']}", headers=admin, json={**base, "stock": 6, "stock_visto": 5})
+    assert r.status_code == 409 and r.json()["detail"] == "El stock cambió mientras editabas: ahora hay 4"
+    actual = next(x for x in client.get("/parts/", headers=admin).json() if x["id"] == p["id"])
+    assert actual["stock"] == 4 and actual["precio"] == 40 and len(movs()) == antes      # no se guardó nada
+    r = client.put(f"/parts/{p['id']}", headers=admin, json={**base, "stock": 3, "stock_visto": 4, "motivo_stock": " Rotura "})
+    assert r.status_code == 200 and r.json()["stock"] == 3
+    assert movs()[0]["nota"].startswith("Ajuste manual de stock por ") and movs()[0]["nota"].endswith(" · Rotura")
+    # Quien usa la API sin mandar el que vio, como siempre
+    assert client.put(f"/parts/{p['id']}", headers=admin, json={**base, "stock": 9}).json()["stock"] == 9

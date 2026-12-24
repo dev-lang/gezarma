@@ -157,6 +157,7 @@
  "El repuesto tiene movimientos de stock, presupuestos o pedidos: no se puede eliminar (podés dejarlo con stock 0).": "El repuesto tiene movimientos de stock, presupuestos o pedidos: no se puede eliminar (puedes dejarlo con stock 0).",
  "El servidor no soporta STARTTLS: probá con otra opción de «Seguridad».": "El servidor no soporta STARTTLS: prueba con otra opción de «Seguridad».",
  "El servidor {0}:{1} no respondió. Revisá el puerto y que no lo bloquee un firewall.": "El servidor {0}:{1} no respondió. Revisa el puerto y que no lo bloquee un cortafuegos.",
+ "El stock cambió mientras editabas: ahora hay {0}": "El stock ha cambiado mientras editabas: ahora hay {0}",
  "El ticket está cerrado: reabrilo antes de enviarlo.": "El ticket está cerrado: reábrelo antes de enviarlo.",
  "El ticket ya está cerrado: comunicate con el taller.": "El ticket ya está cerrado: ponte en contacto con el taller.",
  "El ticket ya tiene un presupuesto. Usá PATCH para modificarlo.": "El ticket ya tiene un presupuesto. Usa PATCH para modificarlo.",

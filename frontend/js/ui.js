@@ -1051,10 +1051,28 @@ const ui = {
         poner('stock', part?.stock ?? 0);
         poner('stock-minimo', part?.stock_minimo ?? 0);
         poner('precio', part?.precio ?? 0);
+        poner('motivo', '');
         document.getElementById('part-form-stock').dataset.visto = part ? part.stock : '';
+        this.motivoDelStock();
+        this._sugerirCategorias();
         document.getElementById('part-form-title').innerText = part ? 'Editar Repuesto' : 'Nuevo Repuesto';
         if (typeof Ubic !== 'undefined') Ubic.llenarSelect('part-form-ubicacion', part?.ubicacion_id ?? null);
         document.getElementById('parts-form-modal').classList.remove('hidden');
+    },
+
+    /** «¿Por qué cambia el stock?» aparece solo al editar y si se tocó el número. */
+    motivoDelStock() {
+        const stock = document.getElementById('part-form-stock');
+        const cambio = stock.dataset.visto !== '' && stock.value !== '' && stock.value !== stock.dataset.visto;
+        document.getElementById('part-form-motivo-caja').classList.toggle('hidden', !cambio);
+    },
+
+    /** Las categorías que ya usan los repuestos cargados. Sin ninguno, queda la lista de ejemplo. */
+    _sugerirCategorias() {
+        const lista = document.getElementById('part-categoria-list');
+        const partes = [...this._partsCache, ...(this._adminPartsCache || [])];   // pantalla Repuestos y Administración
+        const usadas = [...new Set(partes.map(p => (p.categoria || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        if (usadas.length) lista.replaceChildren(...usadas.map(c => new Option(c, c)));
     },
 
     async openEditPartForm(id) {

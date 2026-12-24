@@ -287,6 +287,7 @@ Object.assign(app, {
         on('close-part-modal', 'click', () => document.getElementById('parts-form-modal')?.classList.add('hidden'));
 
         // ── Parts form ────────────────────────────────────────────────────
+        on('part-form-stock', 'input', () => ui.motivoDelStock());
         on('part-form', 'submit', async e => {
             e.preventDefault();
             const id   = document.getElementById('part-form-id').value;
@@ -301,6 +302,10 @@ Object.assign(app, {
             // Al editar, el stock viaja solo si la persona lo cambió: la lista pudo quedar vieja
             const stock = document.getElementById('part-form-stock');
             if (!id || stock.value !== stock.dataset.visto) data.stock = parseInt(stock.value);
+            if (id && 'stock' in data) {
+                data.stock_visto  = Number(stock.dataset.visto);
+                data.motivo_stock = document.getElementById('part-form-motivo').value;
+            }
             const ubicSel = document.getElementById('part-form-ubicacion');
             if (ubicSel && ubicSel.options.length > 1) data.ubicacion_id = Number(ubicSel.value) || null;
             try {
@@ -317,6 +322,10 @@ Object.assign(app, {
                 } else { ui.loadPartsManagement(); }
             } catch (err) {
                 toast.error(err.message);
+                if (err.status === 409) {   // alguien usó o recibió mientras tanto: se parte del número de ahora
+                    const ahora = (await api.getParts().catch(() => [])).find(p => p.id === Number(id));
+                    if (ahora) { stock.value = stock.dataset.visto = ahora.stock; ui.motivoDelStock(); stock.focus(); }
+                }
             } finally {
                 ui.setLoading('part-form-btn', false);
             }
