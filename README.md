@@ -505,6 +505,8 @@ pytest
 
 Usan una base y una carpeta de adjuntos temporales: no tocan los datos locales. Cubren permisos por rol, adjuntos, presupuestos, stock, pedidos a proveedor, ingreso en mostrador (clientes sin clave, checklist, firmas), ubicaciones y envíos al fabricante, configuración inicial (rubros, datos de ejemplo), retiro, encuestas, portal del cliente, garantía de la reparación, tiempos de trabajo, documentos, seguimiento público, email (contra un servidor SMTP de prueba), SLA, fechas, contraseñas y migraciones, más regresiones de la revisión de seguridad (XSS, sesiones, permisos) e integridad (N° de RMA con altas simultáneas, stock, estados, garantía). Las etiquetas y los comprobantes se pasan a imagen a la resolución de cada impresora, en blanco y negro puro como una térmica, y se comprueba con un lector real que el QR y el código de barras se lean.
 
+Completa tarda unos 6 minutos (medido en diciembre de 2026, en una máquina de 2 núcleos). Con `pip install pytest-xdist` y `pytest -n 2`, menos de la mitad. Una ruta nueva se anota en `tests/test_rutas.py`; un texto nuevo, en los diccionarios de `backend/app/traducciones`.
+
 ### Versiones de las dependencias
 
 `backend/requirements.txt` y `requirements-dev.txt` llevan la versión exacta de cada paquete, también de los que instalan otros paquetes: el taller instala lo mismo que se probó. Se actualizan a propósito, por una alerta de seguridad o al empezar una tanda de cambios, con la suite completa y en un commit aparte:
