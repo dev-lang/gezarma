@@ -144,10 +144,6 @@ const api = {
     updateShipping(id, data) {
         return this.request(`tickets/${id}/shipping`, { method: "PUT", body: JSON.stringify(data) });
     },
-    updateDiagnostic(id, diagnostico) {
-        return this.request(`tickets/${id}/diagnostic`, { method: "PUT", body: JSON.stringify({ diagnostico }) });
-    },
-    getDashboardStats()  { return this.request("tickets/stats/dashboard"); },
     searchGlobal(q)      { return this.request(`tickets/search/global?q=${encodeURIComponent(q)}`); },
 
     // Feature 4: tags
@@ -207,7 +203,6 @@ const api = {
     updateUser(id, data) { return this.request(`users/${id}`, { method: "PATCH", body: JSON.stringify(data) }); },
     updateUserProfile(id, data) { return this.request(`users/${id}/profile`, { method: "PATCH", body: JSON.stringify(data) }); },
     deleteUser(id)       { return this.request(`users/${id}`, { method: "DELETE" }); },
-    resetUserPassword(id){ return this.request(`users/${id}/reset-password`, { method: "POST" }); },
 
     // ── Products ─────────────────────────────────────────────────────────────
     getProducts()                { return this.request("products/"); },
@@ -232,8 +227,6 @@ const api = {
         const qs = repuestoId ? `?repuesto_id=${repuestoId}` : "";
         return this.request(`stock/history${qs}`);
     },
-    updateStockMov(id, nota) { return this.request(`stock/${id}`, { method: "PATCH", body: JSON.stringify({ nota }) }); },
-    deleteStockMov(id)       { return this.request(`stock/${id}`, { method: "DELETE" }); },
     reponerStock(repuestoId, cantidad, nota = "") {
         const qs = `?repuesto_id=${repuestoId}&cantidad=${cantidad}&nota=${encodeURIComponent(nota)}`;
         return this.request(`stock/reposicion${qs}`, { method: "POST" });
@@ -283,7 +276,6 @@ const api = {
     getPresupuesto(ticketId)        { return this.request(`budget/tickets/${ticketId}/presupuesto`); },
     createPresupuesto(ticketId, d)  { return this.request(`budget/tickets/${ticketId}/presupuesto`, { method: "POST", body: JSON.stringify(d) }); },
     updatePresupuesto(ticketId, d)  { return this.request(`budget/tickets/${ticketId}/presupuesto`, { method: "PATCH", body: JSON.stringify(d) }); },
-    deletePresupuesto(ticketId)     { return this.request(`budget/tickets/${ticketId}/presupuesto`, { method: "DELETE" }); },
     /** `version`: la que muestra la pantalla. Si el taller lo cambió mientras tanto, el servidor contesta 409. */
     updateEstadoPresupuesto(ticketId, estado, version) {
         return this.request(`budget/tickets/${ticketId}/presupuesto/estado`, { method: "PATCH", body: JSON.stringify({ estado, version }) });
@@ -308,5 +300,4 @@ const api = {
     deleteNotification(id)        { return this.request(`notifications/${id}`, { method: "DELETE" }); },
 
     // ── Financial Stats ───────────────────────────────────────────────────────
-    getFinancialStats()             { return this.request("budget/stats/financiero"); },
 };

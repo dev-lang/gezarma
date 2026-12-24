@@ -22,13 +22,11 @@ Object.assign(app, {
         on('admin-new-product-btn',      'click',  () => ui.openNewProductForm());
         on('admin-import-products-btn',  'click',  () => Importar.abrir('productos', () => ui.loadAdminPanel('products')));
         on('admin-import-parts-btn',     'click',  () => Importar.abrir('repuestos', () => ui.loadAdminPanel('parts')));
-        on('import-parts-btn',           'click',  () => Importar.abrir('repuestos', () => ui.loadPartsManagement()));
-        document.getElementById('import-parts-btn')?.classList.toggle('hidden', auth.getUser()?.role !== 'administrador');
         on('admin-product-search',       'input',  () => ui.adminRenderProducts());
         on('admin-product-filter-cat',   'change', () => ui.adminRenderProducts());
 
         // Parts tab
-        on('admin-new-part-btn',  'click', () => ui.openNewPartForm());
+        on('admin-new-part-btn',  'click', () => ui._abrirFormRepuesto(null));
         on('admin-parts-search',  'input', () => ui.adminRenderParts());
 
         // New user from admin
@@ -174,11 +172,6 @@ Object.assign(app, {
             await ui.loadStockHistory(e.target.value ? parseInt(e.target.value) : null);
         });
 
-        // ── Users page (standalone, legacy) ───────────────────────────────
-        on('back-to-dashboard-from-users', 'click', () => ui.initDashboard());
-        on('user-filter-rol', 'change', () => ui.renderUsers());
-        on('user-filter-activo', 'change', () => ui.renderUsers());
-
         // ── User edit modal ────────────────────────────────────────────────
         on('close-user-modal', 'click', () => document.getElementById('user-edit-modal')?.classList.add('hidden'));
         on('cancel-user-edit', 'click', () => document.getElementById('user-edit-modal')?.classList.add('hidden'));
@@ -216,7 +209,7 @@ Object.assign(app, {
                     ui._adminUsersCache = updated;
                     document.getElementById('admin-user-count').textContent = updated.length;
                     ui.adminRenderUsers();
-                } else { ui.loadUsers(); }
+                }
             } catch (err) {
                 toast.error(err.message);
             } finally {
@@ -243,13 +236,9 @@ Object.assign(app, {
             if (val) { navigator.clipboard.writeText(val); toast.success('Copiada al portapapeles.'); }
         });
 
-        // ── Products page ──────────────────────────────────────────────────
-        on('back-to-dashboard-from-products', 'click', () => ui.initDashboard());
-        on('new-product-btn', 'click', () => ui.openNewProductForm());
+        // ── Product form ──────────────────────────────────────────────────
         on('close-product-modal', 'click', () => document.getElementById('product-form-modal')?.classList.add('hidden'));
         on('cancel-product-form', 'click', () => document.getElementById('product-form-modal')?.classList.add('hidden'));
-        on('product-search-input', 'input', () => ui.filterProducts());
-        on('product-filter-categoria', 'change', () => ui.filterProducts());
 
         on('product-form', 'submit', async e => {
             e.preventDefault();
@@ -273,7 +262,7 @@ Object.assign(app, {
                     document.getElementById('admin-product-count').textContent = updated.length;
                     ui.adminBuildProductCats();
                     ui.adminRenderProducts();
-                } else { ui.loadProducts(); }
+                }
             } catch (err) {
                 toast.error(err.message);
             } finally {
@@ -281,9 +270,7 @@ Object.assign(app, {
             }
         });
 
-        // ── Parts page ────────────────────────────────────────────────────
-        on('back-to-dashboard-from-parts', 'click', () => ui.initDashboard());
-        on('new-part-btn', 'click', () => ui.openNewPartForm());
+        // ── Part modal ────────────────────────────────────────────────────
         on('close-part-modal', 'click', () => document.getElementById('parts-form-modal')?.classList.add('hidden'));
 
         // ── Parts form ────────────────────────────────────────────────────
@@ -319,7 +306,7 @@ Object.assign(app, {
                     document.getElementById('admin-parts-count').textContent = updated.length;
                     ui.adminRenderParts();
                     ui.adminCheckStockAlerts(updated);
-                } else { ui.loadPartsManagement(); }
+                }
             } catch (err) {
                 toast.error(err.message);
                 if (err.status === 409) {   // alguien usó o recibió mientras tanto: se parte del número de ahora

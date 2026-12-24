@@ -29,7 +29,6 @@ const ui = {
     },
 
     currentTicketId: null,
-    _partsCache: [],   // local cache for editPartForm
 
     // ── Section / partial loading ──────────────────────────────────────────
 
@@ -940,34 +939,10 @@ const ui = {
 
     // ── Users management ───────────────────────────────────────────────────
 
-    _usersCache: [],
-
-    async loadUsers() {
-        await this.showSection('users');
-        skeleton.tableRows('user-list-body', 4, 6);
-        try {
-            this._usersCache = await api.getUsers();
-            this.renderUsers();
-        } catch (err) { toast.error(err.message); }
-    },
-
-    renderUsers() {
-        const rol    = document.getElementById('user-filter-rol')?.value || '';
-        const activo = document.getElementById('user-filter-activo')?.value;
-        let users = this._usersCache;
-        if (rol)    users = users.filter(u => u.rol === rol);
-        if (activo !== '' && activo !== undefined && activo !== null)
-            users = users.filter(u => String(u.activo) === activo);
-        const tbody = document.getElementById('user-list-body');
-        if (tbody) tbody.innerHTML = users.length
-            ? users.map(components.userRow).join('')
-            : components.vacioFila(6, { icono: 'buscar', titulo: 'No hay usuarios con esos filtros.', chico: true, acciones: [{ texto: 'Limpiar filtros', limpiar: true }] });
-    },
-
     // Los botones "Editar" pasan solo el id (antes iba el usuario entero como JSON
     // dentro del onclick: un nombre con comillas podía romperlo e inyectar código)
     openUserEditModalById(id) {
-        const u = [...(this._adminUsersCache || []), ...(this._usersCache || [])].find(x => x.id === id);
+        const u = (this._adminUsersCache || []).find(x => x.id === id);
         if (u) this.openUserEditModal(u);
     },
 
@@ -1039,22 +1014,6 @@ const ui = {
 
     // ── Parts management ───────────────────────────────────────────────────
 
-    async loadPartsManagement() {
-        await this.showSection('parts');
-        skeleton.tableRows('parts-list-body', 4, 6);
-        try {
-            const parts = await api.getParts();
-            this._partsCache = parts;
-            document.getElementById('parts-list-body').innerHTML = parts.length
-                ? parts.map(components.partRow).join('')
-                : components.vacioFila(6, { icono: 'chip', titulo: 'No hay repuestos cargados',
-                    texto: 'Cargá los repuestos que usás para descontarlos del stock y presupuestarlos.',
-                    acciones: document.getElementById('new-part-btn') ? [{ texto: 'Nuevo repuesto', clic: 'new-part-btn' }] : [] });
-        } catch (err) { toast.error(err.message); }
-    },
-
-    openNewPartForm() { this._abrirFormRepuesto(null); },
-
     /** Carga TODOS los campos del formulario (con `null`, vacíos): el que se saltea queda con lo del repuesto anterior. */
     _abrirFormRepuesto(part) {
         const poner = (campo, valor) => { const el = document.getElementById(`part-form-${campo}`); if (el) el.value = valor ?? ''; };
@@ -1085,72 +1044,11 @@ const ui = {
     /** Las categorías que ya usan los repuestos cargados. Sin ninguno, queda la lista de ejemplo. */
     _sugerirCategorias() {
         const lista = document.getElementById('part-categoria-list');
-        const partes = [...this._partsCache, ...(this._adminPartsCache || [])];   // pantalla Repuestos y Administración
-        const usadas = [...new Set(partes.map(p => (p.categoria || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        const usadas = [...new Set((this._adminPartsCache || []).map(p => (p.categoria || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
         if (usadas.length) lista.replaceChildren(...usadas.map(c => new Option(c, c)));
     },
 
-    async openEditPartForm(id) {
-        // Refresh cache if empty (e.g. user navigated directly to parts page)
-        if (this._partsCache.length === 0) {
-            try {
-                this._partsCache = await api.getParts();
-            } catch (err) {
-                toast.error('No se pudo cargar el repuesto.');
-                return;
-            }
-        }
-        const part = this._partsCache.find(p => p.id === id);
-        if (!part) {
-            toast.error('Repuesto no encontrado.');
-            return;
-        }
-        this._abrirFormRepuesto(part);
-    },
-
     // ── Products management ───────────────────────────────────────────────────
-
-    _productsCache: [],
-
-    async loadProducts() {
-        await this.showSection('products');
-        skeleton.tableRows('product-list-body', 4, 5);
-        skeleton.cards('product-category-cards', 4);
-        try {
-            this._productsCache = await api.getProducts();
-            this._buildCategoryFilter();
-            this.filterProducts();
-        } catch (err) { toast.error(err.message); }
-    },
-
-    _buildCategoryFilter() {
-        const cats = [...new Set(this._productsCache.map(p => p.categoria))].sort();
-        const sel = document.getElementById('product-filter-categoria');
-        if (!sel) return;
-        sel.innerHTML = '<option value="">Todas las categorías</option>'
-            + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-
-        const cards = document.getElementById('product-category-cards');
-        if (!cards) return;
-        const counts = {};
-        this._productsCache.forEach(p => { counts[p.categoria] = (counts[p.categoria] || 0) + 1; });
-        cards.innerHTML = cats.map(c => components.productCategoryCard(c, counts[c])).join('');
-    },
-
-    filterProducts() {
-        const q    = (document.getElementById('product-search-input')?.value || '').toLowerCase();
-        const cat  = document.getElementById('product-filter-categoria')?.value || '';
-        let prods  = this._productsCache;
-        if (q)   prods = prods.filter(p => `${p.marca} ${p.modelo} ${p.categoria}`.toLowerCase().includes(q));
-        if (cat) prods = prods.filter(p => p.categoria === cat);
-        const tbody = document.getElementById('product-list-body');
-        if (tbody) tbody.innerHTML = prods.length
-            ? prods.map(components.productRow).join('')
-            : (this._productsCache?.length
-                ? components.vacioFila(5, { icono: 'buscar', titulo: 'No hay productos con esos criterios.', acciones: [{ texto: 'Limpiar filtros', limpiar: true }] })
-                : components.vacioFila(5, { icono: 'notebook', titulo: 'Todavía no hay productos', texto: 'Marca, modelo y garantía de lo que reparás.',
-                                            acciones: [{ texto: 'Nuevo producto', clic: 'admin-new-product-btn' }] }));
-    },
 
     openNewProductForm() {
         ['product-form-id','product-form-marca','product-form-modelo','product-form-categoria','product-form-nroparte'].forEach(id => {
@@ -1160,22 +1058,6 @@ const ui = {
         const g = document.getElementById('product-form-garantia');
         if (g) g.value = '12';
         document.getElementById('product-form-title').textContent = 'Nuevo Producto';
-        document.getElementById('product-form-modal').classList.remove('hidden');
-    },
-
-    async openEditProductForm(id) {
-        if (this._productsCache.length === 0) {
-            try { this._productsCache = await api.getProducts(); } catch (e) { toast.error(I18N.t('No se pudo cargar el producto.') + ' ' + e.message); return; }
-        }
-        const p = this._productsCache.find(x => x.id === id);
-        if (!p) { toast.error('Producto no encontrado.'); return; }
-        document.getElementById('product-form-id').value        = p.id;
-        document.getElementById('product-form-marca').value     = p.marca;
-        document.getElementById('product-form-modelo').value    = p.modelo;
-        document.getElementById('product-form-categoria').value = p.categoria;
-        document.getElementById('product-form-garantia').value  = p.periodo_garantia_meses;
-        document.getElementById('product-form-nroparte').value  = p.numero_parte || '';
-        document.getElementById('product-form-title').textContent = 'Editar Producto';
         document.getElementById('product-form-modal').classList.remove('hidden');
     },
 

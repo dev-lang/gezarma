@@ -200,10 +200,8 @@ const app = {
                 if (typeof Filtros !== 'undefined' && ui._esTaller()) Filtros.limpiar(true);
                 else ui.loadTickets({ status: '' });
             }
-            if (en('product-list-body'))       { vaciar(['product-search-input', 'product-filter-categoria']); ui.filterProducts(); }
             if (en('admin-product-list-body')) { vaciar(['admin-product-search', 'admin-product-filter-cat']); ui.adminRenderProducts(); }
             if (en('admin-user-list-body'))    { vaciar(['admin-user-filter-rol', 'admin-user-filter-activo']); ui.adminRenderUsers(); }
-            if (en('user-list-body'))          { vaciar(['user-filter-rol', 'user-filter-activo']); ui.renderUsers(); }
         }, sig);
 
         // ── Filters ───────────────────────────────────────────────────────
@@ -415,7 +413,7 @@ const app = {
                 ui._adminUsersCache = updated;
                 document.getElementById('admin-user-count').textContent = updated.length;
                 ui.adminRenderUsers();
-            } else { ui.loadUsers(); }
+            }
         } catch (err) { toast.error(err.message); }
     },
 
@@ -429,7 +427,7 @@ const app = {
             if (document.getElementById('admin-section')) {
                 await ui.recargarRepuestosAdmin();
                 ui.adminCheckStockAlerts(ui._adminPartsCache);
-            } else { ui.loadPartsManagement(); }
+            }
         } catch (err) { toast.error(err.message); }
     },
 
@@ -445,7 +443,7 @@ const app = {
                 document.getElementById('admin-product-count').textContent = updated.length;
                 ui.adminBuildProductCats();
                 ui.adminRenderProducts();
-            } else { ui.loadProducts(); }
+            }
         } catch (err) { toast.error(err.message); }
     },
 

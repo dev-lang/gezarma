@@ -173,12 +173,11 @@
         .admin-tab-content :has(> table) { overflow-x: auto; }
         @media (max-width: 1023px) {
             /* La columna de acciones (Editar, Eliminar, Ver) queda siempre a la vista al desplazar la tabla */
-            .admin-tab-content table tr > :last-child, #parts-section table tr > :last-child {
+            .admin-tab-content table tr > :last-child {
                 position: sticky; right: 0; background: #fff; box-shadow: -8px 0 8px -8px rgba(15, 23, 42, .25);
             }
             .admin-tab-content thead tr > :last-child { background: #f9fafb; }
-            .dark .admin-tab-content table tr > :last-child,
-            .dark #parts-section table tr > :last-child { background: #1e293b; }
+            .dark .admin-tab-content table tr > :last-child { background: #1e293b; }
             /* El menú de Administración se desplaza de costado: los dos bordes se desvanecen para que se note
                (el izquierdo mide lo que el relleno, así la primera pestaña no se apaga) */
             #admin-menu nav { -webkit-mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 85%, transparent); mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 85%, transparent); scrollbar-width: none; }

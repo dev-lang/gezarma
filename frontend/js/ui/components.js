@@ -422,7 +422,6 @@ const components = (() => {
         </div>`;
     }
 
-
     function attachmentItem(a, ticketId, userRole) {
         const ext = (a.nombre_archivo || '').split('.').pop().toLowerCase();
         const iconMap = { pdf: 'documento', jpg: 'imagen', jpeg: 'imagen', png: 'imagen', txt: 'documento' };
@@ -471,81 +470,11 @@ const components = (() => {
     }
     const stockMinTxt = p => p.stock_minimo > 0 ? `<span class="block text-[10px] text-gray-400 mt-0.5">mín. ${p.stock_minimo}</span>` : '';
 
-    function partRow(p) {
-        const stockCls = stockClass(p);
-        const partJson = JSON.stringify(p).replace(/'/g, "\\'");
-        return `
-        <tr class="border-b hover:bg-gray-50 transition">
-            <td class="py-3 pr-4 font-mono text-xs text-gray-500">${esc(p.codigo)}</td>
-            <td class="py-3 pr-4 font-semibold">${esc(p.nombre)}</td>
-            <td class="py-3 pr-4 text-gray-500 text-sm">${esc(p.proveedor)}</td>
-            <td class="py-3 pr-4 text-center">
-                <span class="px-2 py-0.5 rounded text-xs font-bold ${stockCls}">${p.stock}</span>${stockMinTxt(p)}
-            </td>
-            <td class="py-3 pr-4 text-right font-mono text-sm">${precioARS(p.precio)}</td>
-            <td class="py-3 text-right space-x-2">
-                <button onclick="ui.openEditPartForm(${p.id})"
-                    class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition" aria-label="Editar" title="Editar">${icono('lapiz', 'w-4 h-4')}</button>
-                <button onclick="app.deletePart(${p.id})"
-                    class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition" aria-label="Eliminar" title="Eliminar">${icono('papelera', 'w-4 h-4')}</button>
-            </td>
-        </tr>`;
-    }
-
     // ── User row ─────────────────────────────────────────────────────────────
-    function userRow(u) {
-        const isProtected = u.username === 'admin';
-        return `
-        <tr class="border-b hover:bg-gray-50 transition ${u.activo ? '' : 'opacity-60'}">
-            <td class="px-6 py-3 font-medium" translate="no">${esc(u.username)}</td>
-            <td class="px-6 py-3 text-gray-600">${esc(u.nombre || '—')}</td>
-            <td class="px-6 py-3 text-gray-500 text-xs">${esc(u.email || '—')}</td>
-            <td class="px-6 py-3">
-                ${rolBadge(u.rol)}
-            </td>
-            <td class="px-6 py-3 text-center">
-                ${activoBadge(u.activo, 'Habilitado', 'Deshabilitado')}
-            </td>
-            <td class="px-6 py-3 text-right space-x-3">
-                ${!isProtected ? `<button onclick="ui.openUserEditModalById(${Number(u.id)})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition" aria-label="Editar" title="Editar">${icono('lapiz', 'w-4 h-4')}</button>` : ''}
-                ${!isProtected ? `<button onclick="app.deleteUser(${u.id})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition" aria-label="Eliminar" title="Eliminar">${icono('papelera', 'w-4 h-4')}</button>` : '<span class="text-xs text-gray-300">Admin principal</span>'}
-            </td>
-        </tr>`;
-    }
 
     // ── Product row ───────────────────────────────────────────────────────────
-    function productRow(p) {
-        const garantiaLabel = garantiaTexto(p.periodo_garantia_meses);
-        return `
-        <tr class="border-b hover:bg-gray-50 transition">
-            <td class="px-6 py-3">
-                <div class="font-semibold text-gray-800">${esc(p.marca)}</div>
-                <div class="text-xs text-gray-500">${esc(p.modelo)}</div>
-            </td>
-            <td class="px-6 py-3">
-                <span class="px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-medium">${esc(p.categoria)}</span>
-            </td>
-            <td class="px-6 py-3 font-mono text-xs text-gray-400">${esc(p.numero_parte || '—')}</td>
-            <td class="px-6 py-3 text-center">
-                <span class="px-2 py-0.5 bg-green-50 text-green-700 rounded text-xs font-semibold">${garantiaLabel}</span>
-            </td>
-            <td class="px-6 py-3 text-right space-x-3">
-                <button onclick="ui.openEditProductForm(${p.id})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition" aria-label="Editar" title="Editar">${icono('lapiz', 'w-4 h-4')}</button>
-                <button onclick="app.deleteProduct(${p.id})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition" aria-label="Eliminar" title="Eliminar">${icono('papelera', 'w-4 h-4')}</button>
-            </td>
-        </tr>`;
-    }
 
     // ── Product category card ─────────────────────────────────────────────────
-    function productCategoryCard(categoria, count) {
-        return `
-        <div class="bg-white p-4 rounded-xl shadow border border-gray-100 cursor-pointer hover:border-blue-300 transition"
-            data-cat="${esc(categoria)}" onclick="document.getElementById('product-filter-categoria').value=this.dataset.cat; ui.filterProducts()">
-            <p class="text-xs font-bold text-gray-400 uppercase">${esc(categoria)}</p>
-            <p class="text-2xl font-black text-gray-800 mt-1">${count}</p>
-            <p class="text-xs text-gray-400">producto${count !== 1 ? 's' : ''}</p>
-        </div>`;
-    }
 
     // ── Search result row ─────────────────────────────────────────────────────
     function searchResultRow(t) {
@@ -730,9 +659,7 @@ const components = (() => {
         statCard,
         comment, commentEmptyState, stockMovRow, tagCard, creatorBadge, historyEntry,
         attachmentItem,
-        partRow, partUsed,
-        userRow,
-        productRow, productCategoryCard,
+        partUsed,
         searchResultRow,
         adminUserRow, adminProductRow, adminPartRow,
         tagBadge, plantillaBtn, plantillaRow, estadoRow,
