@@ -113,3 +113,45 @@ def test_la_politica_sale_en_los_comprobantes(client, admin, make_user, make_tic
 def test_solo_el_taller_ve_los_pendientes(client, make_user):
     h, _ = make_user()
     assert client.get("/tickets/retiro/pendientes", headers=h).status_code == 403
+
+
+# ── Ya firmó que se lo llevó ─────────────────────────────────────────────────
+def _firmar(client, admin, t):
+    from test_recepcion import firma_png
+    r = client.put(f"/tickets/{t['id']}/firmas/entrega", headers=admin, json={"imagen": firma_png(), "aclaracion": "Ana"})
+    assert r.status_code == 200, r.text
+
+
+def _fecha_firma(tid, dias):
+    with database.SessionLocal() as db:
+        db.query(models.Firma).filter_by(ticket_id=tid, momento="entrega").update({"fecha": utcnow() - timedelta(days=dias)})
+        db.commit()
+
+
+def test_quien_firmo_la_entrega_no_recibe_mas_recordatorios(client, admin, smtp, cliente, make_ticket):  # noqa: F811
+    h, mail = cliente
+    t = make_ticket(h, serie="RET-F")
+    fila = lambda: next(p for p in client.get("/tickets/retiro/pendientes", headers=admin).json() if p["id"] == t["id"])  # noqa: E731
+    _listo(client, admin, t)
+    assert fila()["firmado"] is False
+    _firmar(client, admin, t)
+    email.esperar_envios()
+    antes = len(smtp.para(mail))
+    _mover_listo(t["id"], 8)                     # listo hace 8 días y firmó hoy: ya se lo llevó
+    _revisar()
+    assert len(smtp.para(mail)) == antes
+    _mover_listo(t["id"], 91)                    # tampoco se avisa «Sin retirar» al taller
+    _revisar()
+    assert not [n for n in client.get("/notifications/", headers=admin).json()
+                if n["ticket_id"] == t["id"] and "Sin retirar" in n["titulo"]]
+    assert fila()["firmado"] is True             # sigue a la vista: falta cerrarlo
+    # Vuelve a entrar y queda listo otra vez: la firma es de la vez anterior
+    _fecha_firma(t["id"], 30)
+    client.put(f"/tickets/{t['id']}/status", headers=admin, json={"estado": "En reparación"})
+    _listo(client, admin, t)
+    email.esperar_envios()
+    antes = len(smtp.para(mail))
+    _mover_listo(t["id"], 8)
+    assert fila()["firmado"] is False
+    _revisar()
+    assert len(smtp.para(mail)) == antes + 1

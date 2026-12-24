@@ -102,6 +102,23 @@ const Recepcion = (() => {
     }
 
     // ── Firma en pantalla ────────────────────────────────────────────────────
+    /**
+     * Firmó que se lo lleva: se ofrece cerrar el ticket. Solo si estaba listo para retirar y se reparó;
+     * con el presupuesto rechazado, o si no se pudo ver, el estado se elige a mano.
+     */
+    async function ofrecerCerrar(t) {
+        if (t.estado !== ui._estadoRetiro) return;
+        const pres = await api.getPresupuesto(t.id).catch(e => (e.status === 404 ? { estado: null } : null));
+        if (!pres || pres.estado === 'rechazado' || ui.currentTicketId !== t.id) return;
+        if (!await confirmDialog('¿Cerrar el ticket?', 'El cliente ya firmó que retira el equipo.', 'Cerrar el ticket',
+            { peligro: false, cancelLabel: 'Ahora no' })) return;
+        try {
+            await api.updateTicketStatus(t.id, 'Cerrado');
+            await Gestion.refrescar(t.id);
+            toast.success('Ticket cerrado.');
+        } catch (err) { toast.error(err.message); }
+    }
+
     /** Recuadro para firmar con el dedo, lápiz o mouse. */
     function firmaPad(cont, { aclaracion = '' } = {}) {
         cont.innerHTML = `
@@ -705,6 +722,7 @@ const Recepcion = (() => {
                 try {
                     const t = await api.request(`tickets/${ticket.id}/firmas/${momento}`, { method: 'PUT', body: JSON.stringify(pad.datos()) });
                     m.cerrar(); toast.success('Firma guardada.'); refrescar(t);
+                    if (momento === 'entrega') ofrecerCerrar(t);
                 } catch (err) { toast.error(err.message); }
             });
         }));

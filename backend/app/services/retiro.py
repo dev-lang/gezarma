@@ -5,6 +5,7 @@ retiro.py — Equipos listos para retirar.
   registra desde cuándo está listo y se avisa al cliente con el plazo de guarda.
 - La tarea periódica (la misma de los SLA) manda recordatorios cada N días
   mientras siga sin retirar y, al vencer el plazo, avisa una vez al taller.
+- Quien ya firmó la entrega no recibe más recordatorios, aunque falte cerrar el ticket.
 - Deja de estar "para retirar" cuando cambia de estado (entregado, enviado…).
 """
 import math
@@ -36,6 +37,13 @@ def mensaje(db: Session, t: models.Ticket) -> dict:
     return {"sin_reparar": False, "titulo": "Listo para retirar", "texto": f"Tu {t.producto} está listo."}
 
 
+def firmado(t: models.Ticket) -> bool:
+    """Ya firmó que se lo llevó y falta cerrar el ticket. Si el equipo volvió a entrar y quedó
+    listo de nuevo, fecha_listo es posterior a la firma: no cuenta."""
+    f = t.firma("entrega")
+    return bool(f and f.fecha and t.fecha_listo and f.fecha >= t.fecha_listo)
+
+
 def vence(db: Session, t: models.Ticket):
     if not t.fecha_listo:
         return None
@@ -54,8 +62,9 @@ def al_cambiar_estado(db: Session, t: models.Ticket, ahora: datetime = None) -> 
 
 
 def pendientes(db: Session) -> list:
-    from sqlalchemy.orm import joinedload
-    return (db.query(models.Ticket).options(joinedload(models.Ticket.cliente), joinedload(models.Ticket.presupuesto))
+    from sqlalchemy.orm import joinedload, selectinload
+    return (db.query(models.Ticket).options(joinedload(models.Ticket.cliente), joinedload(models.Ticket.presupuesto),
+                                             selectinload(models.Ticket.firmas))
             .filter(models.Ticket.estado == estado_retiro(db), models.Ticket.fecha_listo.isnot(None))
             .order_by(models.Ticket.fecha_listo.asc()).all())
 
@@ -67,7 +76,7 @@ def info(db: Session, t: models.Ticket, ahora: datetime = None) -> dict:
             # Días que quedan, redondeando para arriba: el día del aviso con 90 de plazo, "quedan 90"
             "dias_restantes": max(0, math.ceil((v - ahora).total_seconds() / 86400)) if v else None,
             "vencido": bool(v and ahora >= v),
-            "sin_reparar": sin_reparar(db, t),
+            "sin_reparar": sin_reparar(db, t), "firmado": firmado(t),
             "recordatorios": t.retiro_recordatorios}
 
 
@@ -78,6 +87,8 @@ def revisar(db: Session, ahora: datetime = None) -> int:
     from . import email
     n = 0
     for t in pendientes(db):
+        if firmado(t):       # ya se lo llevó: ni «tu equipo te espera» ni «sin retirar»
+            continue
         v = vence(db, t)
         if ahora >= v:
             if not t.retiro_vencido_avisado:

@@ -69,6 +69,7 @@ const Alertas = (() => {
     }
 
     function filaRetiro(t) {
+        if (t.firmado) return filaTicket(t, contacto(t), 'text-gray-500', 'firmado, falta cerrar');
         return filaTicket(t, contacto(t), t.vencido ? 'text-red-600' : 'text-emerald-700',
             t.vencido ? `plazo vencido · ${t.dias_esperando} días` : `${t.dias_esperando} días · quedan ${t.dias_restantes}`,
             whatsapp(t, 'retiro'));

@@ -226,7 +226,8 @@ def retiro_pendientes(
                     "telefono": t.cliente.telefono if t.cliente else None,
                     "listo_desde": iso_utc(i["listo_desde"]), "vence": iso_utc(i["vence"]),
                     "dias_esperando": i["dias_esperando"], "dias_restantes": i["dias_restantes"],
-                    "vencido": i["vencido"], "sin_reparar": i["sin_reparar"], "recordatorios": i["recordatorios"]})
+                    "vencido": i["vencido"], "sin_reparar": i["sin_reparar"], "firmado": i["firmado"],
+                    "recordatorios": i["recordatorios"]})
     return out
 
 # ── Global search ─────────────────────────────────────────────────────────────
