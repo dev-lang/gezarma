@@ -24,7 +24,7 @@ ENTORNO = {
     "SECRET_KEY": "clave-de-test", "SECRET_KEY_FILE": "",
     "ADMIN_PASSWORD": "admin-test-123", "ADMIN_EMAIL": "admin@gezarma.local",
     "ACCESS_TOKEN_EXPIRE_MINUTES": "1440",
-    "CORS_ORIGINS": "*", "PUBLIC_URL": "",
+    "CORS_ORIGINS": "", "API_DOCS": "", "PUBLIC_URL": "",
     "TIMEZONE": "America/Argentina/Buenos_Aires",
     "TAREAS_PERIODICAS": "0",           # la revisión de SLA se prueba llamándola directo
     "BACKUP_DIR": os.path.join(_TMP, "backups"), "BACKUP_DIARIOS": "7", "BACKUP_SEMANALES": "4", "BACKUP_AUTOMATICO": "1",

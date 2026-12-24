@@ -74,7 +74,8 @@ SECRET_KEY_ARCHIVO = _archivo_secret_key()
 SECRET_KEY, SECRET_KEY_ORIGEN = _secret_key()
 SECRET_KEY_LEGADA = os.getenv("SECRET_KEY") == _DEFAULT_SECRET_KEY
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 60 * 24))
-CORS_ORIGINS = _list(os.getenv("CORS_ORIGINS", "*"))
+CORS_ORIGINS = _list(os.getenv("CORS_ORIGINS", ""))
+API_DOCS = (os.getenv("API_DOCS") or "0").strip().lower() in ("1", "true", "si", "sí", "yes")   # /docs, /redoc
 
 # ── Admin inicial (usuario "admin"; solo se usa al crear una base nueva) ─────
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD") or _DEFAULT_ADMIN_PASSWORD
@@ -129,5 +130,5 @@ def warn_insecure_defaults() -> None:
                     "Guardala aparte: las copias de seguridad no la incluyen (sin ella se cierran las "
                     "sesiones y hay que volver a cargar la contraseña SMTP del panel).")
     if "*" in CORS_ORIGINS:
-        log.warning("CORS_ORIGINS='*': cualquier sitio puede llamar a la API. "
+        log.warning("CORS_ORIGINS='*' en el .env: cualquier sitio puede llamar a la API. "
                     "Si el frontend se sirve desde la misma app, podés dejarlo vacío.")

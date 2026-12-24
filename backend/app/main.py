@@ -5,6 +5,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
+import mimetypes
 import os
 from .version import VERSION
 from .database import SessionLocal, engine, run_migrations
@@ -41,7 +42,22 @@ async def lifespan(app: FastAPI):
             candado.soltar(base)
     registro.cerrar()               # si falló al arrancar queda abierto: uvicorn escribe el error después
 
-app = FastAPI(title="GEZARMA API", version=VERSION, lifespan=lifespan)
+def _tipos_de_archivo() -> None:
+    """En Windows los tipos salen también del registro del sistema, y otro programa los puede haber
+    cambiado: con nosniff, un .js que llega como texto no se ejecuta y la app no carga."""
+    for tipo, extension in (("text/javascript", ".js"), ("text/css", ".css"), ("image/svg+xml", ".svg"), ("font/woff2", ".woff2")):
+        mimetypes.add_type(tipo, extension)
+
+
+_tipos_de_archivo()
+
+# Que otra página no la muestre adentro de un marco, no cambie la base de los enlaces ni reciba los
+# formularios. Sin script-src: la app interna tiene botones con onclick (ver tests/test_en_linea.py).
+_POLITICA = "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+CABECERAS = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "Content-Security-Policy": _POLITICA}
+
+app = FastAPI(title="GEZARMA API", version=VERSION, lifespan=lifespan,
+              **({} if config.API_DOCS else {"docs_url": None, "redoc_url": None, "openapi_url": None}))
 # El frontend se sirve desde esta misma app, así que no necesita CORS.
 # Solo hace falta si otro origen consume la API (CORS_ORIGINS en .env; vacío = sin CORS).
 if config.CORS_ORIGINS:
@@ -69,6 +85,12 @@ async def _recordar_base_url(request, call_next):
     ruta = request.url.path
     if ruta in ("/", "/seguimiento") or ruta.startswith(("/js/", "/partials/", "/i18n/")):
         respuesta.headers["Cache-Control"] = "no-cache"
+    elif ruta.startswith("/public/"):       # la dirección lleva el RMA y la serie: que no quede guardada
+        respuesta.headers["Cache-Control"] = "no-store"
+    for nombre, valor in CABECERAS.items():
+        respuesta.headers.setdefault(nombre, valor)
+    if ruta == "/seguimiento":              # la página de los desconocidos: solo scripts propios, en archivos
+        respuesta.headers["Content-Security-Policy"] = f"{_POLITICA}; script-src 'self'"
     return respuesta
 
 app.include_router(auth_router.router)
@@ -119,7 +141,7 @@ async def _error_inesperado(request: Request, exc: Exception):
     """Un 500 con un código para buscarlo en el registro. El traceback lo escribe uvicorn."""
     detalle = f"Algo falló en el servidor. Código: {errores.anotar(request, exc)}"
     return JSONResponse({"detail": idiomas.tr(detalle, idiomas.desde_header(request.headers.get("accept-language")))},
-                        status_code=500)
+                        status_code=500, headers=CABECERAS)      # no pasa por el middleware de arriba
 
 
 @app.get("/i18n/idiomas")

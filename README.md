@@ -279,7 +279,8 @@ Todo se configura con variables de entorno o con un archivo `.env` en la raíz (
 | `SECRET_KEY` | (generada) | Firma las sesiones (JWT) y cifra la contraseña SMTP del panel. Si no la definís, la app genera una aleatoria la primera vez y la guarda en `secret_key`, junto a la base (en Docker, en `/data`). La clave de ejemplo que tenía el repo antes se ignora. Para elegirla vos: `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Cambiarla cierra todas las sesiones abiertas y obliga a volver a cargar la contraseña SMTP del panel. |
 | `SECRET_KEY_FILE` | `secret_key` junto a la base | Dónde guardar la clave generada, si no querés que quede al lado de la base. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` (1 día) | Duración de la sesión. |
-| `CORS_ORIGINS` | `*` | Orígenes externos que pueden llamar a la API, separados por coma. El frontend se sirve desde la misma app, así que normalmente conviene dejarla **vacía** (CORS desactivado). |
+| `CORS_ORIGINS` | *(vacía)* | Orígenes externos que pueden llamar a la API, separados por coma. El frontend se sirve desde la misma app, así que normalmente queda vacía. |
+| `API_DOCS` | `0` | Con `1`, la documentación interactiva de la API queda en `/docs`. Pide archivos a internet. |
 | `ADMIN_PASSWORD` | `admin123` | Contraseña del `admin` inicial (solo al crear la base). |
 | `ADMIN_EMAIL` | `admin@gezarma.local` | Email del `admin` inicial. |
 | `TIMEZONE` | `America/Argentina/Buenos_Aires` | Zona horaria del negocio (nombre IANA). Las fechas se guardan en UTC y cada navegador las muestra en su hora local; esta zona se usa para las exportaciones a CSV/Excel. |
@@ -294,7 +295,7 @@ Todo se configura con variables de entorno o con un archivo `.env` en la raíz (
 | `PORT` | `8000` | Puerto publicado por Docker Compose. |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | IP(s) del proxy inverso en el que se confía para conocer la IP real del cliente (ver *Deploy*). |
 
-Al arrancar, la app avisa en el log si generó la `SECRET_KEY`, si ignoró la clave de ejemplo del repo o si `CORS_ORIGINS` quedó en `*`.
+Al arrancar, la app avisa en el log si generó la `SECRET_KEY`, si ignoró la clave de ejemplo del repo o si `CORS_ORIGINS` está en `*`.
 
 ### Ajustes desde el panel
 
@@ -404,7 +405,7 @@ rma.tudominio.com {
 Checklist:
 
 - `SECRET_KEY` propia (o dejar que la app genere una y respaldar `secret_key`), y `ADMIN_PASSWORD` propia (o cambiar la del admin en el primer login: hasta entonces esa cuenta solo puede cambiar la clave).
-- `CORS_ORIGINS` vacía.
+- `CORS_ORIGINS` sin definir (o vacía).
 - `FORWARDED_ALLOW_IPS` con la IP desde la que el proxy llega a la app. Así el bloqueo por intentos fallidos de login usa la IP real de cada cliente y no la del proxy (que bloquearía a todos a la vez). Con Docker y el proxy en el mismo host, suele ser el gateway de la red de Docker: `docker network inspect gezarma_default` → `Gateway`.
 - No publicar el puerto 8000 directo a internet si hay proxy: en `docker-compose.yml` se puede usar `"127.0.0.1:8000:8000"`.
 - `PUBLIC_URL` (o *Ajustes → URL pública*) con la dirección real, para que los QR y los links de los mails funcionen desde afuera.
@@ -583,4 +584,4 @@ herramientas/          estilos.py (genera css/tailwind.css), modo_oscuro.py (gen
 docs/capturas/         capturas de este README
 ```
 
-La documentación interactiva de la API está en `/docs` (Swagger) con la app corriendo.
+La documentación interactiva de la API (Swagger) viene apagada: con `API_DOCS=1` en el `.env` queda en `/docs`.
