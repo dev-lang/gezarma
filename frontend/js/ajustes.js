@@ -142,6 +142,7 @@ const Ajustes = (() => {
                         </span>
                     </button>
                 </h3>
+                ${items.filter(a => a.aviso).map(a => `<p class="text-sm text-amber-800 bg-amber-50 border-t border-amber-200 px-5 py-3">${esc(a.aviso)}</p>`).join('')}
                 <div id="aj-cuerpo-${g.id}" class="${abierto ? '' : 'hidden'} px-5 py-3 border-t">${g.id === 'general' ? bloqueLogo() : ''}${items.map(campo).join('')}${extra}</div>
             </section>`;
         }).join('');

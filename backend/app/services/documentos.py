@@ -60,6 +60,23 @@ def url_seguimiento(base_url: str, t: models.Ticket) -> str:
     return f"{base_url}/seguimiento?" + urlencode({"rma": t.numero_rma, "serie": t.numero_serie or ""})
 
 
+def link_seguimiento(db: Session, base_clientes: str | None, t: models.Ticket) -> str | None:
+    """El seguimiento de ese ticket, o None si al cliente no le va a abrir: sin una dirección que
+    sirva, con el seguimiento apagado o sin N° de serie (es la mitad de la credencial)."""
+    if not base_clientes or not (t.numero_serie or "").strip() or not ajustes.get(db, "seguimiento_publico"):
+        return None
+    return url_seguimiento(base_clientes, t)
+
+
+def aviso_ingreso(db: Session, t: models.Ticket) -> str:
+    """Por dónde le vamos a avisar de verdad. Vacío si no hay por dónde."""
+    from . import email
+    c = t.cliente
+    if c and c.rol == models.UserRole.CLIENTE and email._mail_usuario(c) and email.evento_activo(db, "email_cliente_retiro"):
+        return f"Te vamos a avisar por mail a {c.email}."
+    return f"Te vamos a avisar al {c.telefono}." if c and (c.telefono or "").strip() else ""
+
+
 def url_taller(base_url: str, t: models.Ticket) -> str:
     """Abre el ticket en el sistema (para el taller, al escanear la etiqueta)."""
     return f"{base_url}/#ticket={t.id}"
@@ -97,7 +114,10 @@ def _firma(t: models.Ticket, momento: str, max_ancho_mm: float, max_alto_mm: flo
             "fecha": _fecha(f.fecha), "ancho_mm": round(f.ancho * escala, 2), "alto_mm": round(f.alto * escala, 2)}
 
 
-def contexto(db: Session, t: models.Ticket, base_url: str) -> dict:
+def contexto(db: Session, t: models.Ticket, base_url: str, base_clientes: str | None) -> dict:
+    """base_url es para el taller (el QR de la etiqueta); base_clientes, la que abre un cliente
+    (ajustes.direccion_clientes), o None."""
+    seguimiento = link_seguimiento(db, base_clientes, t)
     estados = {e.valor: e.etiqueta for e in db.query(models.TicketStatusConfig).all()}
     pres = t.presupuesto
     items = []
@@ -129,9 +149,12 @@ def contexto(db: Session, t: models.Ticket, base_url: str) -> dict:
             "items": items, "total": sum(i["subtotal"] for i in items),
             "fecha": _fecha(pres.fecha_actualizacion),
         } if pres else None),
-        "url_seguimiento": url_seguimiento(base_url, t),
+        "aviso_ingreso": aviso_ingreso(db, t),
+        # Solo tiene sentido «ingresá al sistema» si tiene clave y la dirección le abre
+        "puede_entrar": bool(base_clientes and cliente and cliente.password_hash),
+        "url_seguimiento": seguimiento,
         # Orden de ingreso en hoja: 32 mm con el margen blanco (el QR, unos 26 mm)
-        "qr_seguimiento": impresion.codigo_qr(url_seguimiento(base_url, t), impresion.QR_DPI_HOJA, 32),
+        "qr_seguimiento": impresion.codigo_qr(seguimiento, impresion.QR_DPI_HOJA, 32) if seguimiento else None,
         "url_taller": url_taller(base_url, t),
         "checklist": checklist_lineas(t),
         "firma_ingreso": _firma(t, "ingreso", 60, 18),
@@ -158,8 +181,10 @@ def _bloques_ticket(ctx: dict, entrega: bool) -> list:
     bloques += [B("texto", l, centro=True) for l in ctx["empresa_datos"]]
     bloques += [B("separador"),
                 B("grande", "COMPROBANTE DE ENTREGA" if entrega else "COMPROBANTE DE INGRESO"),
-                B("grande", t.numero_rma, mono=True),
-                B("texto", f"Emitido el {ctx['hoy']}", centro=True),
+                B("grande", t.numero_rma, mono=True)]
+    if not entrega:
+        bloques.append(B("texto", "Si llamás, decinos este número.", centro=True))
+    bloques += [B("texto", f"Emitido el {ctx['hoy']}", centro=True),
                 B("separador"),
                 B("par", cli["nombre"], etiqueta="Cliente")]
     if cli["telefono"]:
@@ -184,10 +209,11 @@ def _bloques_ticket(ctx: dict, entrega: bool) -> list:
         if ctx["checklist"]:
             bloques.append(B("texto", "Recepción del equipo:", negrita=True))
             bloques += [B("par", valor, etiqueta=etq) for etq, valor in ctx["checklist"]]
-    bloques += [B("separador"), B("qr"),
-                B("texto", "Seguí tu reparación escaneando el código, o en la página de seguimiento con tu "
-                           "N° de RMA y el N° de serie.", centro=True),
-                B("barras")]
+    bloques.append(B("separador"))
+    if ctx["url_seguimiento"]:
+        bloques += [B("qr"), B("texto", "Seguí tu reparación escaneando el código, o en la página de seguimiento con tu "
+                                        "N° de RMA y el N° de serie.", centro=True)]
+    bloques.append(B("barras"))
     firma = ctx["firma_entrega" if entrega else "firma_ingreso"]
     if firma:
         bloques.append(B("firma_img", "Recibí conforme" if entrega else "Conforme con el ingreso", firma=firma))
@@ -195,6 +221,8 @@ def _bloques_ticket(ctx: dict, entrega: bool) -> list:
         bloques.append(B("firma", "Recibí conforme · firma y aclaración"))
     if not entrega:
         bloques.append(B("texto", "Conservá este comprobante para retirar el equipo.", centro=True))
+        if ctx["aviso_ingreso"]:
+            bloques.append(B("texto", ctx["aviso_ingreso"], centro=True))
         if ctx["politica_retiro"]:
             bloques.append(B("texto", ctx["politica_retiro"], centro=True))
     return bloques
@@ -202,7 +230,7 @@ def _bloques_ticket(ctx: dict, entrega: bool) -> list:
 
 def _ctx_ticket(db: Session, ctx: dict, entrega: bool, idioma=None) -> dict:
     d = impresion.disenio_ticket(ajustes.get(db, "ticketera_ancho"), int(ajustes.get(db, "ticketera_dpi")),
-                                 ctx["t"].numero_rma, ctx["url_seguimiento"])
+                                 ctx["t"].numero_rma, ctx["url_seguimiento"] or "")
     # La firma, al ancho del rollo (hasta 70 % y 20 mm de alto)
     for clave, momento in (("firma_ingreso", "ingreso"), ("firma_entrega", "entrega")):
         ctx[clave] = _firma(ctx["t"], momento, d["imprimible_mm"] * 0.7, 20)
@@ -253,6 +281,7 @@ def nombre_archivo(tipo: str, t: models.Ticket, ext: str) -> str:
     return f"{tipo}-{t.numero_rma}.{ext}"
 
 
-def generar_pdf(db: Session, t: models.Ticket, tipo: str, base_url: str, idioma: str = None) -> bytes:
+def generar_pdf(db: Session, t: models.Ticket, tipo: str, base_clientes: str | None, idioma: str = None) -> bytes:
+    """Los PDF que van adjuntos a los mails del cliente."""
     idioma = idioma or idioma_documento(db, tipo, t)
-    return render_pdf(render_html(tipo, contexto_tipo(db, tipo, contexto(db, t, base_url), idioma)))
+    return render_pdf(render_html(tipo, contexto_tipo(db, tipo, contexto(db, t, base_clientes or "", base_clientes), idioma)))

@@ -15,7 +15,10 @@
           {% endif %}
         </td></tr>
         <tr><td style="padding:12px 24px;font-size:11px;color:#9ca3af;border-top:1px solid #e5e7eb;">
-          Mensaje automático de {{ empresa }}. No hace falta responderlo.
+          {% if contacto is none %}Mensaje automático de {{ empresa }}. No hace falta responderlo.
+          {% elif contacto %}<span style="color:#4b5563;">Mensaje automático de {{ empresa }}. Si tenés dudas, comunicate por estos medios:</span>
+          {% for l in contacto %}<br><span style="color:#4b5563;">{{ l }}</span>{% endfor %}
+          {% else %}<span style="color:#4b5563;">Mensaje automático de {{ empresa }}. Si tenés dudas, comunicate con el taller.</span>{% endif %}
         </td></tr>
       </table>
     </td></tr>

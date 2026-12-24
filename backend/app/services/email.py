@@ -17,7 +17,7 @@ import ssl
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from email.message import EmailMessage
-from email.utils import formataddr, make_msgid, parseaddr
+from email.utils import formataddr, formatdate, make_msgid, parseaddr
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -103,7 +103,7 @@ def _enviar_smtp(cfg: dict, msg: EmailMessage) -> None:
 
 
 def enviar(db: Session, para: list, asunto: str, titulo: str, parrafos: list,
-           boton: tuple = None, adjuntos: list = None, idioma: str = None) -> None:
+           boton: tuple = None, adjuntos: list = None, idioma: str = None, para_cliente: bool = False) -> None:
     """Arma y envía un mail ya mismo (bloquea). Lanza ErrorEmail si falla.
 
     Los textos se escriben en español y se traducen al idioma del destinatario
@@ -117,12 +117,16 @@ def enviar(db: Session, para: list, asunto: str, titulo: str, parrafos: list,
     t = lambda x: idiomas.tr(x, idioma)
     asunto, titulo, parrafos = t(asunto), t(titulo), [t(x) for x in parrafos]
     ctx = {"empresa": empresa, "titulo": titulo, "parrafos": parrafos, "idioma": idioma,
+           # Al pie del mail al cliente, cómo comunicarse; en los internos no va (None)
+           "contacto": [l.strip() for l in (ajustes.get(db, "empresa_datos") or "").splitlines() if l.strip()] if para_cliente else None,
            "boton_texto": t(boton[0]) if boton else None, "boton_url": boton[1] if boton else None}
     msg = EmailMessage()
     msg["Subject"] = asunto
     msg["From"] = _remitente(cfg, empresa)
     msg["To"] = ", ".join(para)
-    msg["Message-ID"] = make_msgid(domain="gezarma")
+    msg["Date"] = formatdate()
+    msg["Message-ID"] = make_msgid(domain=parseaddr(msg["From"])[1].rpartition("@")[2])
+    msg["Auto-Submitted"] = "auto-generated"        # que no le conteste un «estoy de vacaciones»
     texto = _env.get_template("mensaje.txt").render(**ctx)
     msg.set_content("\n".join(t(linea) for linea in texto.split("\n")))
     msg.add_alternative(idiomas.traducir_html(_env.get_template("mensaje.html").render(**ctx), idioma), subtype="html")
@@ -200,18 +204,40 @@ def _etiqueta_estado(db, valor) -> str:
     return cfg.etiqueta if cfg else valor
 
 
-def _pdf(db, ticket, tipo, base_url, idioma=None):
+def _pdf(db, ticket, tipo, base, idioma=None):
     from . import documentos
     return (documentos.nombre_archivo(tipo, ticket, "pdf"),
-            documentos.generar_pdf(db, ticket, tipo, base_url, idioma), "application/pdf")
+            documentos.generar_pdf(db, ticket, tipo, base, idioma), "application/pdf")
 
 
-def _adjuntar(db, ticket, tipo, base_url, idioma=None) -> list:
+def _enviar_al_cliente(s: Session, t: models.Ticket, asunto: str, titulo: str, parrafos: list,
+                       boton: tuple = None, adjuntos: list = None) -> None:
+    enviar(s, [_mail_usuario(t.cliente)], asunto, titulo, [f"Hola {t.cliente.nombre},"] + parrafos, boton, adjuntos,
+           idioma=idiomas.de_usuario(s, t.cliente), para_cliente=True)
+
+
+def _boton_seguimiento(s: Session, base: str | None, t: models.Ticket, texto: str = "Ver el seguimiento", ancla: str = ""):
+    """El botón, o None si ese link al cliente no le va a abrir."""
+    from . import documentos
+    url = documentos.link_seguimiento(s, base, t)
+    return (texto, url + ancla) if url else None
+
+
+def _como_responder(base: str | None, t: models.Ticket) -> tuple[str, tuple | None]:
+    """(qué se le pide, botón) para el presupuesto. Quien no tiene clave, o a quien el sistema no
+    le abre, le contesta al taller."""
+    if base and t.cliente.password_hash:
+        return ("Ingresá al sistema para aprobarlo o rechazarlo. Hasta que lo apruebes no avanzamos con la reparación.",
+                ("Ver y aprobar", f"{base}/#ticket={t.id}"))
+    return "Contestale al taller si lo aprobás o no. Hasta que lo apruebes no avanzamos con la reparación.", None
+
+
+def _adjuntar(db, ticket, tipo, base, idioma=None) -> list:
     """[el PDF], o [] si no se piden adjuntos o no se pudo armar: el mail sale igual, sin él."""
     if not ajustes.get(db, "email_adjuntar_pdf"):
         return []
     try:
-        return [_pdf(db, ticket, tipo, base_url, idioma)]
+        return [_pdf(db, ticket, tipo, base, idioma)]
     except Exception:
         log.warning("No se pudo adjuntar el %s; el mail sale sin él", tipo, exc_info=True)
         return []
@@ -225,33 +251,32 @@ def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
         cliente_retiro(db, ticket)   # en lugar del aviso genérico de cambio de estado
         return
     from . import encuestas
-    encuesta = encuestas.pendiente(db, ticket) and evento_activo(db, "email_cliente_encuesta")
+    base = ajustes.direccion_clientes(db)
+    # Sin un link que abra no hay cómo calificar: sale el aviso de cierre común
+    encuesta = (encuestas.pendiente(db, ticket) and evento_activo(db, "email_cliente_encuesta")
+                and _boton_seguimiento(db, base, ticket) is not None)
     if not encuesta and not evento_activo(db, "email_cliente_estado"):
         return
-    ticket_id, base = ticket.id, ajustes.public_url(db)
+    ticket_id = ticket.id
 
     def trabajo(s):
         t = s.get(models.Ticket, ticket_id)
         etiqueta = _etiqueta_estado(s, t.estado)
         idioma = idiomas.de_usuario(s, t.cliente)
         if encuesta:
-            from . import documentos
-            enviar(s, [_mail_usuario(t.cliente)], f"{t.numero_rma}: ¿cómo te fue con la reparación?",
+            _enviar_al_cliente(s, t, f"{t.numero_rma}: ¿cómo te fue con la reparación?",
                    "¿Cómo te fue?",
-                   [f"Hola {t.cliente.nombre},",
-                    f"Cerramos el ticket de tu {t.producto} (RMA {t.numero_rma}). ¡Gracias por confiar en nosotros!",
+                   [f"Cerramos el ticket de tu {t.producto} (RMA {t.numero_rma}). ¡Gracias por confiar en nosotros!",
                     "¿Nos contás cómo te fue? Calificar la reparación lleva un minuto y nos ayuda a mejorar."],
-                   ("Calificar la reparación", documentos.url_seguimiento(base, t) + "#encuesta"), idioma=idioma)
+                   _boton_seguimiento(s, base, t, "Calificar la reparación", "#encuesta"))
             return
-        from . import documentos
         m = retiro.mensaje(s, t)
         if m["sin_reparar"]:
-            enviar(s, [_mail_usuario(t.cliente)], f"{t.numero_rma}: para pasar a buscar, sin reparar", m["titulo"],
-                   [f"Hola {t.cliente.nombre},", f"Es por tu equipo {t.producto} (RMA {t.numero_rma}).", m["texto"]],
-                   ("Ver el seguimiento", documentos.url_seguimiento(base, t)), idioma=idioma)
+            _enviar_al_cliente(s, t, f"{t.numero_rma}: para pasar a buscar, sin reparar", m["titulo"],
+                   [f"Es por tu equipo {t.producto} (RMA {t.numero_rma}).", m["texto"]],
+                   _boton_seguimiento(s, base, t))
             return
-        parrafos = [f"Hola {t.cliente.nombre},",
-                    f"Tu equipo {t.producto} (RMA {t.numero_rma}) cambió de estado: ahora está «{etiqueta}»."]
+        parrafos = [f"Tu equipo {t.producto} (RMA {t.numero_rma}) cambió de estado: ahora está «{etiqueta}»."]
         adjuntos = []
         if t.estado == models.TicketStatus.ENVIADO:
             if t.empresa_transporte or t.tracking_number:
@@ -260,8 +285,8 @@ def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
             adjuntos = _adjuntar(s, t, "remito", base, idioma)
             if adjuntos:
                 parrafos.append("Te adjuntamos el remito de entrega.")
-        enviar(s, [_mail_usuario(t.cliente)], f"{t.numero_rma}: {etiqueta}", f"Tu equipo está «{etiqueta}»",
-               parrafos, ("Ver el seguimiento", documentos.url_seguimiento(base, t)), adjuntos, idioma=idioma)
+        _enviar_al_cliente(s, t, f"{t.numero_rma}: {etiqueta}", f"Tu equipo está «{etiqueta}»",
+                           parrafos, _boton_seguimiento(s, base, t), adjuntos)
     programar(db, trabajo)
 
 
@@ -271,15 +296,15 @@ def cliente_retiro(db: Session, ticket: models.Ticket, recordatorio: bool = Fals
         return
     if not ticket.cliente or ticket.cliente.rol != models.UserRole.CLIENTE:
         return
-    ticket_id, base = ticket.id, ajustes.public_url(db)
+    ticket_id, base = ticket.id, ajustes.direccion_clientes(db)
 
     def trabajo(s):
         t = s.get(models.Ticket, ticket_id)
-        from . import documentos, retiro
+        from . import retiro
         from ..timeutils import utc_to_local
         v = retiro.vence(s, t)
         hasta = utc_to_local(v).strftime("%d/%m/%Y") if v else ""
-        parrafos = [f"Hola {t.cliente.nombre},"]
+        parrafos = []
         m = retiro.mensaje(s, t)
         if m["sin_reparar"]:
             desde = utc_to_local(t.fecha_listo).strftime("%d/%m/%Y")
@@ -295,9 +320,9 @@ def cliente_retiro(db: Session, ticket: models.Ticket, recordatorio: bool = Fals
         parrafos.append("Traé el comprobante de ingreso o tu N° de RMA.")
         asunto = f"{t.numero_rma}: " + ("recordatorio, tu equipo te espera" if recordatorio
                                         else "para pasar a buscar, sin reparar" if m["sin_reparar"] else "listo para retirar")
-        enviar(s, [_mail_usuario(t.cliente)], asunto,
+        _enviar_al_cliente(s, t, asunto,
                "Tu equipo te espera" if recordatorio else m["titulo"] if m["sin_reparar"] else "Tu equipo está listo para retirar",
-               parrafos, ("Ver el seguimiento", documentos.url_seguimiento(base, t)), idioma=idiomas.de_usuario(s, t.cliente))
+               parrafos, _boton_seguimiento(s, base, t))
     programar(db, trabajo)
 
 
@@ -306,23 +331,22 @@ def cliente_presupuesto(db: Session, ticket: models.Ticket) -> None:
         return
     if not ticket.cliente or ticket.cliente.rol != models.UserRole.CLIENTE:
         return
-    ticket_id, base = ticket.id, ajustes.public_url(db)
+    ticket_id, base = ticket.id, ajustes.direccion_clientes(db)
 
     def trabajo(s):
         t = s.get(models.Ticket, ticket_id)
         from . import documentos
         total = sum(i.cantidad * i.precio_cliente for i in t.presupuesto.items)
-        parrafos = [f"Hola {t.cliente.nombre},",
-                    f"Ya tenemos el presupuesto para tu equipo {t.producto} (RMA {t.numero_rma}): "
+        pedido, boton = _como_responder(base, t)
+        parrafos = [f"Ya tenemos el presupuesto para tu equipo {t.producto} (RMA {t.numero_rma}): "
                     f"{documentos._pesos(total)}.",
-                    "Ingresá al sistema para aprobarlo o rechazarlo. Hasta que lo apruebes no avanzamos con la reparación."]
+                    pedido]
         idioma = idiomas.de_usuario(s, t.cliente)
         adjuntos = _adjuntar(s, t, "presupuesto", base, idioma)
         if adjuntos:
             parrafos.append("Te adjuntamos el presupuesto en PDF.")
-        enviar(s, [_mail_usuario(t.cliente)], f"{t.numero_rma}: presupuesto para aprobar",
-               "Presupuesto listo para aprobar", parrafos, ("Ver y aprobar", f"{base}/#ticket={t.id}"), adjuntos,
-               idioma=idioma)
+        _enviar_al_cliente(s, t, f"{t.numero_rma}: presupuesto para aprobar", "Presupuesto listo para aprobar",
+                           parrafos, boton, adjuntos)
     programar(db, trabajo)
 
 
@@ -332,20 +356,19 @@ def cliente_presupuesto_recordatorio(db: Session, ticket: models.Ticket) -> None
         return
     if not ticket.cliente or ticket.cliente.rol != models.UserRole.CLIENTE:
         return
-    ticket_id, base = ticket.id, ajustes.public_url(db)
+    ticket_id, base = ticket.id, ajustes.direccion_clientes(db)
 
     def trabajo(s):
         t = s.get(models.Ticket, ticket_id)
         if not t.presupuesto or t.presupuesto.estado != models.PresupuestoEstado.ENVIADO:
             return   # lo respondió justo antes de que saliera el mail
         from . import documentos
-        enviar(s, [_mail_usuario(t.cliente)], f"{t.numero_rma}: recordatorio, tu presupuesto espera respuesta",
+        pedido, boton = _como_responder(base, t)
+        _enviar_al_cliente(s, t, f"{t.numero_rma}: recordatorio, tu presupuesto espera respuesta",
                "Tu presupuesto espera respuesta",
-               [f"Hola {t.cliente.nombre},",
-                f"Te recordamos que el presupuesto para tu equipo {t.producto} (RMA {t.numero_rma}) sigue sin "
+               [f"Te recordamos que el presupuesto para tu equipo {t.producto} (RMA {t.numero_rma}) sigue sin "
                 f"respuesta. El total es {documentos._pesos(t.presupuesto.precio_total)}.",
-                "Ingresá al sistema para aprobarlo o rechazarlo. Hasta que lo apruebes no avanzamos con la reparación."],
-               ("Ver y aprobar", f"{base}/#ticket={t.id}"), idioma=idiomas.de_usuario(s, t.cliente))
+                pedido], boton)
     programar(db, trabajo)
 
 

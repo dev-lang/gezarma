@@ -29,7 +29,7 @@
         const pres = d.presupuesto_pendiente ? `
             <div class="px-5 py-4 border-t bg-amber-50">
                 <p class="text-sm font-semibold text-amber-800">Hay un presupuesto esperando tu aprobación.</p>
-                <p class="text-xs text-amber-700 mt-0.5"><a href="/" class="underline font-semibold">Ingresá al sistema</a> para verlo y aprobarlo o rechazarlo.</p>
+                <p class="text-xs text-amber-700 mt-0.5">Si tenés usuario, <a href="/" class="underline font-semibold">ingresá al sistema</a> para responderlo. Si no, contestale al taller si lo aprobás o no.</p>
             </div>` : '';
         const fechaCorta = iso => iso ? new Date(iso).toLocaleDateString(I18N.locale) : '';
         const retiro = d.retiro ? `
@@ -73,7 +73,10 @@
                 <ol>${pasos}</ol>
             </div>
             ${envio}
-            ${encuesta}`;
+            ${encuesta}
+            <div class="px-5 py-4 border-t text-sm text-gray-600">${d.contacto?.length
+                ? `<p>Si tenés dudas, comunicate por estos medios:</p>${d.contacto.map(l => `<p translate="no">${esc(l)}</p>`).join('')}`
+                : '<p>Si tenés dudas, comunicate con el taller.</p>'}</div>`;
         $('resultado').classList.remove('hidden');
         if (d.encuesta && !d.encuesta.respondida) conectarEncuesta(d);
         if (location.hash === '#encuesta') document.getElementById('encuesta')?.scrollIntoView({ behavior: 'smooth' });

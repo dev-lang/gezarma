@@ -24,11 +24,12 @@
 <p class="small" style="margin-top: 10px;">
   {% if presupuesto.estado == "aprobado" %}<b>Presupuesto aprobado.</b>
   {% elif presupuesto.estado == "rechazado" %}<b>Presupuesto rechazado.</b>
-  {% else %}Para aprobarlo o rechazarlo, ingresá al sistema con tu usuario.{% endif %}
+  {% elif puede_entrar %}Para aprobarlo o rechazarlo, ingresá al sistema con tu usuario.
+  {% else %}Contestale al taller si lo aprobás o no.{% endif %}
 </p>
 {% else %}
 <p class="muted">Este ticket todavía no tiene presupuesto.</p>
 {% endif %}
 
-{% include "_qr.html" %}
+{% if url_seguimiento %}{% include "_qr.html" %}{% endif %}
 {% endblock %}

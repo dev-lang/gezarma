@@ -177,4 +177,5 @@ def seguimiento(
         "encuesta": _encuesta(db, ticket),
         "historial": linea,
         "empresa": ajustes.get(db, "empresa_nombre"),
+        "contacto": [l.strip() for l in (ajustes.get(db, "empresa_datos") or "").splitlines() if l.strip()],
     }

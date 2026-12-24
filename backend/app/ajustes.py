@@ -11,7 +11,9 @@ Uso en el código:  ajustes.get(db, "pdf_modo")
 import base64
 import contextvars
 import hashlib
+import ipaddress
 import re
+from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.orm import Session
@@ -24,13 +26,14 @@ DEFS = {
     "public_url": dict(grupo="general", tipo="str", default="",
                        label="URL pública del sistema",
                        ayuda="Se usa en los QR y en los links de los mails (ej. https://rma.tuempresa.com). "
-                             "Si queda vacía, se usa la dirección con la que se accede al sistema."),
+                             "Si queda vacía, se usa la dirección con la que se accede al sistema, si es pública."),
     "empresa_nombre": dict(grupo="general", tipo="str", default="GEZARMA",
                            label="Nombre del taller",
                            ayuda="Figura en la barra superior, la pantalla de ingreso, los documentos y los mails."),
     "empresa_datos": dict(grupo="general", tipo="text", default="",
                           label="Datos de contacto para los documentos",
-                          ayuda="Dirección, teléfono, mail, CUIT… (una línea por dato)."),
+                          ayuda="Dirección, teléfono, mail, CUIT… (una línea por dato). Los ve el cliente: van en los "
+                                "documentos, al pie de los mails y en el seguimiento."),
     "idioma_predeterminado": dict(grupo="general", tipo="choice", default="es-AR",
                                   opciones={"es-AR": "Español (Argentina)", "es-ES": "Español (España)",
                                             "en": "English", "pt-BR": "Português (Brasil)"},
@@ -364,8 +367,43 @@ def listado(db: Session) -> list:
 request_base_url: contextvars.ContextVar = contextvars.ContextVar("request_base_url", default="")
 
 
+def _alcance(url: str) -> str:
+    """Desde dónde abre esa dirección: "esta_pc", "red" (la del taller) o "publica"."""
+    host = (urlsplit(url).hostname or "").lower()
+    try:
+        ip = ipaddress.ip_address(host)
+        return "esta_pc" if ip.is_loopback or ip.is_unspecified else "publica" if ip.is_global else "red"
+    except ValueError:
+        if host == "localhost" or host.endswith(".localhost"):
+            return "esta_pc"
+        return "red" if "." not in host or host.endswith(".local") else "publica"
+
+
+def direccion_clientes(db: Session, request=None) -> str | None:
+    """La dirección para los links que recibe un cliente, o None si no le va a abrir.
+
+    La cargada a mano vale siempre, salvo localhost: el taller sabrá por qué puso esa. La
+    deducida de cómo se entró al sistema, solo si es pública: con la de la red del taller, el
+    QR llevaría al cliente a ningún lado."""
+    cargada = get(db, "public_url") or config.PUBLIC_URL
+    if cargada:
+        return None if _alcance(cargada) == "esta_pc" else cargada.rstrip("/")
+    deducida = str(request.base_url) if request is not None else request_base_url.get()
+    return deducida.rstrip("/") if deducida and _alcance(deducida) == "publica" else None
+
+
+def aviso_direccion(db: Session, request=None) -> str | None:
+    """Lo que hay que saber en Ajustes si los links de los clientes no funcionan."""
+    direccion = direccion_clientes(db, request)
+    if direccion is None:
+        return "Los links que reciben tus clientes no van a abrir: falta la dirección pública. Mientras tanto, los papeles y los mails salen sin QR ni links."
+    if _alcance(direccion) == "red":
+        return "Con esta dirección, los links que reciben tus clientes solo abren dentro de tu red."
+    return None
+
+
 def public_url(db: Session, request=None) -> str:
-    """URL base para QR y links: ajuste del panel → PUBLIC_URL del entorno →
+    """URL base para los links del propio taller (para los del cliente, direccion_clientes): ajuste del panel → PUBLIC_URL del entorno →
     la dirección con la que se accede al sistema."""
     url = get(db, "public_url") or config.PUBLIC_URL
     if not url and request is not None:

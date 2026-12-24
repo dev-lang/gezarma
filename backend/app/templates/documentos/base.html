@@ -37,6 +37,7 @@
     <td class="right">
       <div style="font-size: 13pt; font-weight: bold;">{{ titulo }}</div>
       <div class="rma">{{ t.numero_rma }}</div>
+      {% block junto_al_rma %}{% endblock %}
       <div class="small muted">Emitido el {{ hoy }}</div>
     </td>
   </tr>

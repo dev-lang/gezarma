@@ -226,7 +226,13 @@ def listar_ajustes(
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR])),
 ):
-    return ajustes_mod.listado(db)
+    return _ajustes_con_aviso(db)
+
+
+def _ajustes_con_aviso(db: Session) -> list:
+    lista = ajustes_mod.listado(db)
+    next(a for a in lista if a["clave"] == "public_url")["aviso"] = ajustes_mod.aviso_direccion(db)
+    return lista
 
 
 @router.get("/version")
@@ -271,7 +277,7 @@ def guardar_ajustes(
         raise HTTPException(400, {"mensaje": "Hay valores inválidos", "errores": errores})
     db.commit()
     ajustes_mod.invalidar_cache()   # que el resto de la app vea los valores nuevos ya mismo
-    return ajustes_mod.listado(db)
+    return _ajustes_con_aviso(db)
 
 
 @router.get("/ajustes/publicos")

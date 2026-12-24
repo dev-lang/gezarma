@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_firma_cliente.html" import firma_cliente %}
+{% block junto_al_rma %}<div class="small">Si llamás, decinos este número.</div>{% endblock %}
 {% block contenido %}
 {% include "_datos.html" %}
 
@@ -15,11 +16,11 @@
 </table>
 {% endif %}
 
-{% include "_qr.html" %}
+{% if url_seguimiento %}{% include "_qr.html" %}{% endif %}
 
 <p class="small muted" style="margin-top: 12px;">
   Conservá este comprobante: lo vas a necesitar para retirar el equipo o consultar su estado.
-  Te avisamos cuando haya novedades o un presupuesto para aprobar.
+  {% if aviso_ingreso %}<br>{{ aviso_ingreso }}{% endif %}
   {% if politica_retiro %}<br>{{ politica_retiro }}{% endif %}
 </p>
 

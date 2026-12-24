@@ -1,11 +1,11 @@
 <table style="margin-top: 14px;" class="box">
   <tr>
     <td style="width: {{ qr_seguimiento.lado_mm + 1 }}mm;">{% if imprimir %}{{ qr_seguimiento.svg|safe }}{% else %}{{ qr_seguimiento.tabla|safe }}{% endif %}</td>
-    <td style="vertical-align: middle;">
+    <td style="vertical-align: middle; font-size: 10pt; color: #000;">
       <b>Seguí el estado de tu equipo</b><br>
-      <span class="small">Escaneá el código o entrá a la página de seguimiento con tu N° de RMA
+      <span>Escaneá el código o entrá a la página de seguimiento con tu N° de RMA
       (<b>{{ t.numero_rma }}</b>) y el N° de serie del equipo.</span><br>
-      <span class="small muted">{{ url_seguimiento }}</span>
+      <span>{{ url_seguimiento }}</span>
     </td>
   </tr>
 </table>
