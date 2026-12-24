@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from .. import auth, database, models, schemas
 from ..services import estados, recepcion, ubicaciones
 from ..services.ticket_service import log_event, process_ticket_creation
+from ..timeutils import es_de_hoy
 
 router = APIRouter(tags=["recepcion"])
 
@@ -148,8 +149,12 @@ def firmar(ticket_id: int, momento: Literal["ingreso", "entrega"], data: FirmaIn
     """Registra (o reemplaza) la firma del cliente. La firma se hace en el equipo
     del mostrador, con la sesión del taller."""
     t = _ticket(db, ticket_id)
+    firma = t.firma(momento)
+    habia = firma is not None
+    # Antes de guardar: guardar_firma le pone la fecha de ahora
+    if habia and current_user.rol != models.UserRole.ADMINISTRADOR and t.estado in estados.finales(db) and not es_de_hoy(firma.fecha):
+        raise HTTPException(status_code=403, detail="El ticket ya terminó y esa firma es de otro día: solo la reemplaza un administrador.")
     png = recepcion.procesar_firma(data.imagen)
-    habia = t.firma(momento) is not None
     recepcion.guardar_firma(db, t, momento, *png, data.aclaracion, current_user)
     log_event(db, t.id, current_user.id, models.EventoHistorial.FIRMA_REGISTRADA,
               detalle=("Firma de " + ("ingreso" if momento == "ingreso" else "entrega")

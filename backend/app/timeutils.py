@@ -45,6 +45,12 @@ def utc_to_local(dt: datetime, tz_name: str = None) -> datetime:
     return dt.astimezone(tz(tz_name)).replace(tzinfo=None)
 
 
+def es_de_hoy(dt: datetime) -> bool:
+    """¿Ese instante (UTC naive) es de hoy en la hora del negocio? Lo de anoche a las 22 en
+    Argentina tiene la fecha UTC de hoy, y es de ayer."""
+    return utc_to_local(dt).date() == now_local().date()
+
+
 def iso_utc(dt: datetime) -> str:
     """UTC naive → '2026-11-06T16:27:00Z' (ISO 8601 con zona explícita)."""
     if dt.tzinfo is None:

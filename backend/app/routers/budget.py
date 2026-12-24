@@ -11,7 +11,7 @@ from typing import List
 
 from .. import database, models, schemas, auth
 from ..services.ticket_service import log_event, notify_ticket_actors
-from ..services import email, estados, presupuestos
+from ..services import documentos, email, estados, presupuestos
 from ..timeutils import utcnow
 
 router = APIRouter(prefix="/budget", tags=["budget"])
@@ -197,7 +197,9 @@ def delete_presupuesto(
     if ticket.presupuesto.estado == models.PresupuestoEstado.APROBADO:
         raise HTTPException(400, "No se puede eliminar un presupuesto aprobado")
     if presupuestos.se_envio(ticket.presupuesto):
-        raise HTTPException(400, "Este presupuesto ya se le envió al cliente: queda guardado y no se puede eliminar")
+        raise HTTPException(400, "Este presupuesto ya se le envió al cliente: queda guardado y no se puede eliminar. Podés editarlo")
+    log_event(db, ticket_id, current_user.id, models.EventoHistorial.PRESUPUESTO_MODIFICADO,
+              f"Presupuesto en borrador eliminado · total {documentos._pesos(ticket.presupuesto.precio_total)}")
     db.delete(ticket.presupuesto)
     db.commit()
 

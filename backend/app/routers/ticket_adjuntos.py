@@ -10,7 +10,7 @@ from typing import Optional
 import os, re, uuid
 
 from .. import database, models, auth, config
-from ..timeutils import iso_utc
+from ..timeutils import es_de_hoy, iso_utc
 from ..services.ticket_service import log_event
 from ._tickets_comun import ticket_para_usuario
 
@@ -228,6 +228,8 @@ def delete_attachment(
     adj = db.query(models.Adjunto).filter_by(id=adj_id, ticket_id=ticket_id).first()
     if not adj:
         raise HTTPException(status_code=404, detail="Archivo no encontrado")
+    if adj.categoria == "ingreso" and current_user.rol != models.UserRole.ADMINISTRADOR and not es_de_hoy(adj.fecha):
+        raise HTTPException(status_code=403, detail="La foto de ingreso es la prueba de cómo llegó el equipo: después del primer día solo la borra un administrador.")
     nombre_del_archivo = adj.nombre_archivo
     # Remove from disk safely
     try:
