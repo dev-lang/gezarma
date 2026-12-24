@@ -392,6 +392,8 @@ Con SQLite, la app hace sola una copia por día (base y adjuntos) en `backups/`,
 
 **Las copias quedan en el mismo disco que los datos**: bajá una cada tanto y guardala fuera de la PC del taller, o apuntá `BACKUP_DIR` a otro disco.
 
+Además, cuando una versión nueva cambia la base, antes de tocarla queda una copia en `antes-de-actualizar/`, al lado de la base (las tres últimas). Si no hay lugar para copiarla, no se actualiza y lo dice. Esa copia no trae los adjuntos, porque la actualización no los toca.
+
 También se puede respaldar a mano. Con Docker (frená la app para que la copia de SQLite sea consistente):
 
 ```bash

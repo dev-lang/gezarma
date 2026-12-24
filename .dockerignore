@@ -12,6 +12,7 @@ docker-compose.yml
 uploads/
 backups/
 registros/
+antes-de-actualizar/
 data/
 
 # Python / tests / docs

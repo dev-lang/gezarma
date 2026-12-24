@@ -9,6 +9,7 @@ rma_system.db
 uploads/
 backups/
 registros/
+antes-de-actualizar/
 
 # Entorno
 .env

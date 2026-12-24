@@ -71,6 +71,9 @@ def run_migrations(bind=None) -> list:
     - Base nueva: se crea entera con las migraciones.
     - Base creada antes de usar Alembic (sin tabla alembic_version): se marca en
       la versión que corresponde a su esquema y desde ahí se aplican las demás.
+    - Base con cambios pendientes: antes se copia (services/copia_previa.py). Si no se
+      puede copiar, no se actualiza.
+    - Base más nueva que el programa: se corta sin tocarla.
     Al final se compara el esquema real con los modelos y se avisa si difieren.
     """
     import logging
@@ -78,26 +81,46 @@ def run_migrations(bind=None) -> list:
     from alembic.autogenerate import compare_metadata
     from alembic.config import Config
     from alembic.migration import MigrationContext
+    from alembic.script import ScriptDirectory
     from sqlalchemy import inspect
 
     from .config import ROOT_DIR
+    from .services import copia_previa
 
     log = logging.getLogger("uvicorn.error")
     eng = bind if bind is not None else engine   # `bind` permite migrar otra base (tests)
     cfg = Config(str(ROOT_DIR / "alembic.ini"))
     cfg.attributes["configure_logger"] = False   # no pisar la config de logs de uvicorn
     cfg.attributes["url"] = eng.url.render_as_string(hide_password=False)
+    programa = ScriptDirectory.from_config(cfg)
+    ultima = programa.get_current_head()
 
     insp = inspect(eng)
     tables = set(insp.get_table_names())
-    if "alembic_version" not in tables and "usuarios" in tables:
-        cols = {c["name"] for c in insp.get_columns("usuarios")}
-        # 0002 quitó usuarios.temp_password_plain: si ya no está, la base es de después
-        base_rev = "0001" if "temp_password_plain" in cols else "0002"
-        log.info("Base existente sin historial de migraciones: se marca en la versión %s", base_rev)
-        command.stamp(cfg, base_rev)
+    with eng.connect() as conn:
+        actual = MigrationContext.configure(conn).get_current_revision()
+    if actual and actual not in {r.revision for r in programa.walk_revisions()}:
+        raise copia_previa.NoSeActualiza("Esta base es de una versión más nueva de GEZARMA. Actualizá el programa; "
+                                         f"los datos no se tocaron. (Base: {actual}; programa: {ultima})")
+    archivo = eng.url.database if eng.dialect.name == "sqlite" and eng.url.database not in (None, "", ":memory:") else None
+    copia = None
+    if archivo and actual != ultima and "usuarios" in tables:
+        copia = copia_previa.preparar(archivo, actual, ultima)
 
-    command.upgrade(cfg, "head")
+    try:
+        if "alembic_version" not in tables and "usuarios" in tables:
+            cols = {c["name"] for c in insp.get_columns("usuarios")}
+            # 0002 quitó usuarios.temp_password_plain: si ya no está, la base es de después
+            base_rev = "0001" if "temp_password_plain" in cols else "0002"
+            log.info("Base existente sin historial de migraciones: se marca en la versión %s", base_rev)
+            command.stamp(cfg, base_rev)
+        command.upgrade(cfg, "head")
+    except BaseException:
+        if copia:
+            copia_previa.fallo(archivo, copia)
+        raise
+    if archivo:
+        copia_previa.cerrar(archivo)
     _avisar_referencias_rotas(eng, log)
 
     with eng.connect() as conn:

@@ -23,6 +23,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .. import ajustes, config, database
+from . import copia_previa
 from ..timeutils import iso_utc, now_local, to_utc_naive
 
 log = logging.getLogger("uvicorn.error")
@@ -61,7 +62,8 @@ def _adjuntos(base: Path) -> list:
     """[(ruta, ruta dentro del zip)]. Si la carpeta de adjuntos fuera la misma que la
     de datos, saltea la base, las copias, el registro y la clave. No sigue enlaces simbólicos."""
     raiz = Path(config.UPLOAD_DIR).resolve()
-    saltear = {Path(config.BACKUP_DIR).resolve(), Path(config.REGISTROS_DIR).resolve()}
+    saltear = {Path(config.BACKUP_DIR).resolve(), Path(config.REGISTROS_DIR).resolve(),
+              copia_previa.carpeta(base)}
     afuera = {config.SECRET_KEY_ARCHIVO.expanduser().resolve(), base,
               *(base.with_name(base.name + s) for s in ("-wal", "-shm", "-journal"))}
     archivos = []
