@@ -3,8 +3,10 @@ semilla.py — Lo que trae una instalación nueva: el usuario admin, productos y
 repuestos de ejemplo, etiquetas, estados y plantillas.
 
 Los datos están en datos/semilla.json; acá solo está cómo se cargan. Corre en
-cada arranque y no duplica nada: etiquetas, estados y plantillas de presupuesto
-se crean si falta su nombre; productos y repuestos, solo con la tabla vacía.
+cada arranque y no trae de vuelta lo que el taller borró: etiquetas y plantillas de
+presupuesto se crean solo en una base nueva (sin ningún usuario); productos y
+repuestos, solo con la tabla vacía. Los estados del sistema, si falta alguno.
+Si algún día se suma una etiqueta de fábrica, va por migración.
 (Las plantillas de diagnóstico están en rubros.py: el setup las cambia según el
 rubro. Los datos de ejemplo que se pueden borrar son otros: datos_demo/.)
 """
@@ -20,19 +22,20 @@ ARCHIVO = Path(__file__).resolve().parent.parent / "datos" / "semilla.json"
 
 
 def sembrar(db: Session) -> None:
-    """Crea lo que falte de los datos de fábrica. La sesión la cierra quien llama."""
+    """Crea lo que falte de los datos de fábrica, todo junto: si se corta a la mitad, la base
+    sigue siendo nueva para el próximo arranque. La sesión la cierra quien llama."""
     config.warn_insecure_defaults()
     datos = json.loads(ARCHIVO.read_text(encoding="utf-8"))
 
+    nueva = not db.query(models.Usuario.id).first()      # antes de crear al admin
     _admin(db)
     _si_esta_vacia(db, models.Producto, datos["productos"])
     _si_esta_vacia(db, models.Repuesto, datos["repuestos"])
-    _los_que_faltan(db, models.Tag, "nombre", datos["etiquetas"])
+    if nueva:
+        db.add_all(models.Tag(**fila) for fila in datos["etiquetas"])
+        db.add_all(models.PlantillaPresupuesto(**fila, activo=True) for fila in datos["plantillas_presupuesto"])
     _plantillas_diagnostico(db)
-    _los_que_faltan(db, models.TicketStatusConfig, "valor", datos["estados"], activo=True)
-    db.commit()
-
-    _los_que_faltan(db, models.PlantillaPresupuesto, "nombre", datos["plantillas_presupuesto"], activo=True)
+    _estados(db, datos["estados"])
     db.commit()
 
 
@@ -56,10 +59,9 @@ def _si_esta_vacia(db: Session, modelo, filas: list) -> None:
         db.add_all(modelo(**fila) for fila in filas)
 
 
-def _los_que_faltan(db: Session, modelo, clave: str, filas: list, **fijos) -> None:
-    for fila in filas:
-        if not db.query(modelo).filter_by(**{clave: fila[clave]}).first():
-            db.add(modelo(**fila, **fijos))
+def _estados(db: Session, filas: list) -> None:
+    hay = {v for v, in db.query(models.TicketStatusConfig.valor)}
+    db.add_all(models.TicketStatusConfig(**fila, activo=True) for fila in filas if fila["valor"] not in hay)
 
 
 def _plantillas_diagnostico(db: Session) -> None:

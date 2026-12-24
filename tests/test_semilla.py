@@ -112,13 +112,39 @@ def test_respeta_lo_que_el_taller_cambio(sesion):
     sesion.query(models.Producto).filter_by(marca="ASUS").delete()
     sesion.query(models.DiagnosticaPlantilla).filter_by(nombre="Disco").delete()
     sesion.query(models.Tag).filter_by(nombre="DOA").delete()
+    sesion.query(models.Tag).filter_by(nombre="Líquido").update({"nombre": "Mojado"})
+    sesion.query(models.PlantillaPresupuesto).filter_by(nombre="Reinstalación SO").delete()
     sesion.commit()
     semilla.sembrar(sesion)
     assert sesion.query(models.TicketStatusConfig).filter_by(valor="Nuevo").one().etiqueta == "Ingresado"
-    # Productos y plantillas de diagnóstico no vuelven si queda alguno; una etiqueta que falta, sí
+    # Nada de lo que el taller borró o renombró vuelve
     assert sesion.query(models.Producto).count() == 2
     assert sesion.query(models.DiagnosticaPlantilla).filter_by(nombre="Disco").count() == 0
-    assert sesion.query(models.Tag).filter_by(nombre="DOA").count() == 1
+    assert sesion.query(models.Tag).filter(models.Tag.nombre.in_(["DOA", "Líquido"])).count() == 0
+    assert sesion.query(models.PlantillaPresupuesto).filter_by(nombre="Reinstalación SO").count() == 0
+
+
+def test_ni_borrando_todo(sesion):
+    semilla.sembrar(sesion)
+    sesion.query(models.Tag).delete()
+    sesion.query(models.PlantillaPresupuesto).delete()
+    sesion.commit()
+    semilla.sembrar(sesion)
+    assert sesion.query(models.Tag).count() == 0 and sesion.query(models.PlantillaPresupuesto).count() == 0
+
+
+def test_se_guarda_todo_junto_o_nada(sesion, monkeypatch):
+    """Si se corta a la mitad, el próximo arranque la sigue viendo como una base nueva."""
+    def cortar(*a, **k):
+        raise RuntimeError("se cortó la luz")
+    with monkeypatch.context() as m:
+        m.setattr(sesion, "commit", cortar)
+        with pytest.raises(RuntimeError):
+            semilla.sembrar(sesion)
+    sesion.rollback()
+    assert sesion.query(models.Usuario).count() == 0
+    semilla.sembrar(sesion)
+    assert sesion.query(models.PlantillaPresupuesto).count() == 7
 
 
 def test_las_plantillas_de_diagnostico_no_vuelven_con_el_rubro_elegido(sesion):
