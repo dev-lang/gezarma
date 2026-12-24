@@ -16,9 +16,9 @@ def create_comment(
 ):
     ticket = db.query(models.Ticket).filter(models.Ticket.id == ticket_id).first()
     if not ticket:
-        raise HTTPException(status_code=404, detail="Ticket not found")
+        raise HTTPException(status_code=404, detail="Ticket no encontrado")
     if current_user.rol == models.UserRole.CLIENTE and ticket.usuario_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise HTTPException(status_code=403, detail="Acceso denegado")
     is_internal = comment.is_internal and current_user.rol != models.UserRole.CLIENTE
     new_comment = models.Comentario(
         ticket_id=ticket_id, usuario_id=current_user.id,
@@ -63,9 +63,9 @@ def list_comments(
 ):
     ticket = db.query(models.Ticket).filter(models.Ticket.id == ticket_id).first()
     if not ticket:
-        raise HTTPException(status_code=404, detail="Ticket not found")
+        raise HTTPException(status_code=404, detail="Ticket no encontrado")
     if current_user.rol == models.UserRole.CLIENTE and ticket.usuario_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise HTTPException(status_code=403, detail="Acceso denegado")
     query = (db.query(models.Comentario)
              .options(joinedload(models.Comentario.usuario))   # el nombre del autor, sin una consulta por cada uno
              .filter(models.Comentario.ticket_id == ticket_id))

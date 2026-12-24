@@ -70,7 +70,7 @@ RUTAS_CON_CLAVE_VENCIDA = ("/users/change-password",)
 async def get_current_user(request: Request, token: str = Depends(oauth2_scheme), db: Session = Depends(database.get_db)):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
+        detail="La sesión no es válida. Volvé a entrar.",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
@@ -98,7 +98,7 @@ def check_role(required_roles: list):
         if current_user.rol not in required_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Not enough permissions",
+                detail="No tenés permiso para hacer esto",
             )
         return current_user
     return role_checker

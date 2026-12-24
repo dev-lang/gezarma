@@ -43,7 +43,7 @@ def _pedir(url: str) -> dict:
             detalle = "; ".join(json.loads(e.read().decode("utf-8")).get("errorMessages") or [])
         except Exception:
             detalle = ""
-        raise ErrorCotizacion(f"El BCRA respondió {e.code}{': ' + detalle if detalle else ''}")
+        raise ErrorCotizacion(f"El BCRA respondió {e.code}: {detalle or 'sin detalle'}")
     except (urllib.error.URLError, ssl.SSLError, TimeoutError, OSError) as e:
         raise ErrorCotizacion(f"No se pudo conectar con el BCRA ({getattr(e, 'reason', e)})")
     except ValueError:
