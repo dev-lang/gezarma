@@ -11,6 +11,7 @@ docker-compose.yml
 *.db
 uploads/
 backups/
+registros/
 data/
 
 # Python / tests / docs

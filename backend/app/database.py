@@ -9,7 +9,8 @@ SQLALCHEMY_DATABASE_URL = DATABASE_URL
 # espera una escritura a que termine otra (p. ej. dos altas de ticket a la vez)
 # antes de fallar con "database is locked".
 _connect_args = {"check_same_thread": False, "timeout": 30} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args=_connect_args)
+# hide_parameters: un error de la base no repite los valores (nombres, mails, teléfonos) en el registro
+engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args=_connect_args, hide_parameters=True)
 
 if DATABASE_URL.startswith("sqlite"):
     from sqlalchemy import event

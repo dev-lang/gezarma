@@ -114,6 +114,9 @@ BACKUP_DIARIOS = max(1, int(os.getenv("BACKUP_DIARIOS") or 7))
 BACKUP_SEMANALES = max(0, int(os.getenv("BACKUP_SEMANALES") or 4))
 BACKUP_AUTOMATICO = (os.getenv("BACKUP_AUTOMATICO") or "1").strip().lower() not in ("0", "false", "no")
 
+# ── Registro de errores ──────────────────────────────────────────────────────
+REGISTROS_DIR = _carpeta_de_datos() / "registros"
+
 USING_DEFAULT_ADMIN_PASSWORD = ADMIN_PASSWORD == _DEFAULT_ADMIN_PASSWORD
 
 

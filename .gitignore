@@ -8,6 +8,7 @@ venv/
 rma_system.db
 uploads/
 backups/
+registros/
 
 # Entorno
 .env

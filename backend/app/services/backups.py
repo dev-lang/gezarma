@@ -59,15 +59,15 @@ def _base() -> Path:
 
 def _adjuntos(base: Path) -> list:
     """[(ruta, ruta dentro del zip)]. Si la carpeta de adjuntos fuera la misma que la
-    de datos, saltea la base, las copias y la clave. No sigue enlaces simbólicos."""
+    de datos, saltea la base, las copias, el registro y la clave. No sigue enlaces simbólicos."""
     raiz = Path(config.UPLOAD_DIR).resolve()
-    copias = Path(config.BACKUP_DIR).resolve()
+    saltear = {Path(config.BACKUP_DIR).resolve(), Path(config.REGISTROS_DIR).resolve()}
     afuera = {config.SECRET_KEY_ARCHIVO.expanduser().resolve(), base,
               *(base.with_name(base.name + s) for s in ("-wal", "-shm", "-journal"))}
     archivos = []
     for carpeta, subcarpetas, nombres in os.walk(raiz):
         actual = Path(carpeta)
-        subcarpetas[:] = sorted(s for s in subcarpetas if actual / s != copias)
+        subcarpetas[:] = sorted(s for s in subcarpetas if actual / s not in saltear)
         for nombre in sorted(nombres):
             ruta = actual / nombre
             if ruta in afuera or nombre in ("secret_key", ".env") or ruta.is_symlink() or not ruta.is_file():

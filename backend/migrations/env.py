@@ -36,6 +36,7 @@ def run_migrations_online() -> None:
         return
     connectable = engine_from_config(
         {"sqlalchemy.url": _url()}, prefix="sqlalchemy.", poolclass=pool.NullPool,
+        hide_parameters=True,      # un error no repite datos de clientes en el registro
     )
     with connectable.connect() as conn:
         _run(conn)
