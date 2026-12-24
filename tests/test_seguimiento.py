@@ -113,3 +113,53 @@ def test_se_puede_desactivar(client, admin, make_user, make_ticket):
 def test_pagina_publica(client):
     r = client.get("/seguimiento")
     assert r.status_code == 200 and "Seguimiento de reparación" in r.text
+
+
+# ── Un ticket sin N° de serie no se abre desde afuera ────────────────────────
+def _sin_serie(tid, valor):
+    from backend.app import database, models
+    with database.SessionLocal() as db:
+        db.query(models.Ticket).filter_by(id=tid).update({"numero_serie": valor})
+        db.commit()
+
+
+@pytest.mark.parametrize("guardada", ["", None, "   "])
+def test_ticket_sin_serie_no_se_abre(client, make_user, make_ticket, guardada):
+    t = make_ticket(make_user()[0], serie="SER-1")
+    _sin_serie(t["id"], guardada)
+    inexistente = _consulta(client, "RMA-NO-EXISTE", "X").json()
+    for serie in (" ", "  ", "\t", "SER-1"):
+        r = _consulta(client, t["numero_rma"], serie)
+        assert r.status_code == 404 and r.json() == inexistente, repr(serie)
+    r = client.post("/public/encuesta", json={"rma": t["numero_rma"], "serie": " ", "puntaje": 5})
+    assert r.status_code == 404
+
+
+def test_la_serie_en_blanco_cuenta_como_intento_fallido(client, make_user, make_ticket):
+    t = make_ticket(make_user()[0], serie="SER-2")
+    for _ in range(public.MAX_FALLOS):
+        assert _consulta(client, t["numero_rma"], " ").status_code == 404
+    assert _consulta(client, t["numero_rma"], "SER-2").status_code == 429
+
+
+def test_no_se_carga_un_ticket_con_la_serie_en_blanco(client, admin, make_user, make_ticket):
+    h, _ = make_user()
+    for serie in ("", "   "):
+        r = client.post("/tickets/", headers=h, json={"numero_serie": serie, "fecha_compra": "2026-01-01T00:00:00",
+                                                      "descripcion": "no enciende", "producto": "Notebook X"})
+        assert r.status_code == 400 and "serie" in r.json()["detail"]
+    t = make_ticket(h, serie="SER-3")
+    r = client.patch(f"/tickets/{t['id']}/fields", headers=admin, json={"numero_serie": "  ", "prioridad": "Alta"})
+    assert r.status_code == 400
+    actual = client.get(f"/tickets/{t['id']}", headers=admin).json()
+    assert actual["numero_serie"] == "SER-3" and actual["prioridad"] == "Normal"        # no se guardó a medias
+
+
+def test_un_ticket_viejo_sin_serie_se_edita_y_se_clona(client, admin, make_user, make_ticket):
+    t = make_ticket(make_user()[0], serie="SER-4")
+    _sin_serie(t["id"], None)
+    r = client.patch(f"/tickets/{t['id']}/fields", headers=admin, json={"numero_serie": "", "descripcion": "otra"})
+    assert r.status_code == 200 and r.json()["descripcion"] == "otra"
+    clon = client.post(f"/tickets/{t['id']}/clone", headers=admin, json={"relacionar": True})
+    assert clon.status_code == 200, clon.text
+    assert _consulta(client, clon.json()["numero_rma"], " ").status_code == 404

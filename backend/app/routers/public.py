@@ -101,7 +101,9 @@ def _ticket_publico(db: Session, request: Request, rma: str, serie: str) -> mode
     ticket = (db.query(models.Ticket)
               .filter(func.upper(models.Ticket.numero_rma) == rma.strip().upper())
               .first())
-    if not ticket or (ticket.numero_serie or "").strip().upper() != serie.strip().upper():
+    # RMA + serie es la credencial: sin serie (de cualquiera de los dos lados) no hay nada que comparar
+    pedida, guardada = serie.strip().upper(), ((ticket.numero_serie if ticket else None) or "").strip().upper()
+    if not pedida or not guardada or pedida != guardada:
         _registrar_fallo(ip)
         raise HTTPException(404, NO_ENCONTRADO)
     return ticket

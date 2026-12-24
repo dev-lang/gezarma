@@ -43,6 +43,12 @@ def _historial_out(entries, para_cliente=False):
         ))
     return result
 
+def _exigir_serie(serie: str | None) -> None:
+    """Sin N° de serie el cliente no puede consultar el seguimiento. Va en el alta y en la edición, no en
+    TicketCreate: un ticket viejo sin serie se tiene que poder clonar."""
+    if not (serie or "").strip():
+        raise HTTPException(status_code=400, detail="Falta el N° de serie del equipo")
+
 # ── Create ────────────────────────────────────────────────────────────────────
 @router.post("/", response_model=schemas.Ticket)
 def create_ticket(
@@ -51,6 +57,7 @@ def create_ticket(
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.get_current_user)
 ):
+    _exigir_serie(ticket.numero_serie)
     ip = request.client.host if request.client else None
     created = process_ticket_creation(db, ticket, current_user, ip_address=ip)
     return schemas.Ticket.for_viewer(created, current_user)
@@ -347,6 +354,8 @@ def edit_ticket_fields(
 ):
     ticket = ticket_o_404(db, ticket_id)
     data = fields.model_dump(exclude_unset=True)
+    if "numero_serie" in data and (data["numero_serie"] or "").strip() != (ticket.numero_serie or "").strip():
+        _exigir_serie(data["numero_serie"])      # solo si se la cambia: un ticket viejo sin serie edita lo demás
     changed_labels = []
     if "fecha_compra" in data:
         compra = validar_fecha_compra(data.pop("fecha_compra"))
