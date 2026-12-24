@@ -162,6 +162,41 @@ const components = (() => {
             ${botones ? `<div class="flex flex-wrap justify-center gap-2 mt-2">${botones}</div>` : ''}
         </div>`;
     }
+    // ── «No se pudo cargar»: un dato que falta no es «no hay» ─────────────────
+    let _avisando = null;
+    /** Un solo aviso al lector de pantalla aunque fallen varios bloques juntos. */
+    function _avisarFalla() {
+        let el = document.getElementById('aviso-falla');
+        if (!el) {
+            el = document.createElement('p');
+            el.id = 'aviso-falla';
+            el.className = 'sr-only';
+            el.setAttribute('role', 'status');
+            document.body.appendChild(el);
+        }
+        clearTimeout(_avisando);
+        el.textContent = '';
+        _avisando = setTimeout(() => { el.textContent = I18N.t('No se pudo cargar una parte de la pantalla.'); }, 700);
+    }
+
+    /**
+     * Agrega a `el` «No se pudo cargar · Reintentar» (saca el que hubiera). Lo que ya estaba en pantalla queda.
+     * Al reintentar se quita solo: si vuelve a fallar, el que carga lo pone de nuevo.
+     */
+    function noCargo(el, reintentar, texto = 'No se pudo cargar') {
+        if (!el) return;
+        siCargo(el);
+        const p = document.createElement('div');
+        p.dataset.nocargo = '';
+        p.className = 'flex flex-wrap items-center gap-x-2 text-xs text-gray-500';
+        p.innerHTML = `<span>${esc(texto)}</span><button type="button" class="min-h-[44px] sm:min-h-0 font-bold text-blue-600 hover:text-blue-800 underline">Reintentar</button>`;
+        p.querySelector('button').addEventListener('click', e => { e.stopPropagation(); p.remove(); reintentar(); });
+        el.appendChild(p);
+        _avisarFalla();
+    }
+    /** Cargó bien: saca el aviso de la vez anterior. */
+    const siCargo = el => el?.querySelectorAll('[data-nocargo]').forEach(x => x.remove());
+
     const vacioFila = (columnas, opciones) => `<tr><td colspan="${columnas}">${vacio(opciones)}</td></tr>`;
 
     // Los botones de los estados vacíos (delegado: el HTML se rearma seguido)
@@ -691,7 +726,7 @@ const components = (() => {
         statusClass, slaBadge, setSlaAvisoHoras, priorityBadge,
         badge, statusBadge, pintarEstado, rolBadge, activoBadge, garantiaBadge,
         ticketHead, COLS_TALLER, COLS_CLIENTE, diasEnTaller,
-        ticketRow, ticketEmptyState, vacio, vacioFila,
+        ticketRow, ticketEmptyState, vacio, vacioFila, noCargo, siCargo,
         statCard,
         comment, commentEmptyState, stockMovRow, tagCard, creatorBadge, historyEntry,
         attachmentItem,

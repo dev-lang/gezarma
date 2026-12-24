@@ -92,10 +92,9 @@ const Alertas = (() => {
         panel.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && abrir(e)) e.preventDefault(); };
     }
 
-    /** Fila de contadores de arriba: lo que hay que mirar hoy */
+    /** Fila de contadores de arriba: lo que hay que mirar hoy. n = null: no se pudo cargar (nunca un 0 ni «Todo al día») */
     function paraHoy(items) {
-        const conAlgo = items.filter(i => i.n > 0);
-        if (!conAlgo.length) {
+        if (items.every(i => i.n === 0)) {
             return `<div class="flex items-center gap-2 text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
                 ${icono('check-circulo', 'w-4 h-4')}<span>Todo al día: nada vencido ni esperando.</span></div>`;
         }
@@ -105,7 +104,7 @@ const Alertas = (() => {
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">${items.map(i => `
                 <button type="button" data-ir="${i.id}" ${i.rapido ? `data-rapido="${i.rapido}" title="${esc(I18N.t('Ver en Tickets'))}"` : ''} ${i.n ? '' : 'disabled'}
                     class="text-left bg-white rounded-xl border ${i.n ? i.borde + ' hover:shadow-md' : 'border-gray-100 opacity-60'} shadow-sm px-4 py-3 transition">
-                    <span class="block text-2xl font-black ${i.n ? i.color : 'text-gray-400'}">${i.n}</span>
+                    <span class="block text-2xl font-black ${i.n ? i.color : 'text-gray-400'}">${i.n ?? '—'}</span>
                     <span class="block text-xs font-semibold text-gray-600">${i.texto}</span>
                 </button>`).join('')}
             </div>
@@ -116,28 +115,32 @@ const Alertas = (() => {
         const panel = document.getElementById('alertas-panel');
         if (!panel) return;
         const taller = ['administrador', 'tecnico'].includes(auth.getUser()?.role || '');
+        // Lo que falla queda en null; si ese dato ya estaba en pantalla, se sigue mostrando el anterior
+        const antes = panel._datos || (panel._datos = {});
+        let fallo = false;
+        const pedir = ruta => api.request(ruta).then(d => (antes[ruta] = d), () => { fallo = true; return antes[ruta] ?? null; });
         const [sla, stock, retiro, presupuestos, externos] = await Promise.all([
-            api.request('tickets/sla/alertas').catch(() => []),
-            api.request('stock/alertas').catch(() => []),
-            api.request('tickets/retiro/pendientes').catch(() => []),
-            api.request('tickets/presupuestos/pendientes').catch(() => []),
-            taller ? api.request('envios?estado=enviado&atrasados=true').catch(() => null) : null,
+            pedir('tickets/sla/alertas'),
+            pedir('stock/alertas'),
+            pedir('tickets/retiro/pendientes'),
+            pedir('tickets/presupuestos/pendientes'),
+            taller ? pedir('envios?estado=enviado&atrasados=true') : null,
             window.WhatsApp?.preparar(),
         ]);
-        const vencidos = sla.filter(t => t.horas_restantes < 0).length;
+        const vencidos = sla && sla.filter(t => t.horas_restantes < 0).length;
         const hoy = paraHoy([
             { id: 'sla', rapido: 'sla_vencido', n: vencidos, texto: 'SLA vencidos', color: 'text-red-600', borde: 'border-red-200' },
-            { id: 'sla', rapido: 'sla_por_vencer', n: sla.length - vencidos, texto: 'SLA por vencer', color: 'text-amber-600', borde: 'border-amber-200' },
-            { id: 'retiro', n: retiro.length, texto: 'Listos para retirar', color: 'text-emerald-700', borde: 'border-emerald-200' },
-            { id: 'presupuestos', n: presupuestos.length, texto: 'Presupuestos sin respuesta', color: 'text-blue-700', borde: 'border-blue-200' },
-            { id: 'stock', n: stock.length, texto: 'Repuestos bajo el mínimo', color: 'text-amber-700', borde: 'border-amber-200' },
-            ...(externos ? [{ id: 'externos', n: externos.envios.length, texto: 'Atrasados en el fabricante', color: 'text-fuchsia-700', borde: 'border-fuchsia-200' }] : []),
+            { id: 'sla', rapido: 'sla_por_vencer', n: sla && sla.length - vencidos, texto: 'SLA por vencer', color: 'text-amber-600', borde: 'border-amber-200' },
+            { id: 'retiro', n: retiro && retiro.length, texto: 'Listos para retirar', color: 'text-emerald-700', borde: 'border-emerald-200' },
+            { id: 'presupuestos', n: presupuestos && presupuestos.length, texto: 'Presupuestos sin respuesta', color: 'text-blue-700', borde: 'border-blue-200' },
+            { id: 'stock', n: stock && stock.length, texto: 'Repuestos bajo el mínimo', color: 'text-amber-700', borde: 'border-amber-200' },
+            ...(taller ? [{ id: 'externos', n: externos && externos.envios.length, texto: 'Atrasados en el fabricante', color: 'text-fuchsia-700', borde: 'border-fuchsia-200' }] : []),
         ]);
         const bloques = [];
-        if (retiro.length) bloques.push(tarjeta('Listos para retirar', 'green', retiro.map(filaRetiro), '', 'retiro'));
-        if (sla.length) bloques.push(tarjeta('SLA vencidos o por vencer', 'red', sla.map(filaSla), '', 'sla'));
-        if (presupuestos.length) bloques.push(tarjeta('Presupuestos sin respuesta', 'blue', presupuestos.map(filaPresupuesto), '', 'presupuestos'));
-        if (stock.length) {
+        if (retiro?.length) bloques.push(tarjeta('Listos para retirar', 'green', retiro.map(filaRetiro), '', 'retiro'));
+        if (sla?.length) bloques.push(tarjeta('SLA vencidos o por vencer', 'red', sla.map(filaSla), '', 'sla'));
+        if (presupuestos?.length) bloques.push(tarjeta('Presupuestos sin respuesta', 'blue', presupuestos.map(filaPresupuesto), '', 'presupuestos'));
+        if (stock?.length) {
             const pie = (auth.getUser()?.role || '') === 'administrador' ? `
                 <div class="px-5 py-2.5 border-t text-right"><button type="button" onclick="ui.loadAdminPanel('pedidos')"
                     class="text-xs font-bold text-amber-700 hover:text-amber-900">Armar pedidos a proveedor →</button></div>` : '';
@@ -145,7 +148,11 @@ const Alertas = (() => {
         }
         // "Para hoy" y las tarjetas son dos bloques del panel (se ordenan por separado, ver panel.js)
         const cajaHoy = document.getElementById('parahoy-panel');
-        if (cajaHoy) { cajaHoy.innerHTML = hoy; cajaHoy.classList.remove('hidden'); }
+        if (cajaHoy) {
+            cajaHoy.innerHTML = hoy;
+            if (fallo) components.noCargo(cajaHoy, cargar, I18N.t('No se pudo cargar todo lo de hoy'));
+            cajaHoy.classList.remove('hidden');
+        }
         panel.innerHTML = bloques.join('');
         conectar(panel);
         panel.classList.toggle('hidden', !bloques.length);

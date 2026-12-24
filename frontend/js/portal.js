@@ -31,7 +31,11 @@ const Portal = (() => {
         const cont = document.getElementById('portal-panel');
         if (!cont) return;
         let d;
-        try { d = await api.request('portal/equipos'); } catch { cont.classList.add('hidden'); return; }
+        try { d = await api.request('portal/equipos'); } catch {
+            components.noCargo(cont, cargar, I18N.t('No se pudieron cargar tus equipos'));
+            cont.classList.remove('hidden');
+            return;
+        }
         if (!d.equipos.length) { cont.classList.add('hidden'); return; }
         cont.innerHTML = `
         ${d.pendientes.length ? `

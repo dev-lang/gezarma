@@ -120,7 +120,15 @@ const Tiempo = (() => {
         const cont = document.getElementById('tiempo-panel');
         if (!cont) return;
         let r;
-        try { r = await api.request('tiempo/resumen?dias=30'); } catch { cont.classList.add('hidden'); return; }
+        try { r = await api.request('tiempo/resumen?dias=30'); } catch {
+            if (!cont.children.length || cont.querySelector('[data-sin-dato]')) {   // si ya había datos, quedan
+                cont.innerHTML = `<div data-sin-dato class="bg-white rounded-2xl shadow border border-gray-100 p-5">
+                    <h3 class="font-bold text-gray-700 text-sm uppercase tracking-wide">Horas de trabajo · 30 días</h3></div>`;
+            }
+            components.noCargo(cont.firstElementChild, panel);
+            cont.classList.remove('hidden');
+            return;
+        }
         if (!r.tecnicos.length) { cont.classList.add('hidden'); return; }
         const max = Math.max(...r.tecnicos.map(t => t.minutos), 1);
         cont.innerHTML = `

@@ -200,7 +200,8 @@ const ui = {
 
     async _cargarResumen() {
         document.querySelectorAll('[data-stat]:empty').forEach(el => { el.innerHTML = skeleton.tarjeta(); });
-        try { this.renderStats(await api.request('tickets/stats/resumen')); } catch { return; }
+        try { this.renderStats(await api.request('tickets/stats/resumen')); }
+        catch { this._resumenNoCargo(() => this._cargarResumen()); return; }
         document.querySelectorAll('#panel-bloques [data-stat]').forEach(el => {
             const qs = this._RESUMEN_A_FILTRO[el.dataset.stat];
             if (qs == null || el.dataset.conectada) return;
@@ -212,6 +213,17 @@ const ui = {
             const ir = () => { if (!document.getElementById('panel-bloques')?.classList.contains('panel-editando')) this.abrirTickets({ qs }); };
             el.addEventListener('click', ir);
             el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });
+        });
+    },
+
+    /** Las tarjetas que todavía no tienen número muestran «—» (nunca un 0) y cómo reintentar. */
+    _resumenNoCargo(reintentar) {
+        const ESPERANDO = '.skeleton, [data-sin-dato]';
+        const faltan = [...document.querySelectorAll('[data-stat]')].filter(el => !el.children.length || el.querySelector(ESPERANDO));
+        if (faltan.length) this.renderStats({ total: '—', nuevos: '—', en_proceso: '—', cerrados: '—' });
+        faltan.forEach(el => {
+            el.firstElementChild.dataset.sinDato = '';
+            components.noCargo(el.firstElementChild, reintentar);
         });
     },
 
@@ -307,8 +319,9 @@ const ui = {
                     this.renderStats(todo);
                     this._renderChips(filtrado || todo);
                     if (conFiltros) Filtros.actualizarTotales(total, todo.total);
-                }).catch(() => {});
+                }).catch(() => this._resumenNoCargo(() => this.loadTickets()));
         } catch (err) {
+            this._resumenNoCargo(() => this.loadTickets());
             toast.error('Error al cargar los tickets.');
             console.error(err);
         }
@@ -1273,6 +1286,7 @@ const ui = {
                 this._estadosCache.length ? this._estadosCache : api.getEstadosConfig().catch(() => []),
             ]);
             if (!stats) return;
+            document.querySelectorAll('[data-stat-admin]').forEach(components.siCargo);
             if (!this._estadosCache.length) this._estadosCache = estados;
             const promedio = document.getElementById('avg-repair-time');
             promedio.innerText = stats.cerrados ? `${Number(stats.tiempo_promedio_reparacion_horas).toLocaleString(I18N.locale)}h` : '—';
@@ -1334,7 +1348,10 @@ const ui = {
                 options: { ...opts, cutout: '62%', plugins: { legend: leyenda } },
             });
             }
-        } catch (err) { console.error(err); }
+        } catch (err) {
+            console.error(err);
+            document.querySelectorAll('[data-stat-admin]').forEach(el => components.noCargo(el, () => this.loadAdvancedStats()));
+        }
     },
 
     // ── Helpers ────────────────────────────────────────────────────────────

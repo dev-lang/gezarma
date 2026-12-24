@@ -268,7 +268,15 @@ const Panel = (() => {
     async function accesos() {
         if (!$('accesos')) return;
         let r;
-        try { r = await api.request('users/me/accesos'); } catch { return; }
+        const fallo = $('accesos-fallo');
+        try { r = await api.request('users/me/accesos'); } catch {
+            // Sin esto, «no hay SLA vencidos» y «no se sabe» se veían igual
+            fallo?.classList.remove('hidden');
+            components.noCargo(fallo, accesos, I18N.t('No se pudieron cargar los contadores de los accesos'));
+            return;
+        }
+        fallo?.classList.add('hidden');
+        components.siCargo(fallo);
         const pon = (id, texto, clases) => {
             const el = $(id);
             if (!el) return;

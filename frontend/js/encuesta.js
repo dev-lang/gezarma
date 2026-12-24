@@ -83,7 +83,15 @@ const Encuesta = (() => {
         const cont = document.getElementById('satisfaccion-panel');
         if (!cont) return;
         let r;
-        try { r = await api.request('encuestas/resumen?dias=90'); } catch { cont.classList.add('hidden'); return; }
+        try { r = await api.request('encuestas/resumen?dias=90'); } catch {
+            if (!cont.children.length || cont.querySelector('[data-sin-dato]')) {   // si ya había datos, quedan
+                cont.innerHTML = `<div data-sin-dato class="bg-white rounded-2xl shadow border border-gray-100 p-5">
+                    <h3 class="font-bold text-gray-700 text-sm uppercase tracking-wide">Satisfacción · 90 días</h3></div>`;
+            }
+            components.noCargo(cont.firstElementChild, panel);
+            cont.classList.remove('hidden');
+            return;
+        }
         if (!r.cantidad) { cont.classList.add('hidden'); return; }
         const max = Math.max(...Object.values(r.distribucion), 1);
         cont.innerHTML = `
