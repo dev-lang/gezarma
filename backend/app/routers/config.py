@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from typing import List
 from .. import database, models, schemas, auth, ajustes as ajustes_mod
+from ..services import ingresos
 from ..timeutils import utcnow
 from ..version import VERSION
 
@@ -202,40 +203,21 @@ def update_config_sistema(
 @router.delete("/login-attempts")
 def clear_login_attempts(
     ip: str = None,
+    usuario: str = None,
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
 ):
-    """Clear failed login attempts (optionally for a specific IP)."""
-    q = db.query(models.LoginAttempt).filter(models.LoginAttempt.exitoso == False)
-    if ip:
-        q = q.filter(models.LoginAttempt.ip_address == ip)
-    deleted = q.delete()
-    db.commit()
-    return {"deleted": deleted}
+    """Borra los fallos de ingreso: todos, los de una conexión, los de una cuenta o los de las dos.
+    `usuario` es la `clave` que devuelve la lista (en uno que no existe, un código)."""
+    return {"deleted": ingresos.desbloquear(db, ip, usuario)}
 
 @router.get("/login-attempts/stats")
 def get_login_attempts_stats(
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
 ):
-    """Show IPs with recent failed attempts."""
-    from sqlalchemy import func
-    from datetime import timedelta
-    window = int(
-        (db.query(models.ConfigSistema).filter_by(clave="login_ventana_segundos").first() or type('', (), {'valor': '300'})()).valor
-    )
-    since = utcnow() - timedelta(seconds=window)
-    rows = (
-        db.query(
-            models.LoginAttempt.ip_address,
-            func.count(models.LoginAttempt.id).label("intentos")
-        )
-        .filter(models.LoginAttempt.exitoso == False, models.LoginAttempt.fecha >= since)
-        .group_by(models.LoginAttempt.ip_address)
-        .order_by(func.count(models.LoginAttempt.id).desc())
-        .all()
-    )
-    return [{"ip": r.ip_address, "intentos": r.intentos} for r in rows]
+    """Fallos recientes y quién está bloqueado, con la misma cuenta que usa el ingreso."""
+    return ingresos.listado(db)
 
 
 # ── Ajustes del sistema (documentos, email, SLA, seguimiento) ────────────────

@@ -27,9 +27,9 @@ TALLER = auth.check_role([models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO
 
 
 class ClienteNuevo(BaseModel):
-    nombre:       str
+    nombre:       schemas.Nombre
     telefono:     str = ""
-    email:        str = ""
+    email:        schemas.Email = ""
     tipo_cliente: str = "persona"
 
 
@@ -41,7 +41,7 @@ class FirmaIn(BaseModel):
 class IngresoIn(BaseModel):
     cliente_id:    Optional[int] = None
     cliente_nuevo: Optional[ClienteNuevo] = None
-    ticket:        schemas.TicketCreate
+    ticket:        schemas.TicketAlta
     checklist:     schemas.ChecklistIngreso = schemas.ChecklistIngreso()
     firma:         Optional[FirmaIn] = None
 

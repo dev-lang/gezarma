@@ -270,7 +270,11 @@ const api = {
     getConfigSistema()              { return this.request("config/sistema"); },
     updateConfigSistema(clave, val) { return this.request(`config/sistema/${clave}`, { method: "PUT", body: JSON.stringify({ valor: String(val) }) }); },
     getLoginAttempts()              { return this.request("config/login-attempts/stats"); },
-    clearLoginAttempts(ip)          { return this.request(`config/login-attempts${ip ? "?ip=" + ip : ""}`, { method: "DELETE" }); },
+    /** { ip, usuario }: lo que trae la fila de la lista; sin nada, borra todos. */
+    clearLoginAttempts(deQuien = {}) {
+        const q = new URLSearchParams(Object.entries(deQuien).filter(([, v]) => v));
+        return this.request(`config/login-attempts?${q}`, { method: "DELETE" });
+    },
 
     // ── Budget / Presupuesto ──────────────────────────────────────────────────
     getPresupuesto(ticketId)        { return this.request(`budget/tickets/${ticketId}/presupuesto`); },

@@ -406,7 +406,7 @@ Checklist:
 
 - `SECRET_KEY` propia (o dejar que la app genere una y respaldar `secret_key`), y `ADMIN_PASSWORD` propia (o cambiar la del admin en el primer login: hasta entonces esa cuenta solo puede cambiar la clave).
 - `CORS_ORIGINS` sin definir (o vacía).
-- `FORWARDED_ALLOW_IPS` con la IP desde la que el proxy llega a la app. Así el bloqueo por intentos fallidos de login usa la IP real de cada cliente y no la del proxy (que bloquearía a todos a la vez). Con Docker y el proxy en el mismo host, suele ser el gateway de la red de Docker: `docker network inspect gezarma_default` → `Gateway`.
+- `FORWARDED_ALLOW_IPS` con la IP desde la que el proxy llega a la app. Así los límites de ingreso y del seguimiento público usan la IP real de cada uno y no la del proxy (que frenaría a todos a la vez). Si falta, al primer ingreso queda un aviso en el registro del servidor. Con Docker y el proxy en el mismo host, suele ser el gateway de la red de Docker: `docker network inspect gezarma_default` → `Gateway`.
 - No publicar el puerto 8000 directo a internet si hay proxy: en `docker-compose.yml` se puede usar `"127.0.0.1:8000:8000"`.
 - `PUBLIC_URL` (o *Ajustes → URL pública*) con la dirección real, para que los QR y los links de los mails funcionen desde afuera.
 - Correr **un solo proceso** de la app (sin `--workers` > 1): la revisión de SLA y el límite de intentos del seguimiento público viven en el proceso. Con SQLite, un segundo proceso con la misma base no arranca y lo avisa.

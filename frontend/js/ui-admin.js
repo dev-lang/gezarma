@@ -530,7 +530,7 @@ Object.assign(ui, {
         const clearAllBtn = document.getElementById('clear-all-attempts-btn');
         if (clearAllBtn) clearAllBtn.addEventListener('click', async () => {
             if (!await confirmDialog('¿Limpiar todos los intentos fallidos?', 'Se borra el registro de intentos de ingreso.', 'Limpiar')) return;
-            await api.clearLoginAttempts(null);
+            await api.clearLoginAttempts();
             await this._loadLoginAttempts();
             toast.success('Intentos fallidos borrados.');
         });
@@ -545,23 +545,32 @@ Object.assign(ui, {
                 list.innerHTML = '<p class="text-gray-400 italic">Sin intentos fallidos recientes.</p>';
                 return;
             }
-            list.innerHTML = rows.map(r => `
-                <div class="flex items-center justify-between bg-red-50 border border-red-100 px-4 py-2 rounded-lg">
-                    <div>
-                        <span class="font-mono font-bold text-red-700">${esc(r.ip)}</span>
-                        <span class="ml-3 text-xs text-red-500">${r.intentos} intentos fallidos</span>
+            // Por conexión y usuario; una cuenta o una conexión entera aparecen solo si están bloqueadas
+            const quien = r => {
+                const u = r.usuario ? `<span translate="no">${esc(r.usuario)}</span>` : esc(I18N.t('usuario que no existe'));
+                if (r.tipo === 'cuenta') return `${u} <span class="font-normal text-xs">· ${esc(I18N.t('desde cualquier conexión'))}</span>`;
+                if (r.tipo === 'conexion') return `<span class="font-mono" translate="no">${esc(r.ip)}</span> <span class="font-normal text-xs">· ${esc(I18N.t('con cualquier usuario'))}</span>`;
+                return `${u} <span class="font-mono font-normal text-xs" translate="no">· ${esc(r.ip)}</span>`;
+            };
+            list.innerHTML = rows.map((r, i) => `
+                <div class="flex items-center justify-between gap-3 bg-red-50 border border-red-100 px-4 py-2 rounded-lg">
+                    <div class="min-w-0 break-words">
+                        <span class="font-bold text-red-700">${quien(r)}</span>
+                        <span class="block text-xs text-red-700">${esc(I18N.t('Intentos fallidos: {0}', r.intentos))}${r.bloqueado
+                            ? ` · <strong>${esc(I18N.t('bloqueado {0} min más', Math.ceil(r.restante / 60)))}</strong>` : ''}</span>
                     </div>
-                    <button type="button" data-ip="${esc(r.ip)}"
+                    <button type="button" data-fila="${i}"
                         class="unblock-ip-btn text-xs text-red-400 hover:text-red-600 font-semibold border border-red-200 px-2 py-1 rounded hover:bg-red-100 transition">
-                        Desbloquear
+                        ${esc(I18N.t(r.bloqueado ? 'Desbloquear' : 'Limpiar'))}
                     </button>
                 </div>
             `).join('');
             list.querySelectorAll('.unblock-ip-btn').forEach(btn => {
                 btn.addEventListener('click', async () => {
-                    await api.clearLoginAttempts(btn.dataset.ip);
+                    const { ip, clave, bloqueado } = rows[btn.dataset.fila];
+                    try { await api.clearLoginAttempts({ ip, usuario: clave }); } catch (err) { toast.error(err.message); return; }
                     await this._loadLoginAttempts();
-                    toast.success(`IP ${btn.dataset.ip} desbloqueada.`);
+                    toast.success(I18N.t(bloqueado ? 'Desbloqueado: ya puede probar de nuevo.' : 'Intentos fallidos borrados.'));
                 });
             });
         } catch(e) { list.innerHTML = '<p class="text-red-400 italic">Error cargando datos.</p>'; }

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, aliased
 from typing import List
 
 from .. import database, models, schemas, auth
-from ..timeutils import utcnow, to_utc_naive, iso_utc, utc_to_local
+from ..timeutils import now_local, utcnow, to_utc_naive, iso_utc, utc_to_local
 from ..services import avisos, email, filtros, reportes, stock_service
 from ..services import estados as estados_service, sla as sla_service
 from ..services import retiro as retiro_service
@@ -49,14 +49,22 @@ def _exigir_serie(serie: str | None) -> None:
         raise HTTPException(status_code=400, detail="Falta el N° de serie del equipo")
 
 # ── Create ────────────────────────────────────────────────────────────────────
+MAX_POR_DIA = 50      # tickets que puede cargar un cliente en un día
+
+
 @router.post("/", response_model=schemas.Ticket)
 def create_ticket(
-    ticket: schemas.TicketCreate,
+    ticket: schemas.TicketAlta,
     request: Request,
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.get_current_user)
 ):
     _exigir_serie(ticket.numero_serie)
+    if current_user.rol == models.UserRole.CLIENTE:
+        desde = to_utc_naive(now_local().replace(hour=0, minute=0, second=0, microsecond=0))
+        T = models.Ticket
+        if db.query(T.id).filter(T.usuario_id == current_user.id, T.fecha_creacion >= desde).limit(MAX_POR_DIA).count() >= MAX_POR_DIA:
+            raise HTTPException(status_code=429, detail=f"Llegaste al máximo de {MAX_POR_DIA} tickets por día. Si necesitás cargar más, comunicate con el taller.")
     ip = request.client.host if request.client else None
     created = process_ticket_creation(db, ticket, current_user, ip_address=ip)
     return schemas.Ticket.for_viewer(created, current_user)
@@ -348,6 +356,10 @@ def edit_ticket_fields(
     data = fields.model_dump(exclude_unset=True)
     if "numero_serie" in data and (data["numero_serie"] or "").strip() != (ticket.numero_serie or "").strip():
         _exigir_serie(data["numero_serie"])      # solo si se la cambia: un ticket viejo sin serie edita lo demás
+    for campo, tope, que in (("descripcion", schemas.MAX_TEXTO, "La descripción"), ("numero_serie", schemas.MAX_SERIE, "El N° de serie")):
+        nuevo = data.get(campo) or ""
+        if len(nuevo) > tope and nuevo != getattr(ticket, campo):     # la que ya estaba, aunque sea más larga, pasa
+            raise HTTPException(status_code=400, detail=f"{que} puede tener hasta {tope} caracteres")
     changed_labels = []
     if "fecha_compra" in data:
         compra = validar_fecha_compra(data.pop("fecha_compra"))

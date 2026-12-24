@@ -296,6 +296,7 @@
  "Les enviamos el pedido N° {0} ({1} unidades). Va adjunto en PDF y en CSV.": "Les enviamos el pedido N.º {0} ({1} unidades). Va adjunto en PDF y en CSV.",
  "Listo, ya lo copié": "Listo, ya lo he copiado",
  "Llegaste al límite de archivos de tu cuenta (50 MB). Si necesitás mandar más, consultá al taller.": "Has llegado al límite de archivos de tu cuenta (50 MB). Si necesitas enviar más, consulta al taller.",
+ "Llegaste al máximo de {0} tickets por día. Si necesitás cargar más, comunicate con el taller.": "Has llegado al máximo de {0} tickets por día. Si necesitas cargar más, ponte en contacto con el taller.",
  "Llegaste al máximo de {0} vistas: borrá alguna que no uses.": "Has llegado al máximo de {0} vistas: borra alguna que no uses.",
  "Lo básico para cualquier taller; lo demás lo cargás vos.": "Lo básico para cualquier taller; lo demás lo cargas tú.",
  "Lo despachamos por {0}": "Lo hemos enviado por {0}",

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer, field_validator
 from typing import Annotated, Optional, List, Dict
 from datetime import date, datetime
 
@@ -8,6 +8,23 @@ from .timeutils import iso_utc
 # navegador lo muestre en la hora local del usuario. (fecha_compra NO usa este
 # tipo: es una fecha de calendario.)
 UTCDateTime = Annotated[datetime, PlainSerializer(iso_utc, return_type=str, when_used="json")]
+
+# Largos máximos al escribir. No van en los esquemas de lectura (ni en TicketCreate, que usa
+# clonar): un texto viejo más largo se tiene que seguir abriendo.
+MAX_TEXTO, MAX_SERIE = 5000, 80
+
+
+def _hasta(largo: int, que: str):
+    def controlar(v):
+        if v is not None and len(v) > largo:
+            raise ValueError(f"{que} puede tener hasta {largo} caracteres")
+        return v
+    return AfterValidator(controlar)
+
+
+UsuarioNuevo = Annotated[str, _hasta(150, "El usuario")]
+Email = Annotated[str, _hasta(254, "El email")]
+Nombre = Annotated[str, _hasta(120, "El nombre")]
 
 # ── Tags ─────────────────────────────────────────────────────────────────────
 class TagBase(BaseModel):
@@ -30,6 +47,9 @@ class UserBase(BaseModel):
     tipo_cliente: str = "persona"
 
 class UserCreate(UserBase):
+    username: UsuarioNuevo
+    nombre:   Nombre
+    email:    Email
     password: str
     idioma:   Optional[str] = None
     # Solo lo usa un administrador: la clave es temporal y se cambia en el primer ingreso
@@ -44,8 +64,8 @@ class UserCreate(UserBase):
         return v
 
 class UserUpdate(BaseModel):
-    nombre:       Optional[str] = None
-    email:        Optional[str] = None
+    nombre:       Optional[Nombre] = None
+    email:        Optional[Email] = None
     rol:          Optional[str] = None
     activo:       Optional[bool] = None
     tipo_cliente: Optional[str] = None
@@ -53,8 +73,8 @@ class UserUpdate(BaseModel):
 
 class UserUpdateProfile(BaseModel):
     """For editing own profile or admin editing a user's profile fields."""
-    nombre:   Optional[str] = None
-    email:    Optional[str] = None
+    nombre:   Optional[Nombre] = None
+    email:    Optional[Email] = None
     telefono: Optional[str] = None
 
 class User(UserBase):
@@ -224,6 +244,12 @@ class TicketBase(BaseModel):
 class TicketCreate(TicketBase):
     pass
 
+class TicketAlta(TicketCreate):
+    """Lo que se carga a mano (el alta y el mostrador)."""
+    producto:     Annotated[Optional[str], _hasta(200, "El producto")] = None
+    numero_serie: Annotated[str, _hasta(MAX_SERIE, "El N° de serie")]
+    descripcion:  Annotated[str, _hasta(MAX_TEXTO, "La descripción")]
+
 class RepuestoDevuelto(BaseModel):
     part_id:  int
     cantidad: int = Field(..., ge=0)
@@ -390,7 +416,7 @@ class CommentBase(BaseModel):
     is_internal: bool = False
 
 class CommentCreate(CommentBase):
-    pass
+    comentario: Annotated[str, _hasta(MAX_TEXTO, "El comentario")]
 
 class Comment(CommentBase):
     id:             int

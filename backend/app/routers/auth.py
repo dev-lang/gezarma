@@ -4,10 +4,9 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from datetime import timedelta, datetime, timezone
 from typing import Optional
 from .. import database, models, schemas, idiomas, auth as auth_module
-from ..timeutils import utcnow
+from ..services import ingresos
 
 router = APIRouter(tags=["auth"])
 
@@ -22,57 +21,6 @@ def email_en_uso(db: Session, email: str, excepto_id: int = None) -> bool:
     if excepto_id is not None:
         q = q.filter(models.Usuario.id != excepto_id)
     return q.first() is not None
-
-
-def _get_config(db: Session, clave: str, default: str) -> str:
-    row = db.query(models.ConfigSistema).filter_by(clave=clave).first()
-    return row.valor if row else default
-
-def _check_rate_limit(db: Session, ip: str):
-    """Raise 429 if the IP is blocked. Returns (attempts, window_seconds)."""
-    max_attempts = int(_get_config(db, "login_max_intentos", "5"))
-    window_secs  = int(_get_config(db, "login_ventana_segundos", "300"))  # 5 min default
-    lockout_secs = int(_get_config(db, "login_bloqueo_segundos", "600"))  # 10 min default
-
-    since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=window_secs)
-    recent_fails = (
-        db.query(models.LoginAttempt)
-        .filter(
-            models.LoginAttempt.ip_address == ip,
-            models.LoginAttempt.exitoso == False,
-            models.LoginAttempt.fecha >= since,
-        )
-        .order_by(models.LoginAttempt.fecha.desc())
-        .all()
-    )
-
-    if len(recent_fails) >= max_attempts:
-        # Check if still in lockout window from the latest attempt
-        last_fail_time = recent_fails[0].fecha
-        elapsed = (utcnow() - last_fail_time).total_seconds()
-        if elapsed < lockout_secs:
-            remaining = int(lockout_secs - elapsed)
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Demasiados intentos fallidos. Intentá de nuevo en {remaining} segundos.",
-                headers={"Retry-After": str(remaining)},
-            )
-
-    return len(recent_fails)
-
-def _check_cuenta(db: Session, username: str):
-    """Límite por cuenta (además del de IP): frena el probar claves desde muchas IPs.
-    Umbral más alto que el de IP para que bloquear a otro (p. ej. al admin) no sea fácil."""
-    max_attempts = int(_get_config(db, "login_max_intentos", "5")) * 3
-    window_secs  = int(_get_config(db, "login_ventana_segundos", "300"))
-    since = utcnow() - timedelta(seconds=window_secs)
-    fallos = (db.query(models.LoginAttempt)
-              .filter(models.LoginAttempt.username == username, models.LoginAttempt.exitoso == False,  # noqa: E712
-                      models.LoginAttempt.fecha >= since).count())
-    if fallos >= max_attempts:
-        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                            detail="Demasiados intentos fallidos para esta cuenta. Probá de nuevo en unos minutos.",
-                            headers={"Retry-After": str(window_secs)})
 
 
 # Altas públicas por IP (en memoria, por proceso): frena la creación masiva de cuentas
@@ -112,12 +60,6 @@ def reiniciar_limites() -> None:   # para tests
         _proxima_limpieza = 0.0
 
 
-def _record_attempt(db: Session, ip: str, username: str, success: bool):
-    attempt = models.LoginAttempt(ip_address=ip, username=username, exitoso=success)
-    db.add(attempt)
-    db.commit()
-
-
 # ── Login ──────────────────────────────────────────────────────────────────────
 
 @router.post("/login")
@@ -128,13 +70,13 @@ def login(
 ):
     ip = request.client.host if request.client else "unknown"
 
-    # Rate-limit check before touching credentials
-    _check_rate_limit(db, ip)
-    _check_cuenta(db, form_data.username)
+    ingresos.revisar_proxy(request)
+    clave = ingresos.clave_de(db, form_data.username)
+    ingresos.controlar(db, ip, clave)          # antes de mirar la clave
 
     user = db.query(models.Usuario).filter(models.Usuario.username == form_data.username).first()
-    if not user or not auth_module.verify_password(form_data.password, user.password_hash):
-        _record_attempt(db, ip, form_data.username, success=False)
+    if not ingresos.clave_correcta(user, form_data.password):
+        ingresos.anotar(db, ip, clave, exitoso=False)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario o contraseña incorrectos",
@@ -145,8 +87,7 @@ def login(
             detail="Cuenta deshabilitada. Contactá al administrador.",
         )
 
-    # Success — record and clear fail streak is implicit (window-based)
-    _record_attempt(db, ip, form_data.username, success=True)
+    ingresos.anotar(db, ip, clave, exitoso=True)
 
     token = auth_module.token_para(user)
     return {
