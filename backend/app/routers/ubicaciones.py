@@ -119,9 +119,7 @@ def pendientes(dias: int = Query(None, ge=1, le=365), db: Session = Depends(data
     (ajuste ubicacion_dias_quieto) y repuestos sin ubicación."""
     from ..services import estados
     dias = dias or int(ajustes.get(db, "ubicacion_dias_quieto"))
-    finales = {e.valor for e in db.query(models.TicketStatusConfig).filter_by(es_final=True).all()} or \
-              {models.TicketStatus.CERRADO.value, models.TicketStatus.CANCELADO.value}
-    finales |= {models.TicketStatus.ENVIADO.value}
+    finales = estados.finales(db) | {models.TicketStatus.ENVIADO.value}
     mapa, ahora = U.todas(db), utcnow()
     T, R = models.Ticket, models.Repuesto
     abiertos = db.query(T).options(joinedload(T.cliente)).filter(T.estado.notin_(finales))

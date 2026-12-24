@@ -8,7 +8,7 @@ avisa al técnico que lo reparó (y a los administradores).
 """
 from datetime import timedelta
 
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import ajustes, models
@@ -20,6 +20,7 @@ PRIORIDADES_ALTAS = {"Alta", "Urgente"}
 
 def reparacion_anterior(db: Session, t: models.Ticket):
     """La última reparación terminada de ese N° de serie dentro del plazo, o None."""
+    from . import estados
     dias = ajustes.get(db, "garantia_reparacion_dias")
     serie = (t.numero_serie or "").strip().upper()
     if not dias or not serie:
@@ -32,8 +33,7 @@ def reparacion_anterior(db: Session, t: models.Ticket):
             .filter(models.Ticket.id != t.id,
                     models.Ticket.usuario_id == t.usuario_id,
                     func.upper(func.trim(models.Ticket.numero_serie)) == serie,
-                    or_(models.Ticket.estado == models.TicketStatus.CERRADO.value,
-                        models.Ticket.estado == models.TicketStatus.ENVIADO.value),
+                    models.Ticket.estado.in_(estados.terminados(db)),
                     entregado.isnot(None), entregado >= desde)
             .order_by(entregado.desc()).first())
 

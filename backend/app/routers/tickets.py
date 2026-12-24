@@ -8,7 +8,7 @@ from typing import List
 
 from .. import database, models, schemas, auth
 from ..timeutils import utcnow, to_utc_naive, iso_utc, utc_to_local
-from ..services import email, filtros, reportes
+from ..services import avisos, email, filtros, reportes
 from ..services import estados as estados_service, sla as sla_service
 from ..services import retiro as retiro_service
 from ._tickets_comun import con_relaciones, ticket_o_404
@@ -133,8 +133,7 @@ def resumen(
     T = models.Ticket
     q = filtros.aplicar(db.query(T.estado, func.count(T.id)), db, f.sin("estado"), current_user)
     por_estado = dict(q.group_by(T.estado).all())
-    finales = {e.valor for e in db.query(models.TicketStatusConfig).filter_by(es_final=True).all()} \
-              or {models.TicketStatus.CERRADO.value, models.TicketStatus.CANCELADO.value}
+    finales = estados_service.finales(db)
     nuevo = models.TicketStatus.NUEVO.value
     total = sum(por_estado.values())
     return {
@@ -434,7 +433,7 @@ def assign_technician(
         log_event(db, ticket_id, current_user.id,
                   models.EventoHistorial.TECNICO_ASIGNADO,
                   detalle=f"Técnico asignado: {tech_nombre}")
-        # Notify the newly assigned technician directly
+        # A cada uno una sola vez: al técnico nuevo, al que lo deja y al dueño del ticket
         if assignment.tecnico_id and assignment.tecnico_id != current_user.id:
             db.add(models.Notificacion(
                 usuario_id=assignment.tecnico_id,
@@ -444,15 +443,19 @@ def assign_technician(
                 mensaje=f"{current_user.nombre} te asignó el ticket {ticket.numero_rma} ({ticket.producto})",
                 origen_usuario_id=current_user.id,
             ))
-        # Notify the ticket owner
-        notify_ticket_actors(
-            db, ticket,
-            tipo=models.TipoNotificacion.ASIGNACION,
-            titulo=f"Técnico asignado: {ticket.numero_rma}",
-            mensaje=f"Técnico asignado: {tech_nombre}",
-            origen_usuario_id=current_user.id,
-            extra_recipient_ids=[assignment.tecnico_id],
-        )
+        previo = db.get(models.Usuario, ant) if ant else None
+        if previo and previo.activo and previo.id != current_user.id:
+            corriendo = db.query(models.TiempoTrabajo).filter_by(usuario_id=previo.id, ticket_id=ticket.id, fin=None).first()
+            avisos.notificar(
+                db, [previo], models.TipoNotificacion.ASIGNACION, f"Ya no tenés asignado el {ticket.numero_rma}",
+                (f"{current_user.nombre} se lo pasó a {tech_nombre}." if assignment.tecnico_id
+                 else f"{current_user.nombre} lo dejó sin técnico.")
+                + (" Tenés el cronómetro andando en ese ticket: pausalo." if corriendo else ""),
+                ticket_id=ticket.id, origen_usuario_id=current_user.id)
+        if ticket.cliente and ticket.usuario_id not in (current_user.id, assignment.tecnico_id):
+            avisos.notificar(db, [ticket.cliente], models.TipoNotificacion.ASIGNACION,
+                             f"Técnico asignado: {ticket.numero_rma}", f"Técnico asignado: {tech_nombre}",
+                             ticket_id=ticket.id, origen_usuario_id=current_user.id)
         if assignment.tecnico_id and assignment.tecnico_id != current_user.id:
             email.tecnico_asignado(db, ticket, assignment.tecnico_id, current_user.nombre)
     db.commit()

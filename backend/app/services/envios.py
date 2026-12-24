@@ -61,7 +61,7 @@ def enviar(db: Session, t: models.Ticket, usuario: models.Usuario, datos: dict) 
     guia = f", guía {e.guia}" if e.guia else ""
     log_event(db, t.id, usuario.id, models.EventoHistorial.ENVIO_EXTERNO,
               detalle=f"Enviado a {destino}{caso}: {e.contenido}{guia}")
-    estados.cambiar(db, t, ESTADO_ENVIADO, usuario, detalle=f"Estado: {t.estado} → {ESTADO_ENVIADO} (enviado a {destino})")
+    estados.cambiar(db, t, ESTADO_ENVIADO, usuario, detalle=f"Estado: {t.estado} → {ESTADO_ENVIADO} (enviado a {destino})", automatico=True)
     ubicaciones.mover_ticket(db, t, ubicaciones.externa(db).id, usuario, motivo="envio", permitir_externa=True)
     return e
 
@@ -114,7 +114,7 @@ def recibir(db: Session, e: models.EnvioExterno, usuario: models.Usuario, datos:
                   detalle=f"Número de serie: {t.numero_serie} → {e.serie_nueva} (reemplazo del fabricante)",
                   campo="numero_serie", val_ant=t.numero_serie, val_nuevo=e.serie_nueva)
         t.numero_serie = e.serie_nueva
-    estados.cambiar(db, t, ESTADO_VUELTA, usuario, detalle=f"Estado: {t.estado} → {ESTADO_VUELTA} (volvió de {e.destino})")
+    estados.cambiar(db, t, ESTADO_VUELTA, usuario, detalle=f"Estado: {t.estado} → {ESTADO_VUELTA} (volvió de {e.destino})", automatico=True)
     ubicaciones.mover_ticket(db, t, datos.get("ubicacion_id") or None, usuario, motivo="regreso", permitir_externa=True)
     return e
 

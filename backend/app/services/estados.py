@@ -40,9 +40,22 @@ def finales(db: Session) -> set:
     return marcados | {models.TicketStatus.CERRADO.value, models.TicketStatus.CANCELADO.value}
 
 
-def cambiar(db: Session, ticket: models.Ticket, estado: str, usuario: models.Usuario, detalle: str = None) -> bool:
-    """Devuelve False si ya estaba en ese estado (no deja historial ni avisa). No hace commit."""
-    cfg = validar(db, estado)
+def terminados(db: Session) -> set:
+    """Los estados en los que el trabajo se hizo y el equipo ya no está para reparar: los
+    finales menos Cancelado, más Enviado al cliente. Para la garantía de la reparación."""
+    return (finales(db) - {models.TicketStatus.CANCELADO.value}) | {models.TicketStatus.ENVIADO.value}
+
+
+def cambiar(db: Session, ticket: models.Ticket, estado: str, usuario: models.Usuario, detalle: str = None,
+            automatico: bool = False) -> bool:
+    """Devuelve False si ya estaba en ese estado (no deja historial ni avisa). No hace commit.
+
+    automatico: el cambio lo hace el sistema (envío al fabricante y su vuelta). Vale aunque el
+    estado esté desactivado: en una base vieja puede haber quedado así, y el equipo volvió igual."""
+    if automatico:
+        cfg = db.query(models.TicketStatusConfig).filter_by(valor=estado).first()
+    else:
+        cfg = validar(db, estado)
     if ticket.estado == estado:
         return False
     estado_ant = ticket.estado

@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session
 
 from .. import ajustes, models
 from ..timeutils import now_local, to_utc_naive, utcnow
+from . import estados
 
 ARCHIVO_RAPIDOS = Path(__file__).resolve().parent.parent / "datos" / "filtros_rapidos.json"
 INGRESOS = ("hoy", "7d", "30d", "mes")
@@ -180,11 +181,6 @@ def parecido(columna, texto: str):
     return columna.ilike(f"%{t}%", escape="\\")
 
 
-def estados_finales(db: Session) -> set:
-    finales = {e.valor for e in db.query(models.TicketStatusConfig).filter_by(es_final=True).all()}
-    return finales | {models.TicketStatus.CERRADO.value, models.TicketStatus.CANCELADO.value}
-
-
 def _inicio_local(d: date) -> datetime:
     """Medianoche local de ese día, en UTC (como se guarda en la base)."""
     return to_utc_naive(datetime.combine(d, time.min))
@@ -199,7 +195,7 @@ class _Contexto:
     @property
     def abierto(self):
         if self._finales is None:
-            self._finales = estados_finales(self.db)
+            self._finales = estados.finales(self.db)
         return models.Ticket.estado.notin_(self._finales)
 
 
@@ -251,7 +247,7 @@ def _c_en_proceso(cx, d):
 def _c_cerrado(cx, d):
     """Terminados, sin los cancelados (la tarjeta «Cerrados» del panel)."""
     if cx._finales is None:
-        cx._finales = estados_finales(cx.db)
+        cx._finales = estados.finales(cx.db)
     return models.Ticket.estado.in_(cx._finales - {models.TicketStatus.CANCELADO.value})
 
 

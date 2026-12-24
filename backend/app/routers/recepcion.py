@@ -17,7 +17,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .. import auth, database, models, schemas
-from ..services import recepcion
+from ..services import estados, recepcion
 from ..services.ticket_service import log_event, process_ticket_creation
 
 router = APIRouter(tags=["recepcion"])
@@ -113,7 +113,7 @@ def tickets_de_la_serie(numero: str = Query(..., min_length=1, max_length=60), d
     """Tickets con ese N° de serie (sin distinguir mayúsculas ni espacios), del más nuevo
     al más viejo: para avisar en el mostrador si el equipo ya está en el taller."""
     serie = numero.strip().upper()
-    finales = {e.valor for e in db.query(models.TicketStatusConfig).filter_by(es_final=True).all()}
+    finales = estados.finales(db)
     T = models.Ticket
     filas = (db.query(T).filter(func.upper(func.trim(T.numero_serie)) == serie)
              .order_by(T.fecha_creacion.desc()).limit(5).all())

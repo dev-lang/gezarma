@@ -110,6 +110,14 @@ def update_estado(sid: int, s: schemas.StatusConfigCreate,
             raise HTTPException(400, "Ya existe un estado con ese valor")
     if obj.valor in ESTADOS_DEL_SISTEMA and s.es_final != obj.es_final:
         raise HTTPException(400, "No se puede cambiar si un estado del sistema es final")
+    if obj.activo and not s.activo:
+        S = models.TicketStatus
+        if obj.valor in (S.SERVICIO_EXTERNO, S.RECIBIDO):
+            raise HTTPException(400, "No se puede desactivar: lo usa el envío al fabricante y su vuelta.")
+        if obj.valor in (S.CERRADO, S.CANCELADO):
+            raise HTTPException(400, "No se puede desactivar: es uno de los estados con los que se termina un ticket.")
+        if obj.valor == ajustes_mod.get(db, "retiro_estado"):
+            raise HTTPException(400, "No se puede desactivar: es el estado en el que el equipo queda listo para retirar (se elige en Ajustes).")
     for k, v in s.model_dump().items():
         setattr(obj, k, v)
     db.commit(); db.refresh(obj)
@@ -242,6 +250,10 @@ def guardar_ajustes(
     for clave, valor in body.items():
         if clave not in ajustes_mod.DEFS:
             errores[clave] = "Ajuste desconocido"
+            continue
+        if clave == "retiro_estado" and valor != ajustes_mod.get(db, clave) and \
+                db.query(models.TicketStatusConfig).filter_by(valor=valor, activo=False).first():
+            errores[clave] = "Ese estado está desactivado: activalo primero en Administración → Estados."
             continue
         try:
             ajustes_mod.set(db, clave, valor)
