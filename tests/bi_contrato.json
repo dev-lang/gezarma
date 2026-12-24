@@ -1,0 +1,199 @@
+{
+ "proveedores": {
+  "clave": "id",
+  "columnas": {
+   "id": "int",
+   "nombre": "str",
+   "razon_social": "str",
+   "cuit": "str",
+   "condicion_pago": "str",
+   "demora_pactada_dias": "int",
+   "activo": "bool",
+   "fecha_creacion": "dt"
+  },
+  "datos_de_clientes": []
+ },
+ "repuestos": {
+  "clave": "id",
+  "columnas": {
+   "id": "int",
+   "codigo": "str",
+   "nombre": "str",
+   "categoria": "str",
+   "proveedor_id": "int",
+   "proveedor": "str",
+   "precio": "dec",
+   "stock": "int",
+   "stock_minimo": "int"
+  },
+  "datos_de_clientes": []
+ },
+ "pedidos": {
+  "clave": "id",
+  "columnas": {
+   "id": "int",
+   "proveedor_id": "int",
+   "proveedor": "str",
+   "estado": "str",
+   "fecha_creacion": "dt",
+   "fecha_envio": "dt",
+   "fecha_recepcion": "dt",
+   "factura_numero": "str",
+   "factura_fecha": "dt",
+   "demora_real_dias": "dec"
+  },
+  "datos_de_clientes": []
+ },
+ "pedido_items": {
+  "clave": "id",
+  "columnas": {
+   "id": "int",
+   "pedido_id": "int",
+   "proveedor_id": "int",
+   "proveedor": "str",
+   "repuesto_id": "int",
+   "repuesto": "str",
+   "estado_pedido": "str",
+   "cantidad": "int",
+   "recibido": "int",
+   "precio_pedido": "dec",
+   "precio_real": "dec",
+   "importe_recibido": "dec",
+   "fecha_pedido": "dt",
+   "fecha_envio": "dt",
+   "fecha_recepcion": "dt",
+   "importe_recibido_usd": "dec"
+  },
+  "datos_de_clientes": []
+ },
+ "movimientos_stock": {
+  "clave": "id",
+  "columnas": {
+   "id": "int",
+   "fecha": "dt",
+   "repuesto_id": "int",
+   "repuesto": "str",
+   "tipo": "str",
+   "cantidad": "int",
+   "costo_unitario": "dec",
+   "importe": "dec",
+   "ticket_id": "int",
+   "pedido_id": "int",
+   "anulado": "bool",
+   "importe_usd": "dec"
+  },
+  "datos_de_clientes": []
+ },
+ "stock_diario": {
+  "clave": "id",
+  "columnas": {
+   "id": "int",
+   "fecha": "date",
+   "repuesto_id": "int",
+   "repuesto": "str",
+   "proveedor_id": "int",
+   "stock": "int",
+   "costo_unitario": "dec",
+   "valor": "dec",
+   "valor_usd": "dec"
+  },
+  "datos_de_clientes": []
+ },
+ "presupuesto_items": {
+  "clave": "id",
+  "columnas": {
+   "id": "int",
+   "ticket_id": "int",
+   "rma": "str",
+   "estado_presupuesto": "str",
+   "fecha_presupuesto": "dt",
+   "fecha_respuesta": "dt",
+   "descripcion": "str",
+   "repuesto_id": "int",
+   "cantidad": "int",
+   "costo_unitario": "dec",
+   "precio_unitario": "dec",
+   "costo": "dec",
+   "precio": "dec",
+   "margen": "dec",
+   "producto_id": "int",
+   "categoria": "str",
+   "en_garantia": "bool",
+   "precio_usd": "dec",
+   "costo_usd": "dec",
+   "margen_usd": "dec"
+  },
+  "datos_de_clientes": []
+ },
+ "mano_obra": {
+  "clave": "id",
+  "columnas": {
+   "id": "int",
+   "ticket_id": "int",
+   "tecnico_id": "int",
+   "tecnico": "str",
+   "categoria": "str",
+   "inicio": "dt",
+   "fin": "dt",
+   "tarifa_hora": "dec",
+   "manual": "bool",
+   "minutos": "dec",
+   "costo": "dec",
+   "costo_usd": "dec"
+  },
+  "datos_de_clientes": []
+ },
+ "tickets": {
+  "clave": "id",
+  "columnas": {
+   "id": "int",
+   "rma": "str",
+   "estado": "str",
+   "prioridad": "str",
+   "producto_id": "int",
+   "producto": "str",
+   "marca": "str",
+   "modelo": "str",
+   "categoria": "str",
+   "en_garantia": "bool",
+   "tecnico_id": "int",
+   "tecnico": "str",
+   "cliente_id": "int",
+   "tipo_cliente": "str",
+   "cliente": "str",
+   "cliente_email": "str",
+   "cliente_telefono": "str",
+   "fecha_ingreso": "dt",
+   "fecha_listo": "dt",
+   "fecha_cierre": "dt",
+   "vence_sla": "dt",
+   "reingreso_de": "int",
+   "reingreso_en_garantia": "bool"
+  },
+  "datos_de_clientes": ["cliente", "cliente_email", "cliente_telefono"]
+ },
+ "historial_estados": {
+  "clave": "id",
+  "columnas": {
+   "id": "int",
+   "ticket_id": "int",
+   "rma": "str",
+   "estado_anterior": "str",
+   "estado": "str",
+   "desde": "dt",
+   "hasta": "dt",
+   "usuario_id": "int",
+   "horas": "dec"
+  },
+  "datos_de_clientes": []
+ },
+ "cotizaciones": {
+  "clave": "fecha",
+  "columnas": {
+   "fecha": "date",
+   "valor": "dec",
+   "dia_habil_con_dato": "bool"
+  },
+  "datos_de_clientes": []
+ }
+}

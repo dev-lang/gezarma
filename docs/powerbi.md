@@ -114,7 +114,22 @@ Power BI puede pedir solo un rango de fechas. Con los parámetros `RangeStart` y
 `>= RangeStart` y `< RangeEnd`: el feed recibe un `$filter` con esas fechas y
 devuelve solo ese tramo.
 
-## 6. Si algo falla
+## 6. Qué promete el feed
+
+- Las tablas y las columnas de hoy **no se renombran, no se sacan ni cambian de
+  tipo**: un informe armado sigue andando después de actualizar GEZARMA. Una prueba
+  automática lo controla (`tests/bi_contrato.json`).
+- Se pueden sumar tablas y columnas. Un significado nuevo va en una columna nueva.
+- A veces se corrige **cómo se calcula** una columna, y el número de un informe
+  puede cambiar. Queda anotado acá abajo.
+
+### Cambios del feed
+
+| Desde | Tabla | Qué cambió |
+|---|---|---|
+| diciembre de 2026 | — | Primera versión con contrato. Sin cambios. |
+
+## 7. Si algo falla
 
 - **Pide usuario y contraseña una y otra vez**: el token está mal copiado o fue
   revocado. En *Archivo → Opciones → Configuración de origen de datos* borrá los

@@ -12,6 +12,14 @@ Las tablas son planas (nombres en vez de IDs sueltos), con fechas en UTC y
 montos tal como se cargan (con o sin IVA según Ajustes) y además en dólares con
 la cotización de su fecha. Los datos personales de los clientes solo salen si el
 token lo permite.
+
+El contrato (tests/bi_contrato.json, docs/powerbi.md → «Cambios del feed»): hay
+informes armados sobre estos nombres y tipos.
+- Una columna no se renombra, no se saca ni cambia de tipo. Un significado nuevo va
+  en una columna nueva.
+- Si los cobros entran al feed, van en una tabla «cobros»: como columnas de
+  presupuesto_items se sumarían repetidos.
+- Una columna que se puede calcular con las que hay no se agrega.
 """
 import re
 from dataclasses import dataclass, field
