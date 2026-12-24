@@ -5,7 +5,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 from .. import database, models, schemas, auth
-from ..services import stock_service, ubicaciones
+from ..services import catalogo, stock_service, ubicaciones
 
 router = APIRouter(prefix="/parts", tags=["parts"])
 
@@ -58,6 +58,7 @@ def create_part(
     datos = part.model_dump()
     ubic = datos.pop("ubicacion_id", None)
     _proveedor_elegido(db, datos)
+    datos["categoria"] = catalogo.categoria(db, models.Repuesto, datos.get("categoria"))
     db_part = models.Repuesto(**datos)
     db.add(db_part)
     db.flush()
@@ -100,6 +101,8 @@ def update_part(
     nuevo_stock = datos.pop("stock", None)
     if "stock" not in part.model_fields_set:         # ídem el stock: quien edita el precio no lo pisa
         nuevo_stock = None
+    if datos.get("categoria"):
+        datos["categoria"] = catalogo.categoria(db, models.Repuesto, datos["categoria"], db_part)
     for key, value in datos.items():
         setattr(db_part, key, value)
     # Un cambio de stock a mano queda como movimiento de ajuste (si no, el

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .. import ajustes, models
 from ..timeutils import utcnow
-from . import estados
+from . import catalogo, estados
 
 DIAS_PANEL = 90
 S = models.TicketStatus
@@ -45,3 +45,24 @@ def carga_por_tecnico(db: Session, finales: set = None) -> dict:
         else:
             out[g] += n
     return out
+
+
+def fallas_por_producto(db: Session, dias: int = DIAS_PANEL) -> list:
+    """[(nombre, cantidad)] de lo ingresado en los últimos `dias`. Con producto elegido se cuenta por
+    producto y con su nombre de hoy: cambiarle la categoría o corregirle el modelo no parte la barra.
+    Los escritos a mano van por texto, aparte."""
+    T, P = models.Ticket, models.Producto
+    filas = (db.query(T.producto_id, P.marca, P.modelo, T.producto, func.count(T.id))
+             .outerjoin(P, P.id == T.producto_id)
+             .filter(T.fecha_creacion >= utcnow() - timedelta(days=dias))
+             .group_by(T.producto_id, P.marca, P.modelo, T.producto)
+             .order_by(func.count(T.id).desc(), T.producto).all())
+    elegidos, a_mano = {}, {}
+    for pid, marca, modelo, texto, n in filas:
+        if pid is not None:
+            nombre = f"{marca or ''} {modelo or ''}".strip()
+            elegidos[nombre] = elegidos.get(nombre, 0) + n
+        else:
+            previo = a_mano.setdefault(catalogo.clave(texto), [texto, 0])     # la forma más usada es la primera
+            previo[1] += n
+    return [*elegidos.items(), *((f"{t} (escrito a mano)" if t in elegidos else t, n) for t, n in a_mano.values())]

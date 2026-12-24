@@ -1230,7 +1230,7 @@ const ui = {
             }
             if (!Object.keys(stats.fallas_por_producto).length) vacio('chart-products', 'Sin fallas registradas');
             else {
-            const productos = Object.keys(stats.fallas_por_producto).map(l => l === 'Otros' || l === 'Sin producto' ? I18N.tr(l) : l);
+            const productos = Object.keys(stats.fallas_por_producto).map(l => l === 'Otros' || l === 'Sin producto' || l.endsWith(' (escrito a mano)') ? I18N.tr(l) : l);
             enTexto('chart-products', productos, Object.values(stats.fallas_por_producto));
             window.myChart2 = new Chart(document.getElementById('chart-products').getContext('2d'), {
                 type: 'bar',

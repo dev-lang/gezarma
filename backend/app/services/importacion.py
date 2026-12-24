@@ -21,7 +21,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .. import models
-from . import stock_service
+from . import catalogo, stock_service
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_FILAS = 5000
@@ -169,10 +169,6 @@ def _valor(campo: str, texto: str):
 
 
 # ── Análisis ─────────────────────────────────────────────────────────────────
-def _clave_producto(marca, modelo) -> str:
-    return f"{_norm(marca)}|{_norm(modelo)}"
-
-
 def analizar(db: Session, tipo: str, encabezados: list, filas: list, actualizar: bool = True) -> dict:
     if tipo not in CAMPOS:
         raise HTTPException(404, "Tipo de importación inexistente")
@@ -194,9 +190,12 @@ def analizar(db: Session, tipo: str, encabezados: list, filas: list, actualizar:
         existentes = {_norm(r.codigo): r for r in db.query(models.Repuesto).all() if r.codigo}
     else:
         prods = db.query(models.Producto).all()
-        existentes = {_clave_producto(p.marca, p.modelo): p for p in prods}
+        existentes = {}
+        for p in prods:                  # si ya había dos iguales, el primero
+            existentes.setdefault(catalogo.clave_producto(p.marca, p.modelo), p)
         por_parte = {_norm(p.numero_parte): p for p in prods if p.numero_parte}
 
+    categorias = catalogo.formas_de_categoria(db, models.Repuesto if tipo == "repuestos" else models.Producto)
     vistos, resultado = {}, []
     for n, fila in enumerate(filas, start=2):          # fila 1 = encabezados
         datos, errores = {}, []
@@ -214,14 +213,24 @@ def analizar(db: Session, tipo: str, encabezados: list, filas: list, actualizar:
             if isinstance(datos.get(campo), (int, float)) and datos[campo] < 0:
                 errores.append(f"{CAMPOS[tipo].get(campo, (campo,))[0]} no puede ser negativo")
 
+        if datos.get("categoria"):       # la forma que ya existe; si es nueva, la primera del archivo
+            texto = " ".join(datos["categoria"].split())
+            datos["categoria"] = categorias.setdefault(catalogo.clave(texto), texto)
+
         # Buscar si ya existe
         if tipo == "repuestos":
             clave = _norm(datos.get("codigo"))
             existente = existentes.get(clave) if clave else None
         else:
-            clave = _clave_producto(datos.get("marca"), datos.get("modelo"))
+            clave = catalogo.clave_producto(datos.get("marca"), datos.get("modelo"))
             existente = (por_parte.get(_norm(datos["numero_parte"])) if datos.get("numero_parte") else None) \
                 or existentes.get(clave)
+            if existente:                # cómo quedarían: la celda vacía conserva lo de hoy
+                clave = catalogo.clave_producto(datos.get("marca", existente.marca), datos.get("modelo", existente.modelo))
+                otro = existentes.get(clave)
+                if otro and otro.id != existente.id \
+                        and clave != catalogo.clave_producto(existente.marca, existente.modelo):
+                    errores.append(f"Ya existe el producto {otro.marca} {otro.modelo}")
         for c in OBLIGATORIOS[tipo]:
             if not datos.get(c) and not existente:
                 errores.append(f"Falta {CAMPOS[tipo][c][0]}")

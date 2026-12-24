@@ -106,9 +106,6 @@ def get_dashboard_stats(
         contar(T.estado.in_(finales - {cancelado})),
         contar(T.estado == models.TicketStatus.REPARACION.value),
     ).one()
-    products  = db.query(T.producto, func.count(T.id))\
-                  .filter(T.fecha_creacion >= utcnow() - timedelta(days=reportes.DIAS_PANEL)).group_by(T.producto)\
-                  .order_by(func.count(T.id).desc(), T.producto).all()
     states    = db.query(T.estado, func.count(T.id)).group_by(T.estado).all()
     carga     = reportes.carga_por_tecnico(db, finales=finales)
     return {
@@ -116,7 +113,7 @@ def get_dashboard_stats(
         "cerrados": cerrados,   "en_reparacion": reparacion,
         "dias": reportes.DIAS_PANEL,
         "tiempo_reparacion":    reportes.tiempo_de_reparacion(db, finales=finales),
-        "fallas_por_producto":  _fallas_por_producto([tuple(p) for p in products]),
+        "fallas_por_producto":  _fallas_por_producto(reportes.fallas_por_producto(db)),
         "tickets_por_estado":   {s[0]: s[1] for s in states},
         "tickets_por_tecnico":  _tickets_por_tecnico(carga["banco"]),
         "fuera_del_banco":      {k: carga[k] for k in ("listos", "enviados", "fabricante")},

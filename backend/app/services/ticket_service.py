@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..timeutils import utcnow, now_local
+from . import catalogo
 
 # ── Role prefix map ──────────────────────────────────────────────────────────
 ROLE_PREFIX = {
@@ -156,7 +157,8 @@ def process_ticket_creation(db: Session, ticket: schemas.TicketCreate,
     en mostrador, el taller lo carga a nombre de `cliente` (el N° de RMA y la
     prioridad automática salen del cliente, el historial registra quién lo cargó)."""
     duenio = cliente or current_user
-    if ticket.producto_id is not None and not db.get(models.Producto, ticket.producto_id):
+    producto = db.get(models.Producto, ticket.producto_id) if ticket.producto_id is not None else None
+    if ticket.producto_id is not None and not producto:
         from fastapi import HTTPException
         raise HTTPException(status_code=400, detail="El producto elegido no existe")
     rma_num = generate_rma_number(db, duenio.rol)
@@ -184,6 +186,8 @@ def process_ticket_creation(db: Session, ticket: schemas.TicketCreate,
     new_data = ticket.model_dump()
     new_data["fecha_compra"] = fecha_compra_naive
     new_data["prioridad"] = priority
+    if producto:             # el nombre lo arma el servidor: la pantalla mandaba también la categoría
+        new_data["producto"] = catalogo.nombre_producto(producto)
 
     new_ticket = models.Ticket(
         **new_data,

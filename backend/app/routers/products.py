@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 from .. import database, models, schemas, auth
+from ..services import catalogo
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -22,7 +23,9 @@ def create_product(
         existing = db.query(models.Producto).filter(models.Producto.numero_parte == product.numero_parte).first()
         if existing:
             raise HTTPException(status_code=400, detail=f"Ya existe un producto con el número de parte '{product.numero_parte}'")
-    db_product = models.Producto(**product.model_dump())
+    catalogo.exigir_producto_unico(db, product.marca, product.modelo)
+    db_product = models.Producto(**{**product.model_dump(),
+                                    "categoria": catalogo.categoria(db, models.Producto, product.categoria)})
     db.add(db_product)
     db.commit()
     db.refresh(db_product)
@@ -47,7 +50,14 @@ def update_product(
         if existing:
             raise HTTPException(status_code=400, detail=f"Ya existe un producto con el número de parte '{product.numero_parte}'")
 
-    for key, value in product.model_dump().items():
+    datos = product.model_dump(exclude_unset=True)
+    marca, modelo = datos.get("marca", db_product.marca), datos.get("modelo", db_product.modelo)
+    # Solo si cambian: uno que ya estaba repetido se tiene que poder editar
+    if catalogo.clave_producto(marca, modelo) != catalogo.clave_producto(db_product.marca, db_product.modelo):
+        catalogo.exigir_producto_unico(db, marca, modelo, excepto_id=product_id)
+    if datos.get("categoria"):
+        datos["categoria"] = catalogo.categoria(db, models.Producto, datos["categoria"], db_product)
+    for key, value in datos.items():
         setattr(db_product, key, value)
     db.commit()
     db.refresh(db_product)

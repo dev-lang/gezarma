@@ -131,6 +131,8 @@ devuelve solo ese tramo.
 |---|---|---|
 | diciembre de 2026 | — | Primera versión con contrato. Sin cambios. |
 | diciembre de 2026 | `presupuesto_items` | Columna nueva `cantidad_decimal`. Un presupuesto ahora acepta 1,5 horas; `cantidad` sigue siendo entera (1,5 sale como 1). |
+| diciembre de 2026 | `tickets` | `producto` ya no trae la categoría entre paréntesis en los tickets nuevos («ASUS X515», antes «ASUS X515 (Notebooks)»). Para contar por producto, agrupá por `producto_id` y mostrá `marca` y `modelo`, que son los de hoy: así el mismo modelo no se parte en dos. |
+| diciembre de 2026 | `tickets`, `repuestos` | Corregir la forma de una categoría («baterias» → «Baterías») la cambia en todos los registros, también en los viejos. |
 
 ## 7. Si algo falla
 
