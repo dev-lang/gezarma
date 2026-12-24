@@ -177,7 +177,7 @@ const BI = (() => {
             const [info, tokens, estado] = await Promise.all([req('bi/tablas'), req('bi/tokens'), req('setup').catch(() => null)]);
             render(info, tokens);
             ofrecerHistoria(root, estado);
-        } catch (err) { root.innerHTML = `<p class="text-red-600 text-sm">${esc(err.message)}</p>`; }
+        } catch (err) { components.noCargo(root, cargar, 'No se pudo cargar', { entero: true, detalle: err.message }); }
     }
 
     return { cargar };

@@ -560,7 +560,7 @@ async function openVersionesModal() {
         const versiones = await api.getVersionesPresupuesto(_currentTicketId);
         renderVersiones(versiones);
     } catch (e) {
-        $("versiones-list").innerHTML = `<p class="text-red-400 text-sm text-center"><span>Error al cargar versiones</span> · ${escHtml(e.message)}</p>`;
+        components.noCargo($("versiones-list"), openVersionesModal, "No se pudieron cargar las versiones.", { entero: true, detalle: e.message });
     }
 }
 

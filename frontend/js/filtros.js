@@ -24,7 +24,7 @@ const Filtros = (() => {
                            etiqueta: '', ubicacion: '', ingreso: '', desde: '', hasta: '', dias_min: '', rapido: [], q: '' });
     let F = vacio();
     let activo = false;              // solo el taller (el cliente ve sus tickets sin estos filtros)
-    let opciones = null, rapidos = [], menuAbierto = false, panelAbierto = false, conFechas = false;
+    let opciones = null, rapidos = [], rapidosFallo = false, menuAbierto = false, panelAbierto = false, conFechas = false;
     let totalGeneral = null, totalFiltrado = null;
 
     // ── Estado ↔ parámetros / dirección / navegador ──────────────────────────
@@ -88,9 +88,9 @@ const Filtros = (() => {
 
     // ── Datos ────────────────────────────────────────────────────────────────
     async function cargarOpciones() {
-        if (opciones) return opciones;
+        if (opciones && !opciones.fallo) return opciones;
         try { opciones = await api.request('tickets/filtros/opciones'); }
-        catch { opciones = { tecnicos: [], prioridades: ['Urgente', 'Alta', 'Normal', 'Baja'], categorias: [], etiquetas: [], ubicaciones: [] }; }
+        catch { opciones = { tecnicos: [], prioridades: ['Urgente', 'Alta', 'Normal', 'Baja'], categorias: [], etiquetas: [], ubicaciones: [], fallo: true }; }
         return opciones;
     }
 
@@ -98,8 +98,9 @@ const Filtros = (() => {
         if (!activo) return;
         try {
             rapidos = await api.request('tickets/filtros/rapidos?' + new URLSearchParams(params({ sin: ['rapido'] })));
-            render();
-        } catch { /* sin contadores: el menú sigue andando */ }
+            rapidosFallo = false;
+        } catch { rapidosFallo = true; }         // sin contadores: el menú sigue andando
+        render();
     }
 
     /** Lo llama la lista después de cargar: totales para «4 de 175» y contadores de los rápidos. */
@@ -149,6 +150,11 @@ const Filtros = (() => {
                 </div>` : ''}
             </div>
             ${boton('data-filtros-panel', 'filtro', 'Filtros', celular() ? cantidadPanel() + F.rapido.length : cantidadPanel(), panelAbierto)}`;
+        if (rapidosFallo && !rapidos.length) {
+            const menu = barra.querySelector('[data-menu-rapidos]');
+            if (menu && !visibles.length) menu.lastElementChild.remove();        // el «Cargando…»
+            components.noCargo(menu, contar);
+        }
     }
 
     function pastilla(attr, valor, texto, on) {
@@ -210,6 +216,7 @@ const Filtros = (() => {
                 <button type="button" data-panel-cerrar class="text-sm text-gray-600 hover:text-gray-900 px-2 py-1">${T('Cerrar')}</button>
             </div>
         </section>`;
+        if (o.fallo) components.noCargo(p.firstElementChild, () => cargarOpciones().then(render), I18N.t('No se pudieron cargar los técnicos y las categorías'));
     }
 
     function chips() {
@@ -496,7 +503,7 @@ const Filtros = (() => {
             if (e.target.closest('[data-filtros-panel]')) {
                 if (celular()) { menuAbierto = false; await cargarOpciones(); return Hoja.abrir(); }
                 panelAbierto = !panelAbierto; menuAbierto = false; render();
-                if (panelAbierto && !opciones) { await cargarOpciones(); render(); }
+                if (panelAbierto && (!opciones || opciones.fallo)) { await cargarOpciones(); render(); }
                 return;
             }
             if (e.target.closest('[data-rapidos-limpiar]')) cambiar({ rapido: [] });

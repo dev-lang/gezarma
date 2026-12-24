@@ -322,8 +322,11 @@ const ui = {
                     if (conFiltros) Filtros.actualizarTotales(total, todo.total);
                 }).catch(() => this._resumenNoCargo(() => this.loadTickets()));
         } catch (err) {
+            // Las filas que hubiera son de otro filtro o de otra página: dejarlas sería mostrar algo que no es
             this._resumenNoCargo(() => this.loadTickets());
-            toast.error(I18N.t('Error al cargar los tickets.') + ' ' + err.message);
+            tbody?.classList.remove('opacity-60');
+            document.getElementById('ticket-paginas')?.classList.add('hidden');
+            components.noCargo(tbody, () => this.loadTickets(), 'No se pudieron cargar los tickets.', { columnas: cols.length, detalle: err.message });
             console.error(err);
         }
     },
@@ -778,8 +781,7 @@ const ui = {
     _errorLista(listaId, ticketId, titulo, reintentar) {
         const el = document.getElementById(listaId);
         if (!el || this.currentTicketId != ticketId) return;
-        el.innerHTML = components.vacio({ icono: 'alerta', titulo, chico: true, acciones: [{ texto: 'Reintentar' }] });
-        el.querySelector('button').addEventListener('click', () => { skeleton.list(listaId, 2); reintentar(); });
+        components.noCargo(el, reintentar, titulo, { entero: true });
     },
 
     async loadComments(ticketId) {
@@ -1117,7 +1119,7 @@ const ui = {
                 });
             });
         } catch (err) {
-            container.innerHTML = `<p class="text-red-400 text-sm text-center py-8">Error al cargar favoritos.</p>`;
+            components.noCargo(container, () => this.initFavorites(), 'No se pudieron cargar los favoritos.', { entero: true, detalle: err.message });
         }
     },
 

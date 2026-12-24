@@ -248,7 +248,10 @@ const Setup = (() => {
             const cuerpo = $('setup-cuerpo');
             if (!st.rubros) {
                 cuerpo.innerHTML = `<p class="text-sm text-gray-400">${t('Cargando...')}</p>`;
-                try { st.rubros = await api.request('setup/rubros'); } catch (e) { error(e.message); return; }
+                try { st.rubros = await api.request('setup/rubros'); } catch (e) {
+                    if (PASOS[st.i].id === 'rubro') components.noCargo(cuerpo, () => PANTALLAS.rubro(), 'No se pudo cargar', { entero: true, detalle: e.message });
+                    return;
+                }
                 if (PASOS[st.i].id !== 'rubro') return;
             }
             const ej = st.estado.ejemplos_de_fabrica || {};

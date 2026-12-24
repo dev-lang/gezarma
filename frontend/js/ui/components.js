@@ -153,7 +153,7 @@ const components = (() => {
         const botones = acciones.map((a, i) => `
             <button type="button" ${a.clic ? `data-vacio-clic="${esc(a.clic)}"` : ''} ${a.foco ? `data-vacio-foco="${esc(a.foco)}"` : ''}
                 ${a.limpiar ? 'data-vacio-limpiar' : ''}
-                class="${i === 0 ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'} px-4 py-2 rounded-lg text-sm font-semibold shadow-sm transition">${esc(a.texto)}</button>`).join('');
+                class="${i === 0 ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'} min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm transition">${esc(a.texto)}</button>`).join('');
         return `
         <div class="flex flex-col items-center text-center gap-2 ${chico ? 'py-6' : 'py-12'} px-4">
             <span class="${chico ? 'w-10 h-10' : 'w-14 h-14'} rounded-full bg-gray-100 text-gray-400 flex items-center justify-center mb-1" aria-hidden="true">${window.icono(ico, chico ? 'w-5 h-5' : 'w-7 h-7') || esc(ico)}</span>
@@ -182,9 +182,22 @@ const components = (() => {
     /**
      * Agrega a `el` «No se pudo cargar · Reintentar» (saca el que hubiera). Lo que ya estaba en pantalla queda.
      * Al reintentar se quita solo: si vuelve a fallar, el que carga lo pone de nuevo.
+     *   entero: true    reemplaza lo que hay (un «Cargando…», una lista de otro filtro) en vez de sumarse
+     *   columnas: n     `el` es un <tbody>: va en una fila
+     *   detalle         el motivo, si el servidor lo dijo
      */
-    function noCargo(el, reintentar, texto = 'No se pudo cargar') {
+    function noCargo(el, reintentar, texto = 'No se pudo cargar', { entero = false, columnas = 0, detalle = '' } = {}) {
         if (!el) return;
+        if (entero || columnas) {
+            const aviso = { icono: 'alerta', titulo: texto, texto: detalle, chico: true, acciones: [{ texto: 'Reintentar' }] };
+            el.innerHTML = columnas ? vacioFila(columnas, aviso) : `<div class="col-span-full">${vacio(aviso)}</div>`;
+            el.querySelector('button').addEventListener('click', () => {
+                el.innerHTML = columnas ? '' : '<p class="col-span-full text-sm text-gray-400 text-center py-6" role="status">Cargando…</p>';
+                reintentar();
+            });
+            _avisarFalla();
+            return;
+        }
         siCargo(el);
         const p = document.createElement('div');
         p.dataset.nocargo = '';

@@ -98,7 +98,7 @@ const Proveedores = (() => {
         if (!root) return;
         try {
             [_lista, _parecidos] = await Promise.all([req('proveedores/'), req('proveedores/parecidos')]);
-        } catch (err) { root.innerHTML = `<p class="text-red-600 text-sm">${esc(err.message)}</p>`; return; }
+        } catch (err) { components.noCargo(root, cargar, I18N.t('No se pudieron cargar los proveedores.'), { entero: true, detalle: err.message }); return; }
         render();
     }
 

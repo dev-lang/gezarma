@@ -117,7 +117,8 @@ const Horas = (() => {
         try {
             st.datos = await api.request(`tiempo/calendario?${q}`);
         } catch (err) {
-            $('horas-cuerpo').innerHTML = `<p class="text-red-500 text-sm text-center py-8">${esc(err.message)}</p>`;
+            clearInterval(st.tic);          // si no, volvería a dibujar los días de antes
+            components.noCargo($('horas-cuerpo'), cargar, I18N.t('No se pudieron cargar las horas.'), { entero: true, detalle: err.message });
             return;
         }
         st.zona = st.datos.zona || st.zona;

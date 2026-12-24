@@ -253,7 +253,7 @@ const Ubic = (() => {
         if (!raiz) return;
         let l, pend;
         try { [l, pend] = await Promise.all([lista(true), api.request('ubicaciones/pendientes')]); }
-        catch (e) { raiz.innerHTML = `<p class="text-red-500 text-sm">${esc(e.message)}</p>`; return; }
+        catch (e) { components.noCargo(raiz, cargarAdmin, I18N.t('No se pudieron cargar las ubicaciones.'), { entero: true, detalle: e.message }); return; }
         const n = { sin: pend.equipos_sin_ubicacion.length, quietos: pend.equipos_quietos.length, rep: pend.repuestos_sin_ubicacion.length };
         const chipPend = (clave, num, texto) => `
             <button type="button" data-pend="${clave}" ${num ? '' : 'disabled'}

@@ -75,12 +75,9 @@ Object.assign(ui, {
 
     _adminError(dato) {
         const { lista, columnas } = this._adminDatos[dato];
-        const el = document.getElementById(lista);
-        if (!el) return;
-        const aviso = { icono: 'alerta', titulo: 'No se pudo cargar la lista.', chico: true, acciones: [{ texto: 'Reintentar' }] };
-        el.innerHTML = columnas ? components.vacioFila(columnas, aviso) : `<div class="col-span-3">${components.vacio(aviso)}</div>`;
         // Se reintenta la pestaña abierta: Stock, además de lo suyo, usa los repuestos
-        el.querySelector('button').addEventListener('click', () => this._adminCargarPestana(this._adminActiveTab));
+        components.noCargo(document.getElementById(lista), () => this._adminCargarPestana(this._adminActiveTab),
+            'No se pudo cargar la lista.', { columnas, entero: true });
     },
 
     _adminCargarPestana(tab) {

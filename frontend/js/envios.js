@@ -276,7 +276,7 @@ const Envios = (() => {
         });
         $('externos-atrasados-wrap').classList.toggle('hidden', st.estado !== 'enviado');
         let r;
-        try { r = await api.request(`envios?${consulta()}`); } catch (e) { cuerpo.innerHTML = `<p class="text-red-500 text-sm">${esc(e.message)}</p>`; return; }
+        try { r = await api.request(`envios?${consulta()}`); } catch (e) { components.noCargo(cuerpo, cargar, I18N.t('No se pudieron cargar los equipos afuera.'), { entero: true, detalle: e.message }); return; }
         $('externos-resumen').innerHTML = `
             <span class="inline-flex items-center gap-2"><span class="text-2xl font-bold text-fuchsia-700 tabular-nums">${r.resumen.afuera}</span><span class="text-sm text-gray-600">${esc(I18N.t('equipos afuera'))}</span></span>
             <span class="inline-flex items-center gap-2"><span class="text-2xl font-bold tabular-nums ${r.resumen.atrasados ? 'text-red-600' : 'text-gray-300'}">${r.resumen.atrasados}</span><span class="text-sm text-gray-600">${esc(I18N.t('atrasados'))}</span></span>`;

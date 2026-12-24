@@ -143,7 +143,7 @@ const Kanban = (() => {
                 .forEach(v => _estados.push({ valor: v, etiqueta: v, color: '#9ca3af', es_final: false }));
             _tickets = tickets;
             render();
-        } catch (e) { toast.error('No se pudo cargar el tablero: ' + e.message); }
+        } catch (e) { components.noCargo(cont, cargar, 'No se pudo cargar el tablero.', { entero: true, detalle: e.message }); }
     }
 
     // ── Lista / Tablero ──────────────────────────────────────────────────────

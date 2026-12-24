@@ -363,7 +363,7 @@ const Pedidos = (() => {
                 api.getParts(), typeof Proveedores !== 'undefined' ? Proveedores.nombres() : [], req('config/ajustes/publicos').catch(() => ({}))]);
             _iva = { con: pub.precios_con_iva !== false, alicuota: pub.alicuota_iva ?? 21 };
             hayAlguno = lista.length || (_filtro === 'abiertos' && (await req('pedidos/')).length);
-        } catch (err) { root.innerHTML = `<p class="text-red-600 text-sm">${esc(err.message)}</p>`; return; }
+        } catch (err) { components.noCargo(root, cargar, I18N.t('No se pudieron cargar los pedidos.'), { entero: true, detalle: err.message }); return; }
         root.innerHTML = `
         ${comoFunciona(!hayAlguno)}
         ${_nuevoAbierto ? nuevoHtml() : ''}

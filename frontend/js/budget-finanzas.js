@@ -71,6 +71,9 @@ export async function initFinancialStats() {
         renderMonthlyTable(s);
     } catch (e) {
         ids.forEach(id => { const el = $(id); if (el) el.textContent = "—"; });
+        const count = $("fin-tickets-count"); if (count) count.textContent = "";      // era de otra moneda
+        const tabla = $("fin-monthly-table"); if (tabla) tabla.innerHTML = "";
+        components.noCargo($("fin-chart"), initFinancialStats, "No se pudieron cargar las finanzas.", { entero: true, detalle: e.message });
         console.error("Financial stats error:", e);
     }
 }

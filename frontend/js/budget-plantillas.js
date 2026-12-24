@@ -210,7 +210,7 @@ async function loadPlantillasPresupuesto() {
         _renderCatFilterPills(items);
         _renderPlantillaRows(items);
     } catch (e) {
-        list.innerHTML = `<p class="text-red-400 text-sm p-5 text-center"><span>Error al cargar plantillas</span> · ${escHtml(e.message)}</p>`;
+        components.noCargo(list, loadPlantillasPresupuesto, "No se pudieron cargar las plantillas.", { entero: true, detalle: e.message });
     }
 }
 

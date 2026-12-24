@@ -130,9 +130,7 @@ const Backups = (() => {
             render();
         } catch (err) {
             if (turno !== _turno) return;
-            root.innerHTML = components.vacio({ icono: 'alerta', titulo: I18N.t('No se pudieron cargar las copias de seguridad.'), texto: err.message,
-                acciones: [{ texto: I18N.t('Reintentar') }] });
-            root.querySelector('button').addEventListener('click', () => { root.innerHTML = ''; cargar(); });
+            components.noCargo(root, cargar, I18N.t('No se pudieron cargar las copias de seguridad.'), { entero: true, detalle: err.message });
         }
     }
 

@@ -205,7 +205,7 @@ async function _loadDropdown({ silencioso = false } = {}) {
             }, 2000);
         }
     } catch (e) {
-        if (!silencioso) list.innerHTML = `<p class="text-sm text-red-400 text-center py-4"><span>Error al cargar notificaciones</span> · ${esc(e.message)}</p>`;
+        if (!silencioso) components.noCargo(list, _loadDropdown, "No se pudieron cargar las notificaciones.", { entero: true, detalle: e.message });
     }
 }
 

@@ -361,7 +361,7 @@ const Ajustes = (() => {
             _items = await api.request('config/ajustes');
             _version = (await version)?.version || '';
             render();
-        } catch (e) { toast.error(e.message); }
+        } catch (e) { components.noCargo(cont, cargar, 'No se pudieron cargar los ajustes.', { entero: true, detalle: e.message }); }
     }
 
     return { cargar, guardar, abrir, todos, filtrar };
