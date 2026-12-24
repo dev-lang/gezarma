@@ -10,12 +10,15 @@ validar el mismo archivo y se aplica (aplicar). Nunca se confía en la vista pre
 - Clave: repuestos por código; productos por N° de parte o, si no tiene, por
   marca + modelo. Si ya existe, se actualiza (o se omite, según la opción).
 - Una celda vacía al actualizar = no se toca ese dato.
+- El stock y la ubicación de un repuesto que ya existe no se tocan, salvo que se pida: la
+  planilla se bajó ayer y mientras tanto se usaron repuestos. Una ubicación vacía se completa.
 - Un cambio de stock queda como movimiento de ajuste, así el historial cierra.
 """
 import csv
 import io
 import re
 import unicodedata
+from typing import NamedTuple
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -77,47 +80,54 @@ def _sinonimos(tipo: str) -> dict:
 
 
 # ── Lectura del archivo ──────────────────────────────────────────────────────
-def leer(contenido: bytes, nombre_archivo: str) -> tuple[list, list]:
-    """(encabezados, filas) con las celdas como texto. Primera fila no vacía = encabezados."""
+class Planilla(NamedTuple):
+    filas: list            # [(n° de fila en el archivo, celdas)], sin las vacías
+    hoja: str = ""         # si el Excel trae más de una, cuál se leyó
+
+
+def leer(contenido: bytes, nombre_archivo: str) -> Planilla:
+    """Las celdas con número quedan como número; el resto, como texto."""
     if len(contenido) > MAX_BYTES:
         raise HTTPException(400, "El archivo supera los 5 MB.")
     ext = (nombre_archivo or "").rsplit(".", 1)[-1].lower()
+    hoja = ""
     if ext == "xlsx":
-        filas = _leer_xlsx(contenido)
+        filas, hoja = _leer_xlsx(contenido)
     elif ext in ("csv", "txt"):
         filas = _leer_csv(contenido)
     else:
         raise HTTPException(400, "Formato no soportado: subí un archivo .xlsx o .csv.")
-    filas = [[("" if c is None else str(c).strip()) for c in f] for f in filas]
-    filas = [f for f in filas if any(f)]
+    filas = [(n, [_celda(c) for c in f]) for n, f in enumerate(filas, start=1)]
+    filas = [(n, f) for n, f in filas if any(c != "" for c in f)]
     if not filas:
         raise HTTPException(400, "El archivo está vacío.")
-    encabezados, datos = filas[0], filas[1:]
-    if len(datos) > MAX_FILAS:
-        raise HTTPException(400, f"El archivo tiene {len(datos)} filas: el máximo es {MAX_FILAS}.")
-    return encabezados, datos
+    if len(filas) - 1 > MAX_FILAS:
+        raise HTTPException(400, f"El archivo tiene {len(filas) - 1} filas: el máximo es {MAX_FILAS}.")
+    return Planilla(filas, hoja)
 
 
-def _leer_xlsx(contenido: bytes) -> list:
+def _celda(c):
+    """Un número queda tal cual: pasarlo a texto hacía leer 847,121 como «847.121», o sea 847 mil."""
+    if isinstance(c, (int, float)) and not isinstance(c, bool):
+        return int(c) if isinstance(c, float) and c.is_integer() else c
+    return sin_escape("" if c is None else str(c).strip())
+
+
+def _leer_xlsx(contenido: bytes) -> tuple:
     from openpyxl import load_workbook
     try:
         wb = load_workbook(io.BytesIO(contenido), read_only=True, data_only=True)
     except Exception:
         raise HTTPException(400, "No se pudo leer el Excel. ¿Es un .xlsx válido?")
-    hoja = wb.worksheets[0]
-    filas = []
+    hoja, filas, llenas = wb.worksheets[0], [], 0
     for fila in hoja.iter_rows(values_only=True):
-        filas.append([_celda_xlsx(c) for c in fila])
-        if len(filas) > MAX_FILAS + 50:
+        filas.append(fila)
+        llenas += any(c is not None for c in fila)
+        if llenas > MAX_FILAS + 50 or len(filas) > MAX_FILAS * 20:
             break
+    nombre = hoja.title if len(wb.worksheets) > 1 else ""
     wb.close()
-    return filas
-
-
-def _celda_xlsx(c):
-    if isinstance(c, float) and c.is_integer():
-        return str(int(c))
-    return c
+    return filas, nombre
 
 
 def _leer_csv(contenido: bytes) -> list:
@@ -154,7 +164,15 @@ def _numero(texto: str) -> float:
     return float(t)
 
 
-def _valor(campo: str, texto: str):
+def _valor(campo: str, texto):
+    if isinstance(texto, (int, float)):          # la celda ya era un número
+        if campo in ENTEROS:
+            if not isinstance(texto, int):
+                raise ValueError("entero")
+            return texto
+        if campo in DECIMALES:
+            return round(float(texto), 2)
+        texto = str(texto)
     if campo == "ubicacion_ruta":
         import re
         return " › ".join(p.strip() for p in re.split(r"\s*[>›/]\s*", texto) if p.strip())
@@ -169,18 +187,42 @@ def _valor(campo: str, texto: str):
 
 
 # ── Análisis ─────────────────────────────────────────────────────────────────
-def analizar(db: Session, tipo: str, encabezados: list, filas: list, actualizar: bool = True) -> dict:
-    if tipo not in CAMPOS:
-        raise HTTPException(404, "Tipo de importación inexistente")
-    sin = _sinonimos(tipo)
-    columnas = {}            # índice → campo
-    ignoradas = []
+FILAS_DE_TITULO = 10      # hasta dónde se buscan los encabezados (arriba puede haber un título)
+SOLO_SI_SE_PIDE = ("stock", "ubicacion_ruta")
+VECES_PARA_AVISAR = 10               # veces que tiene que cambiar un precio para avisar
+
+
+def _columnas(tipo: str, encabezados: list) -> tuple:
+    """(índice → campo, los que no se reconocen)"""
+    sin, columnas, ignoradas = _sinonimos(tipo), {}, []
     for i, h in enumerate(encabezados):
         campo = sin.get(_norm(h))
         if campo and campo not in columnas.values():
             columnas[i] = campo
-        elif h:
-            ignoradas.append(h)
+        elif h != "":
+            ignoradas.append(str(h))
+    return columnas, ignoradas
+
+
+def _encabezados(tipo: str, filas: list) -> int:
+    """Posición de la fila de encabezados: la primera con todas las columnas obligatorias o, si no
+    hay, la que más reconoce (para que el error nombre lo que falta de verdad)."""
+    cuantas = []
+    for pos, (_, celdas) in enumerate(filas[:FILAS_DE_TITULO]):
+        campos = set(_columnas(tipo, celdas)[0].values())
+        if set(OBLIGATORIOS[tipo]) <= campos:
+            return pos
+        cuantas.append(len(campos))
+    return cuantas.index(max(cuantas))
+
+
+def analizar(db: Session, tipo: str, planilla: Planilla, actualizar: bool = True, corregir_stock: bool = False) -> dict:
+    """corregir_stock: pisar también el stock y la ubicación de los repuestos que ya existen."""
+    if tipo not in CAMPOS:
+        raise HTTPException(404, "Tipo de importación inexistente")
+    pos = _encabezados(tipo, planilla.filas)
+    columnas, ignoradas = _columnas(tipo, planilla.filas[pos][1])
+    filas = planilla.filas[pos + 1:]
     faltan = [CAMPOS[tipo][c][0] for c in OBLIGATORIOS[tipo] if c not in columnas.values()]
     if faltan:
         raise HTTPException(400, f"Faltan columnas obligatorias: {', '.join(faltan)}. "
@@ -196,9 +238,10 @@ def analizar(db: Session, tipo: str, encabezados: list, filas: list, actualizar:
         por_parte = {_norm(p.numero_parte): p for p in prods if p.numero_parte}
 
     categorias = catalogo.formas_de_categoria(db, models.Repuesto if tipo == "repuestos" else models.Producto)
-    vistos, resultado = {}, []
-    for n, fila in enumerate(filas, start=2):          # fila 1 = encabezados
-        datos, errores = {}, []
+    vistos, partes_vistas, resultado = {}, {}, []
+    no_se_tocan, precios_nuevos = 0, []
+    for n, fila in filas:
+        datos, errores, malos, avisos = {}, [], {}, []
         for i, campo in columnas.items():
             texto = fila[i] if i < len(fila) else ""
             if texto == "":
@@ -207,11 +250,8 @@ def analizar(db: Session, tipo: str, encabezados: list, filas: list, actualizar:
                 datos[campo] = _valor(campo, texto)
             except ValueError:
                 nombre = CAMPOS[tipo][campo][0]
-                errores.append(f"{nombre}: «{texto}» no es un número entero" if campo in ENTEROS
-                               else f"{nombre}: «{texto}» no es un número")
-        for campo in ENTEROS | DECIMALES:
-            if isinstance(datos.get(campo), (int, float)) and datos[campo] < 0:
-                errores.append(f"{CAMPOS[tipo].get(campo, (campo,))[0]} no puede ser negativo")
+                malos[campo] = (f"{nombre}: «{texto}» no es un número entero" if campo in ENTEROS
+                                else f"{nombre}: «{texto}» no es un número")
 
         if datos.get("categoria"):       # la forma que ya existe; si es nueva, la primera del archivo
             texto = " ".join(datos["categoria"].split())
@@ -231,6 +271,20 @@ def analizar(db: Session, tipo: str, encabezados: list, filas: list, actualizar:
                 if otro and otro.id != existente.id \
                         and clave != catalogo.clave_producto(existente.marca, existente.modelo):
                     errores.append(f"Ya existe el producto {otro.marca} {otro.modelo}")
+        if tipo == "repuestos" and existente and not corregir_stock:
+            distintos = False
+            for campo in SOLO_SI_SE_PIDE:
+                if campo == "ubicacion_ruta" and not existente.ubicacion_ruta:
+                    continue                     # vacía: se completa
+                malos.pop(campo, None)           # lo que se ignora no da error
+                traia = datos.pop(campo, None)
+                distintos |= traia is not None and str(traia) != str(getattr(existente, campo))
+            no_se_tocan += distintos
+        errores += malos.values()
+        for campo in ENTEROS | DECIMALES:
+            if datos.get(campo) is not None and datos[campo] < 0 \
+                    and not (campo == "stock" and existente and existente.stock == datos[campo]):
+                errores.append(f"{CAMPOS[tipo][campo][0]} no puede ser negativo")
         for c in OBLIGATORIOS[tipo]:
             if not datos.get(c) and not existente:
                 errores.append(f"Falta {CAMPOS[tipo][c][0]}")
@@ -244,6 +298,12 @@ def analizar(db: Session, tipo: str, encabezados: list, filas: list, actualizar:
             if otro and existente and otro.id != existente.id:
                 errores.append(f"El N° de parte ya lo tiene {otro.marca} {otro.modelo}")
 
+            parte = _norm(datos["numero_parte"])
+            if parte in partes_vistas:
+                errores.append(f"El N° de parte se repite: ya está en la fila {partes_vistas[parte]}")
+            elif not errores:
+                partes_vistas[parte] = n
+
         cambios = {}
         if existente:
             for campo, valor in datos.items():
@@ -255,6 +315,13 @@ def analizar(db: Session, tipo: str, encabezados: list, filas: list, actualizar:
                 if not igual:
                     cambios[campo] = [actual, valor]
 
+        if "precio" in cambios and actualizar:
+            antes, ahora = float(cambios["precio"][0] or 0), datos["precio"]
+            if antes > 0 and ahora > 0 and max(antes, ahora) >= VECES_PARA_AVISAR * min(antes, ahora):
+                avisos.append("El precio cambia 10 veces o más: ¿está bien?")
+        if not existente and not errores and datos.get("precio"):
+            precios_nuevos.append(datos["precio"])
+
         if errores:
             accion = "error"
         elif not existente:
@@ -263,7 +330,7 @@ def analizar(db: Session, tipo: str, encabezados: list, filas: list, actualizar:
             accion = "omitir"
         else:
             accion = "actualizar" if cambios else "sin_cambios"
-        resultado.append({"fila": n, "accion": accion, "datos": datos, "errores": errores,
+        resultado.append({"fila": n, "accion": accion, "datos": datos, "errores": errores, "avisos": avisos,
                           "cambios": cambios, "id": existente.id if existente else None})
 
     resumen = {a: sum(1 for r in resultado if r["accion"] == a)
@@ -271,7 +338,8 @@ def analizar(db: Session, tipo: str, encabezados: list, filas: list, actualizar:
     return {
         "tipo": tipo, "total": len(resultado), "resumen": resumen, "filas": resultado,
         "columnas": [CAMPOS[tipo][c][0] for c in columnas.values()],
-        "ignoradas": ignoradas,
+        "ignoradas": ignoradas, "hoja": planilla.hoja, "no_se_tocan": no_se_tocan if actualizar else 0,
+        "precios_nuevos": [min(precios_nuevos), max(precios_nuevos)] if precios_nuevos else None,
     }
 
 
@@ -394,3 +462,8 @@ def _celda_segura(v: str) -> str:
     """Evita que una celda se interprete como fórmula al abrirla en Excel (=, +, -, @)."""
     v = str(v)
     return "'" + v if v[:1] in ("=", "+", "@") or (v[:1] == "-" and not re.fullmatch(r"-?[\d.,]+", v)) else v
+
+
+def sin_escape(v: str) -> str:
+    """Saca el apóstrofo que pone _celda_segura, y solo ese: «'t Hooft» lo conserva."""
+    return v[1:] if v[:1] == "'" and v[1:2] in ("=", "+", "@", "-", "\t", "\r") else v

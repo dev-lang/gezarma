@@ -13,7 +13,7 @@ const Importar = (() => {
                      columnas: 'Marca, Modelo, Categoría, Garantía (meses), N° de parte' },
         repuestos: { titulo: 'Importar repuestos', actuales: 'Mis repuestos actuales (para editar)',
                      ayuda: 'Se reconocen por nombre, en cualquier orden. Si ya existe uno con el mismo código, se actualiza; una celda vacía no cambia ese dato.',
-                     columnas: 'Código, Nombre, Proveedor, Precio, Stock, Stock mínimo, Categoría' },
+                     columnas: 'Código, Nombre, Proveedor, Precio, Stock, Stock mínimo, Categoría, Ubicación' },
     };
     const ACCIONES = {
         crear:       { texto: 'Nuevo',        cls: 'bg-emerald-100 text-emerald-700' },
@@ -39,6 +39,7 @@ const Importar = (() => {
         const fd = new FormData();
         fd.append('archivo', _archivo);
         fd.append('actualizar', _div.querySelector('[data-actualizar]').checked ? 'true' : 'false');
+        fd.append('corregir_stock', _div.querySelector('[data-corregir]')?.checked ? 'true' : 'false');
         const res = await api.fetchAutenticado(`importar/${_tipo}${previa ? '/vista-previa' : ''}`, {
             method: 'POST', body: fd, siFalla: 'No se pudo leer el archivo.' });
         return res.json();
@@ -54,6 +55,7 @@ const Importar = (() => {
         else if (f.accion === 'actualizar') detalle = Object.entries(f.cambios).map(([c, [antes, despues]]) =>
             `<span class="whitespace-nowrap"><span class="text-gray-500">${esc(c.replace(/_/g, ' '))}:</span> ${valor(antes)} → <b>${valor(despues)}</b></span>`).join(' · ');
         else if (f.accion === 'crear') detalle = `<span class="text-gray-500">${esc(f.datos.nombre || f.datos.categoria || '')}</span>`;
+        if (f.avisos.length) detalle += ` <span class="block text-amber-700 font-semibold">${f.avisos.map(esc).join(' · ')}</span>`;
         return `
         <tr class="${f.accion === 'error' ? 'bg-red-50/50' : ''}" data-accion-fila="${f.accion}">
             <td class="px-3 py-2 text-xs text-gray-400 font-mono">${f.fila}</td>
@@ -76,6 +78,11 @@ const Importar = (() => {
             </div>
             <p class="text-xs text-gray-500 mb-2"><span>Columnas reconocidas:</span> <span translate="no">${v.columnas.map(esc).join(', ')}</span>${v.ignoradas.length
                 ? ` · <span class="text-amber-700"><span>se ignoran:</span> <span translate="no">${v.ignoradas.map(esc).join(', ')}</span></span>` : ''}</p>
+            ${v.hoja ? `<p class="text-xs text-gray-500 mb-2">${esc(I18N.t('El archivo tiene varias hojas: se leyó «{0}».', v.hoja))}</p>` : ''}
+            ${v.precios_nuevos ? `<p class="text-xs text-gray-500 mb-2">${esc(I18N.t('Precios leídos en los nuevos: de {0} a {1}.', ...v.precios_nuevos.map(n => '$ ' + n.toLocaleString(I18N.locale))))}</p>` : ''}
+            ${v.no_se_tocan ? `<p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2">${esc(I18N.t(v.no_se_tocan === 1
+                ? '1 fila trae otro stock u otra ubicación: eso no se toca. Si es un recuento, tildá la casilla de arriba.'
+                : '{0} filas traen otro stock u otra ubicación: eso no se toca. Si es un recuento, tildá la casilla de arriba.', v.no_se_tocan))}</p>` : ''}
             ${r.error ? `<p class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-2">Las filas con error no se importan. Podés importar el resto y después corregirlas en el archivo y volver a subirlo.</p>` : ''}
             <div class="border rounded-lg overflow-auto max-h-[45vh]">
                 <table class="w-full text-left min-w-[520px]">
@@ -159,6 +166,10 @@ const Importar = (() => {
                     <input type="checkbox" data-actualizar checked class="w-4 h-4 accent-blue-600">
                     Actualizar los que ya existen (si no, solo se agregan los nuevos)
                 </label>
+                ${tipo === 'repuestos' ? `<label class="flex items-start gap-2 text-sm text-gray-700">
+                    <input type="checkbox" data-corregir class="w-4 h-4 mt-0.5 accent-blue-600">
+                    <span>Corregir también stock y ubicación con lo del archivo</span>
+                </label>` : ''}
                 <p data-error class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
                 <div data-paso2 class="hidden"></div>
             </div>
@@ -176,6 +187,7 @@ const Importar = (() => {
         const input = _div.querySelector('[data-input]');
         input.addEventListener('change', () => { _archivo = input.files[0] || null; input.value = ''; revisar(); });
         _div.querySelector('[data-actualizar]').addEventListener('change', revisar);
+        _div.querySelector('[data-corregir]')?.addEventListener('change', revisar);
         const zona = _div.querySelector('[data-zona]');
         zona.addEventListener('dragover', e => { e.preventDefault(); zona.classList.add('border-blue-500', 'bg-blue-50'); });
         zona.addEventListener('dragleave', () => zona.classList.remove('border-blue-500', 'bg-blue-50'));
