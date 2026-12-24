@@ -13,13 +13,16 @@ const Alertas = (() => {
         amber: { head: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
     };
 
-    function tarjeta(titulo, color, filas, pie = '', id = '') {
+    const TOPE = 100;       // el servidor corta ahí la lista de presupuestos
+    const cuantos = n => (n >= TOPE ? I18N.t('{0} o más', TOPE) : n);
+
+    function tarjeta(titulo, color, filas, pie = '', id = '', cantidad = filas.length) {
         const c = COLORES[color];
         return `
         <div class="bg-white rounded-2xl shadow border border-gray-100 overflow-hidden scroll-mt-24" ${id ? `id="alerta-${id}"` : ''}>
             <div class="px-5 py-3 border-b ${c.head} flex items-center justify-between">
                 <h3 class="font-bold ${c.text} text-sm uppercase tracking-wide">${titulo}</h3>
-                <span class="text-xs font-bold ${c.text} bg-white border ${c.border} rounded-full px-2">${filas.length}</span>
+                <span class="text-xs font-bold ${c.text} bg-white border ${c.border} rounded-full px-2">${cantidad}</span>
             </div>
             <ul class="divide-y max-h-64 overflow-y-auto">${filas.join('')}</ul>${pie}
         </div>`;
@@ -76,7 +79,9 @@ const Alertas = (() => {
     }
 
     function filaPresupuesto(t) {
-        return filaTicket(t, contacto(t), t.dias_esperando >= 3 ? 'text-red-600' : 'text-blue-700',
+        // El monto llega solo para el administrador
+        const monto = t.total == null ? '' : ` · <span class="whitespace-nowrap">${esc(I18N.t('presupuestado {0}', '$ ' + Number(t.total).toLocaleString(I18N.locale, { maximumFractionDigits: 0 })))}</span>`;
+        return filaTicket(t, contacto(t) + monto, t.dias_esperando >= 3 ? 'text-red-600' : 'text-blue-700',
             t.dias_esperando === 0 ? 'enviado hoy' : t.dias_esperando === 1 ? 'hace 1 día' : `hace ${t.dias_esperando} días`,
             whatsapp(t, 'presupuesto'));
     }
@@ -105,7 +110,7 @@ const Alertas = (() => {
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">${items.map(i => `
                 <button type="button" data-ir="${i.id}" ${i.rapido ? `data-rapido="${i.rapido}" title="${esc(I18N.t('Ver en Tickets'))}"` : ''} ${i.n ? '' : 'disabled'}
                     class="text-left bg-white rounded-xl border ${i.n ? i.borde + ' hover:shadow-md' : 'border-gray-100 opacity-60'} shadow-sm px-4 py-3 transition">
-                    <span class="block text-2xl font-black ${i.n ? i.color : 'text-gray-400'}">${i.n ?? '—'}</span>
+                    <span class="block text-2xl font-black ${i.n ? i.color : 'text-gray-400'}">${i.n == null ? '—' : i.tope ? cuantos(i.n) : i.n}</span>
                     <span class="block text-xs font-semibold text-gray-600">${i.texto}</span>
                 </button>`).join('')}
             </div>
@@ -133,14 +138,14 @@ const Alertas = (() => {
             { id: 'sla', rapido: 'sla_vencido', n: vencidos, texto: 'SLA vencidos', color: 'text-red-600', borde: 'border-red-200' },
             { id: 'sla', rapido: 'sla_por_vencer', n: sla && sla.length - vencidos, texto: 'SLA por vencer', color: 'text-amber-600', borde: 'border-amber-200' },
             { id: 'retiro', n: retiro && retiro.length, texto: 'Listos para retirar', color: 'text-emerald-700', borde: 'border-emerald-200' },
-            { id: 'presupuestos', n: presupuestos && presupuestos.length, texto: 'Presupuestos sin respuesta', color: 'text-blue-700', borde: 'border-blue-200' },
+            { id: 'presupuestos', n: presupuestos && presupuestos.length, tope: true, texto: 'Presupuestos sin respuesta', color: 'text-blue-700', borde: 'border-blue-200' },
             { id: 'stock', n: stock && stock.length, texto: 'Repuestos bajo el mínimo', color: 'text-amber-700', borde: 'border-amber-200' },
             ...(taller ? [{ id: 'externos', n: externos && externos.envios.length, texto: 'Atrasados en el fabricante', color: 'text-fuchsia-700', borde: 'border-fuchsia-200' }] : []),
         ]);
         const bloques = [];
         if (retiro?.length) bloques.push(tarjeta('Listos para retirar', 'green', retiro.map(filaRetiro), '', 'retiro'));
         if (sla?.length) bloques.push(tarjeta('SLA vencidos o por vencer', 'red', sla.map(filaSla), '', 'sla'));
-        if (presupuestos?.length) bloques.push(tarjeta('Presupuestos sin respuesta', 'blue', presupuestos.map(filaPresupuesto), '', 'presupuestos'));
+        if (presupuestos?.length) bloques.push(tarjeta('Presupuestos sin respuesta', 'blue', presupuestos.map(filaPresupuesto), '', 'presupuestos', cuantos(presupuestos.length)));
         if (stock?.length) {
             const pie = (auth.getUser()?.role || '') === 'administrador' ? `
                 <div class="px-5 py-2.5 border-t text-right"><button type="button" onclick="ui.loadAdminPanel('pedidos')"
@@ -162,6 +167,7 @@ const Alertas = (() => {
             // Los SLA llevan a la sección Tickets con el rápido puesto (los mismos que cuenta la tarjeta);
             // el resto, a su lista de acá abajo
             if (b.dataset.rapido) { ui.abrirTickets({ qs: 'rapido=' + b.dataset.rapido }); return; }
+            panel.classList.add('panel-por-esta-vez');      // si lo tiene oculto, se muestra ahora sin tocar lo guardado
             const destino = document.getElementById(`alerta-${b.dataset.ir}`);
             destino?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             destino?.classList.add('ring-2', 'ring-blue-400');

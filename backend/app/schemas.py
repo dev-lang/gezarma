@@ -595,10 +595,12 @@ class DashboardStats(BaseModel):
     abiertos:                        int
     cerrados:                        int
     en_reparacion:                   int
-    tiempo_promedio_reparacion_horas: float
+    dias:                            int                # cuánto abarcan las fallas y el tiempo de reparación
+    tiempo_reparacion:               Dict[str, Optional[float]]   # horas (mediana) y casos
     fallas_por_producto:             Dict[str, int]
     tickets_por_estado:              Dict[str, int]
-    tickets_por_tecnico:             Dict[str, int]
+    tickets_por_tecnico:             Dict[str, int]     # lo abierto que está en el banco
+    fuera_del_banco:                 Dict[str, int]     # listos, enviados, fabricante
 
 # ── System Config ─────────────────────────────────────────────────────────────
 class ConfigSistemaUpdate(BaseModel):

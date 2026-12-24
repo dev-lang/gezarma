@@ -61,6 +61,7 @@ panel-con-pie
 panel-editando
 panel-manija
 panel-oculto
+panel-por-esta-vez
 panel-titulo
 part-qty-dec
 part-qty-inc

@@ -1,5 +1,5 @@
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import case, func
@@ -8,13 +8,12 @@ from typing import List
 
 from .. import database, models, schemas, auth
 from ..timeutils import utcnow, to_utc_naive, iso_utc, utc_to_local
-from ..services import email, filtros
+from ..services import email, filtros, reportes
 from ..services import estados as estados_service, sla as sla_service
-from ..services import retiro as retiro_service, avisos
-from .. import ajustes
+from ..services import retiro as retiro_service
 from ._tickets_comun import con_relaciones, ticket_o_404
 from ..services.ticket_service import (
-    process_ticket_creation, calculate_sla_deadline, log_event, notify_ticket_actors,
+    process_ticket_creation, log_event, notify_ticket_actors,
     garantia_de_compra, validar_fecha_compra
 )
 
@@ -78,10 +77,14 @@ def _fallas_por_producto(filas):
         out["Otros"] = out.pop("Otros", 0) + resto
     return out
 
+SIN_ASIGNAR = "Sin asignar"
+
 def _tickets_por_tecnico(filas):
-    """Un técnico por clave: si dos se llaman igual, se distinguen por su usuario."""
+    """Un técnico por clave: si dos se llaman igual, se distinguen por su usuario. Sin técnico, al final."""
     veces = Counter(nombre for nombre, _, _ in filas)
-    return {f"{nombre} ({usuario})" if veces[nombre] > 1 else nombre: n for nombre, usuario, n in filas}
+    out = {f"{nombre} ({usuario})" if veces[nombre] > 1 else nombre: n for nombre, usuario, n in filas if usuario}
+    sin = sum(n for _, usuario, n in filas if not usuario)
+    return {**out, SIN_ASIGNAR: sin} if sin else out
 
 @router.get("/stats/dashboard", response_model=schemas.DashboardStats)
 def get_dashboard_stats(
@@ -90,8 +93,9 @@ def get_dashboard_stats(
         models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO
     ]))
 ):
-    finales   = {e.valor for e in db.query(models.TicketStatusConfig).filter_by(es_final=True).all()} \
-                or {models.TicketStatus.CERRADO.value, models.TicketStatus.CANCELADO.value}
+    """Los gráficos del panel. Cada número dice qué abarca: la carga, lo abierto; las fallas y el
+    tiempo de reparación, los últimos 90 días (services/reportes.py)."""
+    finales   = estados_service.finales(db)
     cancelado = models.TicketStatus.CANCELADO.value
     T = models.Ticket
     # Los cuatro conteos en una sola consulta (sin tickets, SUM devuelve NULL)
@@ -102,30 +106,20 @@ def get_dashboard_stats(
         contar(T.estado.in_(finales - {cancelado})),
         contar(T.estado == models.TicketStatus.REPARACION.value),
     ).one()
-    # Promedio de reparación: solo los terminados (un cancelado no es una reparación)
-    # Solo las dos fechas (no los tickets enteros); la resta en Python funciona
-    # igual en SQLite y PostgreSQL
-    closed    = db.query(models.Ticket.fecha_creacion, models.Ticket.fecha_cierre).filter(
-        models.Ticket.fecha_cierre != None,  # noqa: E711
-        models.Ticket.estado.in_(finales - {cancelado})).all()
-    avg_time  = 0
-    if closed:
-        total_time = sum((cierre - creacion).total_seconds() for creacion, cierre in closed)
-        avg_time   = (total_time / len(closed)) / 3600
-    products  = db.query(T.producto, func.count(T.id)).group_by(T.producto)\
+    products  = db.query(T.producto, func.count(T.id))\
+                  .filter(T.fecha_creacion >= utcnow() - timedelta(days=reportes.DIAS_PANEL)).group_by(T.producto)\
                   .order_by(func.count(T.id).desc(), T.producto).all()
-    states    = db.query(models.Ticket.estado, func.count(models.Ticket.id)).group_by(models.Ticket.estado).all()
-    techs     = db.query(models.Usuario.nombre, models.Usuario.username, func.count(models.Ticket.id))\
-                  .join(models.Ticket, models.Usuario.id == models.Ticket.tecnico_asignado)\
-                  .group_by(models.Usuario.id, models.Usuario.nombre, models.Usuario.username)\
-                  .order_by(models.Usuario.nombre, models.Usuario.id).all()
+    states    = db.query(T.estado, func.count(T.id)).group_by(T.estado).all()
+    carga     = reportes.carga_por_tecnico(db, finales=finales)
     return {
         "total_tickets": total, "abiertos": abiertos,
         "cerrados": cerrados,   "en_reparacion": reparacion,
-        "tiempo_promedio_reparacion_horas": round(avg_time, 2),
+        "dias": reportes.DIAS_PANEL,
+        "tiempo_reparacion":    reportes.tiempo_de_reparacion(db, finales=finales),
         "fallas_por_producto":  _fallas_por_producto([tuple(p) for p in products]),
         "tickets_por_estado":   {s[0]: s[1] for s in states},
-        "tickets_por_tecnico":  _tickets_por_tecnico(techs),
+        "tickets_por_tecnico":  _tickets_por_tecnico(carga["banco"]),
+        "fuera_del_banco":      {k: carga[k] for k in ("listos", "enviados", "fabricante")},
     }
 
 # ── Resumen para las tarjetas del listado (todos los roles) ──────────────────
@@ -199,10 +193,12 @@ def presupuestos_pendientes(
     ]))
 ):
     """Presupuestos enviados que el cliente todavía no aprobó ni rechazó, del más viejo al más nuevo.
-    Los de tickets ya terminados no esperan nada."""
+    Los de tickets ya terminados no esperan nada. Corta en 100 (la pantalla dice «100 o más»).
+    El total, solo al administrador: el panel queda a la vista en el mostrador."""
     from sqlalchemy.orm import joinedload, selectinload
     P = models.Presupuesto
     ahora = utcnow()
+    es_admin = current_user.rol == models.UserRole.ADMINISTRADOR
     filas = (db.query(P).options(joinedload(P.ticket).joinedload(models.Ticket.cliente),
                                  selectinload(P.items))
              .join(P.ticket)
@@ -212,7 +208,7 @@ def presupuestos_pendientes(
     return [{"id": p.ticket_id, "numero_rma": p.ticket.numero_rma, "producto": p.ticket.producto,
              "cliente": p.ticket.cliente.nombre if p.ticket.cliente else None,
              "telefono": p.ticket.cliente.telefono if p.ticket.cliente else None,
-             "total": sum(i.cantidad * i.precio_cliente for i in p.items),
+             **({"total": sum(i.cantidad * i.precio_cliente for i in p.items)} if es_admin else {}),
              "dias_esperando": max(0, (ahora - p.fecha_actualizacion).days) if p.fecha_actualizacion else 0}
             for p in filas if p.ticket]
 

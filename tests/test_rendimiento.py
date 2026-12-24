@@ -182,7 +182,7 @@ def test_panel_muestra_los_diez_productos_con_mas_tickets(client, admin, make_us
     nombres, cantidades = list(d["fallas_por_producto"]), list(d["fallas_por_producto"].values())
     assert len(nombres) == 11 and nombres[-1] == "Otros"
     assert cantidades[:-1] == sorted(cantidades[:-1], reverse=True)
-    assert sum(cantidades) == d["total_tickets"]                    # no se pierde ninguno
+    assert sum(cantidades) <= d["total_tickets"]                    # solo los últimos 90 días
 
 
 def test_otros_solo_si_hay_mas_de_diez_productos():

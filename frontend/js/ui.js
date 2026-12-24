@@ -1175,12 +1175,21 @@ const ui = {
             document.querySelectorAll('[data-stat-admin]').forEach(components.siCargo);
             if (!this._estadosCache.length) this._estadosCache = estados;
             const promedio = document.getElementById('avg-repair-time');
-            promedio.innerText = stats.cerrados ? `${Number(stats.tiempo_promedio_reparacion_horas).toLocaleString(I18N.locale)}h` : '—';
-            promedio.nextElementSibling.innerText = stats.cerrados ? 'Tiempo prom. reparación' : 'Todavía no hay reparaciones cerradas';
+            const { horas, casos } = stats.tiempo_reparacion;
+            const num = n => n.toLocaleString(I18N.locale, { maximumFractionDigits: 1 });
+            promedio.innerText = !casos ? '—' : horas > 48 ? I18N.t('{0} días', num(horas / 24)) : `${num(horas)} h`;
+            document.getElementById('avg-repair-detalle').innerText = !casos ? I18N.t('Sin cierres en 90 días')
+                : I18N.t(casos === 1 ? 'un solo cierre' : 'la mitad de {0} cierres tardó eso o menos', casos);
             // Sin datos: un mensaje en lugar del gráfico vacío
             const vacio = (id, texto) => {
                 const caja = document.getElementById(id)?.parentElement;
                 if (caja) caja.innerHTML = `<div class="h-full flex items-center justify-center text-center text-sm text-gray-400 px-4">${texto}</div>`;
+            };
+
+            // Lo mismo que el gráfico, en texto, para quien usa lector de pantalla
+            const enTexto = (id, etiquetas, datos) => {
+                const ul = document.querySelector(`[data-lista="${id}"]`);
+                if (ul) ul.innerHTML = etiquetas.map((l, i) => `<li>${esc(l)}: ${datos[i]}</li>`).join('');
             };
 
             ['myChart1','myChart2','myChart3'].forEach(k => {
@@ -1192,7 +1201,8 @@ const ui = {
             // Nombres largos: recortados con "…" (el nombre completo queda en el tooltip)
             const corto = (s, n = 16) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
             const leyenda = { position: 'right', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 7, boxHeight: 7, padding: 8, font: { size: 11 },
-                generateLabels: ch => Chart.overrides.doughnut.plugins.legend.labels.generateLabels(ch).map(l => ({ ...l, text: corto(l.text, 15) })) } };
+                generateLabels: ch => Chart.overrides.doughnut.plugins.legend.labels.generateLabels(ch)
+                    .map(l => ({ ...l, text: `${corto(l.text, 15)} · ${ch.data.datasets[0].data[l.index]}` })) } };
 
             // Los colores son los de Administración → Estados; estos quedan de respaldo
             const colorEstado = Object.fromEntries(this._estadosCache.map(e => [e.valor, e.color]));
@@ -1202,11 +1212,13 @@ const ui = {
                 'Esperando repuestos': '#f97316', 'Reparado': '#14b8a6',
                 'Enviado al cliente': '#0ea5e9', 'Cerrado': '#6b7280', 'Cancelado': '#ef4444',
             };
-            const stateLabels = Object.keys(stats.tickets_por_estado);
-            const stateData   = Object.values(stats.tickets_por_estado);
+            const terminado = new Set(['Cerrado', 'Cancelado', ...this._estadosCache.filter(e => e.es_final).map(e => e.valor)]);
+            const stateLabels = Object.keys(stats.tickets_por_estado).filter(e => !terminado.has(e));
+            const stateData   = stateLabels.map(e => stats.tickets_por_estado[e]);
             const stateBgs    = stateLabels.map(l => colorEstado[l] || stateColors[l] || '#94a3b8');
-            if (!stateData.length) vacio('chart-states', 'Todavía no hay tickets');
+            if (!stateData.length) vacio('chart-states', 'Ningún ticket abierto');
             else {
+            enTexto('chart-states', stateLabels.map(l => I18N.tr(l)), stateData);
             window.myChart1 = new Chart(document.getElementById('chart-states').getContext('2d'), {
                 type: 'doughnut',
                 data: {
@@ -1218,22 +1230,32 @@ const ui = {
             }
             if (!Object.keys(stats.fallas_por_producto).length) vacio('chart-products', 'Sin fallas registradas');
             else {
+            const productos = Object.keys(stats.fallas_por_producto).map(l => l === 'Otros' || l === 'Sin producto' ? I18N.tr(l) : l);
+            enTexto('chart-products', productos, Object.values(stats.fallas_por_producto));
             window.myChart2 = new Chart(document.getElementById('chart-products').getContext('2d'), {
                 type: 'bar',
-                data: { labels: Object.keys(stats.fallas_por_producto).map(l => l === 'Otros' || l === 'Sin producto' ? I18N.tr(l) : l), datasets: [{ label: I18N.tr('Fallas'), data: Object.values(stats.fallas_por_producto), backgroundColor: '#3b82f6', borderRadius: 4, maxBarThickness: 18 }] },
+                data: { labels: productos, datasets: [{ label: I18N.tr('Fallas'), data: Object.values(stats.fallas_por_producto), backgroundColor: '#3b82f6', borderRadius: 4, maxBarThickness: 18 }] },
                 options: { ...opts, indexAxis: 'y', plugins: { legend: { display: false } },
                     scales: { y: { grid: { display: false }, ticks: { font: { size: 11 }, callback(v) { return corto(this.getLabelForValue(v)); } } },
                               x: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: 'rgba(148,163,184,.2)' } } } },
             });
             }
-            if (!Object.keys(stats.tickets_por_tecnico).length) vacio('chart-techs', 'Ningún ticket asignado a un técnico todavía');
+            if (!Object.keys(stats.tickets_por_tecnico).length) vacio('chart-techs', 'Ningún equipo en el banco');
             else {
+            const tecnicos = Object.keys(stats.tickets_por_tecnico).map(l => l === 'Sin asignar' ? I18N.tr(l) : l);
+            enTexto('chart-techs', tecnicos, Object.values(stats.tickets_por_tecnico));
             window.myChart3 = new Chart(document.getElementById('chart-techs').getContext('2d'), {
                 type: 'doughnut',
-                data: { labels: Object.keys(stats.tickets_por_tecnico), datasets: [{ data: Object.values(stats.tickets_por_tecnico), backgroundColor: ['#f59e0b','#10b981','#3b82f6','#8b5cf6','#ef4444'], borderWidth: 2 }] },
+                data: { labels: tecnicos, datasets: [{ data: Object.values(stats.tickets_por_tecnico), backgroundColor: tecnicos.map((_, i) => Object.keys(stats.tickets_por_tecnico)[i] === 'Sin asignar' ? '#94a3b8' : ['#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ef4444'][i % 5]), borderWidth: 2 }] },
                 options: { ...opts, cutout: '62%', plugins: { legend: leyenda } },
             });
             }
+            const f = stats.fuera_del_banco, afuera = document.getElementById('carga-afuera');
+            const partes = [f.listos && I18N.t(f.listos === 1 ? '1 listo para retirar' : '{0} listos para retirar', f.listos),
+                f.enviados && I18N.t(f.enviados === 1 ? '1 enviado al cliente' : '{0} enviados al cliente', f.enviados),
+                f.fabricante && I18N.t('{0} en el fabricante', f.fabricante)].filter(Boolean);
+            afuera.textContent = partes.length ? `${I18N.t('Además:')} ${partes.join(' · ')}` : '';
+            afuera.classList.toggle('hidden', !partes.length);
         } catch (err) {
             console.error(err);
             document.querySelectorAll('[data-stat-admin]').forEach(el => components.noCargo(el, () => this.loadAdvancedStats()));
