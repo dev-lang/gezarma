@@ -128,3 +128,62 @@ def test_opciones_del_panel(client, admin, make_user):
     assert o["prioridades"][0] == "Urgente" and "30d" in o["ingresos"]
     assert {"categorias", "etiquetas", "ubicaciones"} <= set(o)
     assert client.get("/tickets/filtros/opciones", headers=cli_h).status_code == 403
+
+
+# ── Trabados ─────────────────────────────────────────────────────────────────
+def _entro_hace(ticket_id, dias):
+    """El último cambio de estado del ticket pasó a ser de hace `dias`."""
+    db = database.SessionLocal()
+    H = models.HistorialEstado
+    fecha = utcnow() - timedelta(days=dias)
+    db.query(H).filter(H.ticket_id == ticket_id, H.fecha > fecha).update({"fecha": fecha})
+    db.commit()
+    db.close()
+
+
+def test_trabados_son_los_que_no_cambian_de_estado(client, admin, make_user, make_ticket):
+    marca, ids, _, _, _, tec = _lote(make_user, make_ticket, 7)
+
+    def trabados():
+        return _rmas(client, admin, q=marca, rapido="trabados")[0]
+
+    def pasar(i, estado):
+        assert client.put(f"/tickets/{ids[i]}/status", headers=admin, json={"estado": estado}).status_code == 200
+    for i, estado in enumerate(["Esperando repuestos", "Esperando repuestos", "Cerrado", "Enviado al cliente", "Reparado"]):
+        pasar(i, estado)
+        _entro_hace(ids[i], 8 if i != 1 else 6)
+    viejo = {"fecha_creacion": utcnow() - timedelta(days=30)}
+    _cambiar(ids, t4={"fecha_listo": utcnow() - timedelta(days=8)}, t5=viejo, t6=viejo)
+    _entro_hace(ids[5], 30)
+    db = database.SessionLocal()                 # sin historial: cuenta desde el ingreso
+    db.query(models.HistorialEstado).filter_by(ticket_id=ids[6]).delete()
+    db.commit()
+    db.close()
+    assert trabados() == sorted([ids[0], ids[5], ids[6]])
+    n = {r["id"]: r["n"] for r in client.get("/tickets/filtros/rapidos", headers=admin, params={"q": marca}).json()}
+    assert n["trabados"] == 3 and n["listos_sin_retirar"] == 1
+    # Lo que no es cambiar el estado no lo saca; cambiar el estado, sí
+    client.post(f"/tickets/{ids[0]}/comments", headers=admin, json={"comentario": "sigue igual", "is_internal": True})
+    client.put(f"/tickets/{ids[0]}/assign", headers=admin, json={"tecnico_id": tec["id"]})
+    assert ids[0] in trabados()
+    pasar(0, "En reparación")
+    assert ids[0] not in trabados()
+
+
+def test_listos_sin_retirar_solo_los_que_siguen_listos(client, admin, make_user, make_ticket):
+    marca, ids, *_ = _lote(make_user, make_ticket, 4)
+    listo = {"estado": "Reparado", "fecha_listo": utcnow() - timedelta(days=9)}
+    _cambiar(ids, t0=listo, t1={**listo, "estado": "En reparación"}, t2={**listo, "estado": "Enviado al cliente"},
+             t3={"estado": "Esperando repuestos"})
+    for i in ids:
+        _entro_hace(i, 9)
+    assert _rmas(client, admin, q=marca, rapido="listos_sin_retirar")[0] == [ids[0]]
+    # Todo lo abierto con 7 días o más en su estado está en uno de los dos, y no en ambos
+    assert _rmas(client, admin, q=marca, rapido="trabados")[0] == sorted([ids[1], ids[3]])
+    # Si se cambia el estado para retirar, los que ya estaban ahí no tienen fecha de listo: salen en Trabados
+    client.put("/config/ajustes", headers=admin, json={"retiro_estado": "Esperando repuestos"})
+    try:
+        assert _rmas(client, admin, q=marca, rapido="listos_sin_retirar")[0] == []
+        assert _rmas(client, admin, q=marca, rapido="trabados")[0] == sorted([ids[0], ids[1], ids[3]])
+    finally:
+        client.put("/config/ajustes", headers=admin, json={"retiro_estado": "Reparado"})

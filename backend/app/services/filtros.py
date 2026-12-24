@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import HTTPException, Request
-from sqlalchemy import and_, case, exists, func, or_, select
+from sqlalchemy import and_, case, exists, func, not_, or_, select
 from sqlalchemy.orm import Session
 
 from .. import ajustes, models
@@ -226,9 +226,31 @@ def _c_presupuesto_sin_respuesta(cx, d):
 
 
 def _c_listo_sin_retirar(cx, d):
+    """Siguen en el estado de retiro: fecha_listo no se borra al volver a repararlo o despacharlo."""
     T = models.Ticket
     antes = cx.ahora - timedelta(days=d.get("dias", 7))
-    return and_(T.fecha_listo.isnot(None), T.fecha_listo <= antes, cx.abierto)
+    return and_(_listo(cx), T.fecha_listo <= antes)
+
+
+def _listo(cx):
+    return and_(models.Ticket.estado == ajustes.get(cx.db, "retiro_estado"), models.Ticket.fecha_listo.isnot(None))
+
+
+def en_el_estado_desde():
+    """Desde cuándo está en el estado de hoy: el último cambio del historial o, si no hay, el ingreso."""
+    T, H = models.Ticket, models.HistorialEstado
+    ultimo = (select(func.max(H.fecha)).where(H.ticket_id == T.id, or_(H.tipo_evento == models.EventoHistorial.CAMBIO_ESTADO.value,
+                                                                           H.tipo_evento.is_(None)))   # los muy viejos no tienen tipo
+              .correlate(T).scalar_subquery())
+    return func.coalesce(ultimo, T.fecha_creacion)
+
+
+def _c_trabado(cx, d):
+    """Abiertos que no cambian de estado hace `dias`. Los listos para retirar tienen su filtro.
+    Primero lo barato: los contadores evalúan esto sobre todos los tickets."""
+    antes = cx.ahora - timedelta(days=d.get("dias", 7))
+    return and_(cx.abierto, models.Ticket.estado != models.TicketStatus.ENVIADO.value,
+                not_(_listo(cx)), en_el_estado_desde() <= antes)
 
 
 def _c_reingreso(cx, d):
@@ -261,6 +283,7 @@ CONDICIONES = {
     "sla_por_vencer": _c_sla_por_vencer, "presupuesto_sin_respuesta": _c_presupuesto_sin_respuesta,
     "listo_sin_retirar": _c_listo_sin_retirar, "reingreso": _c_reingreso, "ingresado_hoy": _c_ingresado_hoy,
     "fuera_del_taller": _c_fuera_del_taller, "en_proceso": _c_en_proceso, "cerrado": _c_cerrado,
+    "trabado": _c_trabado,
 }
 
 
