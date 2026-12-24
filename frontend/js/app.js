@@ -35,7 +35,7 @@ const app = {
         // ── Auth ──────────────────────────────────────────────────────────
         on('to-register', 'click', e => { e.preventDefault(); ui.showSection('register'); });
         on('to-login', 'click', e => { e.preventDefault(); ui.showSection('login'); });
-        on('logout-btn', 'click', () => auth.logout());
+        on('logout-btn', 'click', () => auth.logout({ aMano: true }));
         on('dark-toggle',  'click', () => ui.toggleDark());
         on('back-to-list', 'click', () => ui.volver());
         on('back-to-dashboard-from-tickets', 'click', () => ui.initDashboard());

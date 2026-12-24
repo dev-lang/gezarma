@@ -53,7 +53,7 @@ const Barra = (() => {
         _iniciada = true;
         $('user-menu-btn')?.addEventListener('click', e => { e.stopPropagation(); crear(false); menu(); });
         $('menu-dark')?.addEventListener('click', () => { ui.toggleDark(); menu(false); });
-        $('menu-logout')?.addEventListener('click', () => auth.logout());
+        $('menu-logout')?.addEventListener('click', () => auth.logout({ aMano: true }));
         $('menu-horas')?.addEventListener('click', () => { menu(false); window.Horas?.abrir(); });
         $('menu-admin')?.addEventListener('click', () => { menu(false); ui.loadAdminPanel(); });
         $('menu-ir')?.addEventListener('click', () => { menu(false); window.Nav?.paleta(); });

@@ -14,6 +14,7 @@ Object.assign(app, {
         const _user = auth.getUser();
         if (_user && _user.role !== 'cliente') {
             document.getElementById('internal-note-row')?.classList.replace('hidden','flex');
+            document.getElementById('adjuntos-quien')?.classList.remove('hidden');
             document.getElementById('new-comment')?.setAttribute('aria-describedby', 'internal-note-hint');
         }
 
@@ -25,6 +26,7 @@ Object.assign(app, {
             if (boton) boton.textContent = I18N.t(interna ? 'Guardar nota interna' : 'Enviar');
         };
         on('is-internal-toggle', 'change', pintarQuienLoVe);
+        Borrador.conectar(on);
 
         // ── Detail: comment ───────────────────────────────────────────────
         on('add-comment-btn', 'click', async () => {
@@ -35,6 +37,7 @@ Object.assign(app, {
             try {
                 await api.addComment(ticketId, text, isInternal);
                 toast.success(isInternal ? 'Nota interna guardada.' : 'Comentario enviado.');
+                Borrador.enviado(ticketId, 'comentario');
                 if (ui.currentTicketId !== ticketId) return;   // se abrió otro ticket: lo escrito ahí no se toca
                 document.getElementById('new-comment').value = '';
                 const tog = document.getElementById('is-internal-toggle');

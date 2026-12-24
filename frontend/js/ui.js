@@ -773,6 +773,7 @@ const ui = {
         if (typeof Tiempo !== 'undefined') { Tiempo.cargarDetalle(ticket.id); Tiempo.chip(); }
         if (typeof Ubic !== 'undefined') Ubic.cargarDetalle(ticket);
         if (typeof Envios !== 'undefined') Envios.cargarDetalle(ticket);
+        Borrador.reponer(ticket.id);
     },
 
     // ── Comments / History / Attachments ───────────────────────────────────

@@ -30,7 +30,9 @@ const auth = {
         }));
     },
 
-    logout() {
+    /** aMano: apretó «Cerrar sesión» (si se venció sola, lo que estaba escribiendo se conserva). */
+    logout({ aMano = false } = {}) {
+        if (aMano) window.Borrador?.olvidar();
         if (window.Notif) window.Notif.stop();
         localStorage.removeItem("token");
         localStorage.removeItem("user_info");

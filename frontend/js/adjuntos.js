@@ -23,15 +23,20 @@ const Adjuntos = (() => {
     }
 
     async function elegidos(e) {
-        const files = Array.from(e.target.files || []);
+        const originales = Array.from(e.target.files || []);
         e.target.value = '';   // para poder elegir el mismo archivo otra vez
-        if (!files.length) return;
+        if (!originales.length) return;
+        const ticketId = ui.currentTicketId;
+        // Las fotos del taller se achican antes de mirar el peso. Al cliente no se le toca lo que manda
+        const achicar = ['administrador', 'tecnico'].includes(auth.getUser()?.role);
+        const files = [];
+        for (const f of originales) files.push(achicar && ['jpg', 'jpeg', 'png'].includes(ext(f)) ? await reducirFoto(f) : f);
+        if (ui.currentTicketId !== ticketId) return;
         const malos = files.filter(f => !PERMITIDOS.includes(ext(f)) || f.size > MAX_ARCHIVO);
         if (malos.length) {
             toast.error(malos.map(f => PERMITIDOS.includes(ext(f)) ? `${f.name}: supera 10 MB` : `${f.name}: tipo no permitido`).join(' · '));
             return;
         }
-        const ticketId = ui.currentTicketId;
         let espacio = { used_mb: 0, remaining_mb: 10, limit_mb: 10 };
         try { espacio = (await api.getAttachments(ticketId)).storage || espacio; } catch { /* valores por defecto */ }
 

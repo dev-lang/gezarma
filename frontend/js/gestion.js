@@ -152,11 +152,10 @@ const Gestion = (() => {
         if (!partId) return;
         try {
             const t = await api.addPart(ticketId, partId, cant);
-            // La lista de repuestos se redibuja con el detalle: se conserva el
-            // diagnóstico que se esté escribiendo y el lugar de la pantalla
-            const borrador = $('update-diagnostic')?.value || '', y = window.scrollY;
+            // La lista de repuestos se redibuja con el detalle: se conserva el lugar de la
+            // pantalla (lo que se esté escribiendo lo repone borrador.js)
+            const y = window.scrollY;
             if (ui.currentTicketId === ticketId) await ui.showTicketDetail(t);
-            if ($('update-diagnostic') && borrador) { $('update-diagnostic').value = borrador; $('save-mgmt-btn').disabled = false; }
             window.scrollTo(0, y);
             toast.success(I18N.t('Repuesto agregado al ticket.'));
         } catch (err) { toast.error(err.message); }
@@ -168,11 +167,13 @@ const Gestion = (() => {
         if (!texto) return;
         try {
             await api.addComment(ticketId, `DIAGNÓSTICO TÉCNICO: ${texto}`);
-            campo.value = '';
+            Borrador.enviado(ticketId, 'diagnostico');
+            toast.success(I18N.t('Diagnóstico guardado.'));
+            if (ui.currentTicketId !== ticketId) return;
+            $('update-diagnostic').value = '';
             $('save-mgmt-btn').disabled = true;
             ui.loadComments(ticketId);
             ui.loadHistory(ticketId);
-            toast.success(I18N.t('Diagnóstico guardado.'));
         } catch (err) { toast.error(err.message); }
     }
 
