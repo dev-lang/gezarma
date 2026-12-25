@@ -3,11 +3,12 @@
  * lo manda la persona (acá no se envía nada solo). Se activa y configura en Ajustes → Retiro y encuesta.
  *
  *   await WhatsApp.preparar();                              // lee los ajustes (con caché); antes de armar el HTML
- *   WhatsApp.boton(tel, WhatsApp.mensajes.retiro(t))        // '' si no hay teléfono o está desactivado; si no sirve, lo dice
+ *   WhatsApp.boton(tel, t.whatsapp)                         // '' si no hay teléfono o está desactivado; si no sirve, lo dice
  *   WhatsApp.boton(tel, texto, { compacto: true })          // solo el ícono
  *   WhatsApp.noSirve(tel)                                   // está cargado, pero no alcanza para escribirle
  *
- * Los mensajes aceptan las filas de las alertas (cliente) y el ticket del detalle (usuario_nombre).
+ * El texto lo arma el servidor en el idioma del cliente (services/whatsapp.py): viene en las filas de las alertas y en
+ * tickets/{id}/aviso.
  */
 const WhatsApp = (() => {
     const CACHE_MS = 60 * 1000;   // así un cambio en Ajustes se ve sin recargar la página
@@ -78,20 +79,6 @@ const WhatsApp = (() => {
             icono('mensaje', 'w-4 h-4')}${compacto ? '' : '<span translate="no">WhatsApp</span>'}</a>`;
     }
 
-    // ── Mensajes ─────────────────────────────────────────────────────────────
-    function armar(plantilla, t) {
-        const taller = window.Barra?.datosMarca?.().nombre || 'GEZARMA';
-        const equipo = [t.numero_rma, t.producto].filter(Boolean).join(' · ');
-        return I18N.t(plantilla, t.cliente || t.usuario_nombre || '', taller, equipo).replace(/^(\S+) ,/, '$1,');
-    }
-    const mensajes = {
-        retiro: t => armar(t.sin_reparar   // rechazó el presupuesto (GET tickets/retiro/pendientes)
-            ? 'Hola {0}, te escribimos de {1}. Ya podés pasar a buscar tu equipo ({2}); no se hizo la reparación.'
-            : 'Hola {0}, te escribimos de {1}. Tu equipo ({2}) ya está listo para retirar.', t),
-        presupuesto: t => armar('Hola {0}, te escribimos de {1}. Ya está el presupuesto de tu equipo ({2}) y esperamos tu respuesta para seguir.', t),
-        saludo: t => armar('Hola {0}, te escribimos de {1} por tu equipo ({2}).', t),
-    };
-
-    return { preparar, numero, noSirve, link, boton, mensajes };
+    return { preparar, numero, noSirve, link, boton };
 })();
 window.WhatsApp = WhatsApp;

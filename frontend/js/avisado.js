@@ -4,7 +4,8 @@
  *   Avisado.revisar(ticketId)     // después de enviar un presupuesto o dejarlo listo: si no le sale el mail, «avisale vos»
  *   Avisado.preguntar(ticketId)   // ¿cómo le avisaste? Lo anota y devuelve la ficha, o null si cancela
  *   Avisado.boton(ticketId)       // el botón de las filas; Avisado.texto(t.avisado) dice quién y cuándo
- *   Avisado.enTicket(ticketId)    // el renglón de los datos del cliente
+ *   Avisado.enTicket(ticketId)    // en los datos del cliente: el botón de WhatsApp y quién le avisó. Llamarlo cuando
+ *                                 // cambia el estado, el presupuesto o el teléfono: el mensaje es otro
  */
 const Avisado = (() => {
     const CANALES = [['telefono', 'Por teléfono', 'telefono'], ['whatsapp', 'Por WhatsApp', 'mensaje'],
@@ -64,10 +65,9 @@ const Avisado = (() => {
             const [f] = await Promise.all([api.request(`tickets/${ticketId}/aviso`), window.WhatsApp?.preparar()]);
             if (ui.currentTicketId === ticketId) enTicket(ticketId, f);
             if (!f.motivo) return;
-            const mensaje = window.WhatsApp?.mensajes[f.de_que]?.(f);
             toast.avisar(`${I18N.t(f.motivo)}: ${I18N.t('avisale vos')}`, {
                 debajo: `<div class="flex flex-wrap items-center gap-3 mt-2 text-sm">
-                    ${f.telefono ? `<a href="tel:${esc(f.telefono)}" class="font-semibold text-gray-800 underline-offset-2 hover:underline">${esc(f.telefono)}</a>${window.WhatsApp?.boton(f.telefono, mensaje) || ''}`
+                    ${f.telefono ? `<a href="tel:${esc(f.telefono)}" class="font-semibold text-gray-800 underline-offset-2 hover:underline">${esc(f.telefono)}</a>${window.WhatsApp?.boton(f.telefono, f.whatsapp) || ''}`
                         : `<span class="text-gray-500">${esc(I18N.t('Tampoco tiene teléfono cargado.'))}</span>`}</div>`,
                 texto: I18N.t('Ya le avisé'), hacer: () => anotar(ticketId), duracion: DURACION });
         } catch { /* es una ayuda: el cambio ya se guardó */ }
@@ -76,8 +76,10 @@ const Avisado = (() => {
     async function enTicket(ticketId, ficha = null) {
         const caja = document.getElementById('client-avisado');
         if (!caja || !ui._esTaller()) return;
-        try { ficha = ficha || await api.request(`tickets/${ticketId}/aviso`); } catch { return; }
+        try { [ficha] = await Promise.all([ficha || api.request(`tickets/${ticketId}/aviso`), window.WhatsApp?.preparar()]); } catch { return; }
         if (ui.currentTicketId !== ticketId) return;
+        const chat = document.getElementById('client-whatsapp');
+        if (chat && window.WhatsApp) chat.innerHTML = WhatsApp.boton(ficha.telefono, ficha.whatsapp);
         caja.classList.toggle('hidden', !ficha.de_que);
         caja.innerHTML = ficha.de_que ? `${ficha.avisado ? `<span class="text-xs text-gray-500">${esc(texto(ficha.avisado))}</span>` : ''}${boton(ticketId)}` : '';
         caja.querySelector('[data-avise]')?.addEventListener('click', () => anotar(ticketId));

@@ -116,12 +116,12 @@ def ultimo_contacto(db: Session, t: models.Ticket) -> str:
 
 
 def ficha(db: Session, t: models.Ticket) -> dict:
-    """Para el ticket: de qué hay que avisarle, por qué no le llega el mail (None = le llega) y quién lo contactó."""
-    from . import email, retiro
+    """Para el ticket: de qué hay que avisarle, por qué no le llega el mail (None = le llega), quién lo
+    contactó y el mensaje de WhatsApp."""
+    from . import email, whatsapp
     toca, u = pendiente(db, t), t.cliente
     es_cliente = u is not None and u.rol == models.UserRole.CLIENTE
     return {"de_que": toca[0] if toca else None,
             "motivo": email.por_que_no(db, u, *MAILS[toca[0]]) if toca and es_cliente else None,
-            "cliente": u.nombre if u else None, "telefono": u.telefono if u else None,
-            "numero_rma": t.numero_rma, "producto": t.producto, "sin_reparar": retiro.sin_reparar(db, t),
+            "telefono": u.telefono if u else None, "whatsapp": whatsapp.mensaje(db, t),
             "avisado": contactos(db, toca[0], {t.id: toca[1]}).get(t.id) if toca else None}

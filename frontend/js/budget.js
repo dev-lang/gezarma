@@ -34,9 +34,6 @@ let _iva             = null; // alícuota que se le suma hoy a un borrador (Ajus
 
 const cantidadTxt = n => (+n || 0).toLocaleString(I18N.locale, { maximumFractionDigits: 2 });   // 1,5
 
-/** Estado del presupuesto que se está viendo, o null si no hay (o todavía no cargó) para ese ticket. */
-export const estadoDe = ticketId => (_currentBudget?.ticket_id === ticketId ? _currentBudget.estado : null);
-
 let _productoTicket = null;   // producto_id del ticket: sus plantillas se sugieren primero
 
 export async function initPresupuestoCard(ticketId, userRole, productoId = null) {
@@ -172,6 +169,7 @@ async function cambiarEstado(estado, userRole, { ticket_id: id, version } = _cur
     try {
         const nuevo = estado === "mostrador" ? await api.aceptadoEnMostrador(id, version, respuesta.nota)
             : await api.updateEstadoPresupuesto(id, estado, version, respuesta);
+        if (_esTaller && estado !== "enviado") window.Avisado?.enTicket(id);      // el mensaje de WhatsApp es otro
         if (id === _currentTicketId) _currentBudget = nuevo;   // si se abrió otro ticket, su tarjeta no se toca
         return true;
     } catch (e) {
@@ -606,6 +604,7 @@ async function saveBudget(userRole) {
         _currentBudget = guardado;
         closeBudgetModal();
         renderPresupuestoCard(_currentBudget, userRole);
+        window.Avisado?.enTicket(ticketId);
     } catch (e) {
         showToast(e.message || "Error al guardar el presupuesto", "error");
     }

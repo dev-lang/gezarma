@@ -518,24 +518,6 @@ const ui = {
         return ['Cerrado', 'Cancelado'].includes(estado) || !!this._estadosCache.find(e => e.valor === estado)?.es_final;
     },
 
-    /** Botón de WhatsApp junto al teléfono del cliente (solo taller; whatsapp.js es opcional). */
-    async _botonWhatsApp(ticket) {
-        const caja = document.getElementById('client-whatsapp');
-        if (!caja || !window.WhatsApp || !this._esTaller()) return;
-        await WhatsApp.preparar();
-        const texto = () => {
-            const t = this._ticketCache[ticket.id] || ticket;
-            const pres = window.Budget?.estadoDe(t.id);
-            const cual = t.estado === this._estadoRetiro ? 'retiro'
-                : pres === 'enviado' && !this._esEstadoFinal(t.estado) ? 'presupuesto' : 'saludo';
-            return WhatsApp.mensajes[cual]({ ...t, sin_reparar: pres === 'rechazado' });
-        };
-        caja.innerHTML = WhatsApp.boton(ticket.usuario_telefono, texto());
-        // El estado y el presupuesto cambian sin redibujar la pantalla: el mensaje se arma de nuevo al tocarlo
-        const link = caja.querySelector('a');
-        link?.addEventListener('click', () => { link.href = WhatsApp.link(ticket.usuario_telefono, texto()); });
-    },
-
     /** Solo el teléfono, y solo el de un cliente: el resto de sus datos se edita en Administración. */
     async _corregirTelefono(id) {
         const actual = () => this._ticketCache[id]?.usuario_telefono || '';
@@ -554,7 +536,7 @@ const ui = {
         const t = await Gestion.refrescar(id);
         if (this.currentTicketId !== id) return;
         document.getElementById('client-telefono').innerText = t.usuario_telefono || I18N.t('Sin registrar');
-        this._botonWhatsApp(t);
+        Avisado.enTicket(id);
     },
 
     /** Pestañas: la activa queda marcada y es la única a la que llega Tab; a la otra se va con las flechas. */
@@ -658,7 +640,6 @@ const ui = {
         document.getElementById('client-email').innerText     = ticket.usuario_email    || '—';
         document.getElementById('client-telefono').innerText  = ticket.usuario_telefono || 'Sin registrar';
         document.getElementById('client-rol').innerText       = rolLabels[ticket.usuario_rol] || ticket.usuario_rol || '—';
-        this._botonWhatsApp(ticket);
         const corregir = document.getElementById('client-telefono-corregir');
         corregir?.classList.toggle('hidden', !this._esTaller() || ticket.usuario_rol !== 'cliente');
         corregir?.addEventListener('click', () => this._corregirTelefono(ticket.id));

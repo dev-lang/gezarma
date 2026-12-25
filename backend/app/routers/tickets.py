@@ -9,7 +9,7 @@ from typing import List, Literal
 
 from .. import database, models, schemas, auth
 from ..timeutils import now_local, utcnow, to_utc_naive, iso_utc, utc_to_local
-from ..services import avisos, avisos_cliente, email, filtros, importes, reportes, series, stock_service, telefonos
+from ..services import avisos, avisos_cliente, email, filtros, importes, reportes, series, stock_service, telefonos, whatsapp
 from ..services import estados as estados_service, sla as sla_service
 from ..services import retiro as retiro_service
 from ._tickets_comun import con_relaciones, ticket_o_404
@@ -205,6 +205,7 @@ def presupuestos_pendientes(
     ahora = utcnow()
     es_admin = current_user.rol == models.UserRole.ADMINISTRADOR
     filas = (db.query(P).options(joinedload(P.ticket).joinedload(models.Ticket.cliente),
+                                 joinedload(P.ticket).joinedload(models.Ticket.presupuesto),
                                  selectinload(P.items))
              .join(P.ticket)
              .filter(P.estado == models.PresupuestoEstado.ENVIADO.value,
@@ -217,7 +218,7 @@ def presupuestos_pendientes(
              "telefono": p.ticket.cliente.telefono if p.ticket.cliente else None,
              **({"total": importes.del_presupuesto(db, p).final} if es_admin else {}),
              "dias_esperando": max(0, (ahora - p.fecha_actualizacion).days) if p.fecha_actualizacion else 0,
-             "avisado": avisados.get(p.ticket_id)}
+             "avisado": avisados.get(p.ticket_id), "whatsapp": whatsapp.mensaje(db, p.ticket, avisos_cliente.PRESUPUESTO)}
             for p in filas if p.ticket]
 
 @router.get("/retiro/pendientes")
@@ -239,7 +240,8 @@ def retiro_pendientes(
                     "listo_desde": iso_utc(i["listo_desde"]), "vence": iso_utc(i["vence"]),
                     "dias_esperando": i["dias_esperando"], "dias_restantes": i["dias_restantes"],
                     "vencido": i["vencido"], "sin_reparar": i["sin_reparar"], "firmado": i["firmado"],
-                    "recordatorios": i["recordatorios"], "avisado": avisados.get(t.id)})
+                    "recordatorios": i["recordatorios"], "avisado": avisados.get(t.id),
+                    "whatsapp": whatsapp.mensaje(db, t, avisos_cliente.RETIRO)})
     return out
 
 # ── Avisarle al cliente (services/avisos_cliente.py) ──────────────────────────

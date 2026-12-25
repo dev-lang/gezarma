@@ -66,11 +66,11 @@ const Alertas = (() => {
     /** Segundo renglón: con veinte iguales del mismo cliente, lo que los distingue es la serie. */
     const equipo = t => `<span class="block text-xs text-gray-500"><span translate="no">${esc(t.producto || '')}</span>${t.serie ? ` · ${esc(I18N.t('N° de serie: {0}', t.serie))}` : ''}</span>`;
     // whatsapp.js es opcional: sin él, la fila queda sin botón
-    const whatsapp = (t, mensaje) => window.WhatsApp?.boton(t.telefono, WhatsApp.mensajes[mensaje](t), { compacto: true }) || '';
+    const whatsapp = t => window.WhatsApp?.boton(t.telefono, t.whatsapp, { compacto: true }) || '';
 
     // Quién le avisó y, si falta, el botón para anotarlo (avisado.js, solo el taller)
     const avisado = t => { const a = window.Avisado?.texto(t.avisado); return a ? `<span class="block text-xs text-gray-500">${esc(a)}</span>` : ''; };
-    const acciones = (t, mensaje) => `<div class="shrink-0 flex flex-col items-end gap-1">${whatsapp(t, mensaje)}${window.Avisado?.boton(t.id) || ''}</div>`;
+    const acciones = t => `<div class="shrink-0 flex flex-col items-end gap-1">${whatsapp(t)}${window.Avisado?.boton(t.id) || ''}</div>`;
 
     function filaSla(t) {
         return filaTicket(t, `${esc(t.estado)}${t.tecnico_nombre ? ' · ' + esc(t.tecnico_nombre) : ' · sin técnico'}`,
@@ -81,7 +81,7 @@ const Alertas = (() => {
         if (t.firmado) return filaTicket(t, contacto(t) + equipo(t), 'text-gray-500', 'firmado, falta cerrar');
         return filaTicket(t, contacto(t) + equipo(t) + avisado(t), t.vencido ? 'text-red-600' : 'text-emerald-700',
             t.vencido ? `plazo vencido · ${t.dias_esperando} días` : `${t.dias_esperando} días · quedan ${t.dias_restantes}`,
-            acciones(t, 'retiro'));
+            acciones(t));
     }
 
     function filaPresupuesto(t) {
@@ -89,7 +89,7 @@ const Alertas = (() => {
         const monto = t.total == null ? '' : ` · <span class="whitespace-nowrap">${esc(I18N.t('presupuestado {0}', '$ ' + Number(t.total).toLocaleString(I18N.locale, { maximumFractionDigits: 0 })))}</span>`;
         return filaTicket(t, contacto(t) + monto + equipo(t) + avisado(t), t.dias_esperando >= 3 ? 'text-red-600' : 'text-blue-700',
             t.dias_esperando === 0 ? 'enviado hoy' : t.dias_esperando === 1 ? 'hace 1 día' : `hace ${t.dias_esperando} días`,
-            acciones(t, 'presupuesto'));
+            acciones(t));
     }
 
     /** Abrir el ticket de una fila. Los links y botones de adentro (WhatsApp) hacen lo suyo y no lo abren. */
