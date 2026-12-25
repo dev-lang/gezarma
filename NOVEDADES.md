@@ -2,6 +2,10 @@
 
 Qué cambió en cada versión. La versión es la fecha: se ve en *Administración → Ajustes → General*.
 
+## 2026.12.25.2
+
+- **Encontrar el equipo:** la búsqueda de arriba también encuentra por nombre y teléfono del cliente, escrito de cualquier forma, y el RMA o la serie exactos salen primero. El lector abre el ticket al leer la serie de fábrica; con una ventana abierta avisa en vez de cambiar la pantalla.
+
 ## 2026.12.25
 
 **Antes de actualizar:** si un programa o un informe (también en Power BI) lee los CSV que baja GEZARMA, ahora las columnas van separadas con `;` y los decimales con coma.

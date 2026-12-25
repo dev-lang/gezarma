@@ -239,6 +239,7 @@ const Ubic = (() => {
             return true;
         }
         if (r.tipo === 'ticket') {
+            if (Recepcion.ventanaTapa()) return true;
             const t = await api.getTicket(r.id);
             await ui.showTicketDetail(t);
             equipoEscaneado(t);

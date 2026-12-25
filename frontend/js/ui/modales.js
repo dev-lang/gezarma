@@ -20,6 +20,10 @@
     const visible = el => el.isConnected && !el.classList.contains('hidden');
     const enfocables = el => [...el.querySelectorAll(FOCO)].filter(x => x.offsetParent !== null || x === document.activeElement);
 
+    /** ¿Hay alguna ventana abierta? Lo usan los atajos de teclado y el lector de códigos. */
+    window.hayVentana = () => [...document.querySelectorAll('[role=dialog]')].some(d =>
+        visible(d.closest('[id$="-modal"],[data-modal],.fixed') || d));
+
     function preparar(el) {
         const caja = el.querySelector(':scope > [role=dialog]') || el;
         caja.setAttribute('role', 'dialog');

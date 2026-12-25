@@ -35,10 +35,6 @@ const Atajos = (() => {
         const t = e.target;
         return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     };
-    const hayModal = () => [...document.querySelectorAll('[role=dialog]')].some(d => {
-        const caja = d.closest('[id$="-modal"],[data-modal],.fixed') || d;
-        return !caja.classList.contains('hidden') && caja.isConnected;
-    });
     const rol = () => auth.getUser()?.role || '';
     const taller = () => ['administrador', 'tecnico'].includes(rol());
 
@@ -108,7 +104,7 @@ const Atajos = (() => {
             if (rafaga) { _g = 0; return; }
             if (e.ctrlKey || e.metaKey || e.altKey || escribiendo(e) || !auth.isLoggedIn()) return;
             if (!document.getElementById('dashboard-section') && !document.getElementById('app-root')?.children.length) return;
-            if (hayModal() && e.key !== '?') return;
+            if (hayVentana() && e.key !== '?') return;
             const k = e.key.toLowerCase();
             if (_g && ahora - _g < 1200) {
                 _g = 0;

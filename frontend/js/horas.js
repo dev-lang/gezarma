@@ -353,7 +353,7 @@ const Horas = (() => {
                     <li><button type="button" data-elegir="${t.id}" class="w-full text-left px-3 py-2 hover:bg-blue-50">
                         <span class="font-mono font-bold text-blue-700" translate="no">${esc(t.numero_rma)}</span>
                         <span class="text-gray-700">${esc(t.producto)}</span>
-                        <span class="text-xs text-gray-400">· ${esc(I18N.t(t.estado))}</span></button></li>`).join('')
+                        <span class="text-xs text-gray-400">· ${esc(I18N.t(t.estado))}${t.usuario_nombre ? ` · <span translate="no">${esc(t.usuario_nombre)}</span>` : ''}</span></button></li>`).join('')
                     : `<li class="px-3 py-2 text-gray-400">${esc(I18N.t('Sin resultados'))}</li>`;
                 lista.classList.remove('hidden');
                 lista.querySelectorAll('[data-elegir]').forEach(b => b.addEventListener('click', () => {

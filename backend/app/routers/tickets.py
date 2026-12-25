@@ -8,7 +8,7 @@ from typing import List
 
 from .. import database, models, schemas, auth
 from ..timeutils import now_local, utcnow, to_utc_naive, iso_utc, utc_to_local
-from ..services import avisos, email, filtros, importes, reportes, stock_service
+from ..services import avisos, email, filtros, importes, reportes, stock_service, telefonos
 from ..services import estados as estados_service, sla as sla_service
 from ..services import retiro as retiro_service
 from ._tickets_comun import con_relaciones, ticket_o_404
@@ -246,6 +246,8 @@ def global_search(
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.get_current_user)
 ):
+    """Busca en RMA, serie, producto, descripción y comentarios. El taller busca además por nombre
+    y teléfono del cliente, y el RMA o la serie exactos le salen primero."""
     from sqlalchemy import select
     T, C = models.Ticket, models.Comentario
     es_cliente = current_user.rol == models.UserRole.CLIENTE
@@ -253,13 +255,23 @@ def global_search(
     union = T.id == C.ticket_id
     if es_cliente:
         union = union & (C.is_internal == False)  # noqa: E712
-    coinciden = (select(T.id).outerjoin(C, union)
-                 .where(filtros.parecido(T.numero_rma, q) | filtros.parecido(T.numero_serie, q) | filtros.parecido(T.producto, q)
-                        | filtros.parecido(T.descripcion, q) | filtros.parecido(C.comentario, q)))
+    if not es_cliente:
+        q = q.strip()          # el lector o un pegado pueden traer espacios
+    coincide = (filtros.parecido(T.numero_rma, q) | filtros.parecido(T.numero_serie, q) | filtros.parecido(T.producto, q)
+                | filtros.parecido(T.descripcion, q) | filtros.parecido(C.comentario, q))
+    orden = [T.fecha_creacion.desc(), T.id.desc()]
     if es_cliente:
-        coinciden = coinciden.where(T.usuario_id == current_user.id)
-    tickets = (con_relaciones(db.query(T)).filter(T.id.in_(coinciden))
-               .order_by(T.fecha_creacion.desc(), T.id.desc()).limit(limit).all())
+        coinciden = select(T.id).outerjoin(C, union).where(coincide, T.usuario_id == current_user.id)
+    else:
+        U = models.Usuario
+        del_cliente = filtros.parecido(U.nombre, q)
+        por_telefono = telefonos.contiene(U.telefono, q)
+        if por_telefono is not None:
+            del_cliente = del_cliente | por_telefono
+        coinciden = select(T.id).outerjoin(C, union).where(coincide | T.usuario_id.in_(select(U.id).where(del_cliente)))
+        exacto = (func.upper(T.numero_rma) == q.upper()) | (func.upper(func.trim(T.numero_serie)) == q.upper())
+        orden.insert(0, case((exacto, 0), else_=1))
+    tickets = con_relaciones(db.query(T)).filter(T.id.in_(coinciden)).order_by(*orden).limit(limit).all()
     return [schemas.Ticket.for_viewer(t, current_user) for t in tickets]
 
 # ── List ──────────────────────────────────────────────────────────────────────

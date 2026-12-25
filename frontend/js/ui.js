@@ -1130,6 +1130,7 @@ const ui = {
         await this.showSection('search');
         const input = document.getElementById('search-page-input');
         if (input) input.value = query;
+        if (input && this._esTaller()) input.placeholder = I18N.t('Buscar por RMA, serie, cliente, teléfono, producto, descripción o comentario…');
         this._searchQuery  = query;
         this._searchFilter = '';
         if (query) await this.runSearch(query);

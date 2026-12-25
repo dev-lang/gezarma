@@ -7,7 +7,6 @@ recepcion.py — Ingreso en mostrador y recepción del equipo.
 - Firmas del cliente en pantalla, al ingreso y a la entrega.
 - Búsqueda exacta por N° de RMA (para el lector de código de barras).
 """
-import re
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -17,7 +16,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .. import auth, database, models, schemas
-from ..services import estados, recepcion, ubicaciones
+from ..services import estados, recepcion, telefonos, ubicaciones
 from ..services.ticket_service import log_event, process_ticket_creation
 from ..timeutils import es_de_hoy
 
@@ -60,14 +59,13 @@ def buscar_clientes(q: str = Query("", max_length=100), db: Session = Depends(da
     if len(q) < 2:
         return []
     like = f"%{q.lower()}%"
-    digitos = re.sub(r"\D", "", q)
     condiciones = [func.lower(models.Usuario.nombre).like(like),
                    func.lower(models.Usuario.email).like(like),
                    func.lower(models.Usuario.username).like(like),
                    models.Usuario.telefono.like(f"%{q}%")]
-    if len(digitos) >= 4:   # "11 5555-0000" encuentra "1155550000" y viceversa
-        tel = func.replace(func.replace(func.replace(models.Usuario.telefono, " ", ""), "-", ""), ".", "")
-        condiciones.append(tel.like(f"%{digitos}%"))
+    por_telefono = telefonos.contiene(models.Usuario.telefono, q)
+    if por_telefono is not None:
+        condiciones.append(por_telefono)
     clientes = (db.query(models.Usuario)
                 .filter(models.Usuario.rol == models.UserRole.CLIENTE, models.Usuario.activo.is_(True),
                         or_(*condiciones))
@@ -111,13 +109,14 @@ def ingreso(data: IngresoIn, request: Request, db: Session = Depends(database.ge
 @router.get("/mostrador/serie")
 def tickets_de_la_serie(numero: str = Query(..., min_length=1, max_length=60), db: Session = Depends(database.get_db),
                         _: models.Usuario = Depends(TALLER)):
-    """Tickets con ese N° de serie (sin distinguir mayúsculas ni espacios), del más nuevo
-    al más viejo: para avisar en el mostrador si el equipo ya está en el taller."""
+    """Tickets con ese N° de serie (sin distinguir mayúsculas ni espacios): primero los abiertos
+    y, dentro de cada grupo, del más nuevo al más viejo. Para avisar en el mostrador si el
+    equipo ya está en el taller, y para el lector de códigos."""
     serie = numero.strip().upper()
     finales = estados.finales(db)
     T = models.Ticket
     filas = (db.query(T).filter(func.upper(func.trim(T.numero_serie)) == serie)
-             .order_by(T.fecha_creacion.desc()).limit(5).all())
+             .order_by(T.estado.in_(finales), T.fecha_creacion.desc()).limit(5).all())
     from ..timeutils import iso_utc
     return [{"id": t.id, "numero_rma": t.numero_rma, "estado": t.estado, "abierto": t.estado not in finales,
              "producto": t.producto, "cliente": t.cliente.nombre if t.cliente else None,

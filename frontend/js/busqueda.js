@@ -11,6 +11,7 @@ const Busqueda = (() => {
     let _iniciada = false, _espera = null, _ultima = 0;
     let input = null, cont = null, lista = null;   // lista: flechas y lector de pantalla (ui/lista.js)
     let _q = '';   // búsqueda que está pintada
+    const esTaller = () => ['administrador', 'tecnico'].includes(auth.getUser()?.role || '');
 
     function cerrar() {
         clearTimeout(_espera);
@@ -36,6 +37,7 @@ const Busqueda = (() => {
                         <span class="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded uppercase">${esc(t.estado)}</span>
                     </div>
                     <div class="text-xs text-gray-500 mt-0.5">${esc(t.producto)} · SN: ${esc(t.numero_serie)}</div>
+                    ${esTaller() && t.usuario_nombre ? `<div class="text-xs text-gray-700 mt-0.5" translate="no">${esc(t.usuario_nombre)}</div>` : ''}
                 </div>`).join('')
             + (resultados.length > 6 ? `<div role="option" data-todos class="p-3 text-center text-blue-600 text-xs font-bold hover:bg-blue-50 cursor-pointer">Ver los ${resultados.length} resultados →</div>` : '');
         lista.mostrar();
@@ -48,8 +50,10 @@ const Busqueda = (() => {
     }
 
     function iniciar() {
-        if (_iniciada) return;
         input = document.getElementById('global-search');
+        // En cada pantalla: pudo entrar otra persona. El cliente no busca por nombre ni teléfono
+        if (input) input.placeholder = I18N.t(esTaller() ? 'Buscar por serie, RMA, cliente o teléfono…' : 'Buscar por serie, RMA o producto…');
+        if (_iniciada) return;
         cont = document.getElementById('search-results');
         if (!input || !cont) return;
         _iniciada = true;

@@ -6,7 +6,7 @@
  *   terminar, etiqueta y comprobante (se abren solos si así está en Ajustes).
  * - Tarjeta "Recepción" en el detalle del ticket: checklist, firmas de ingreso
  *   y de entrega, fotos de ingreso.
- * - Lector de código de barras: escanear la etiqueta abre el ticket.
+ * - Lector de código de barras: escanear la etiqueta o la serie de fábrica abre el ticket.
  */
 const Recepcion = (() => {
     const ACCESORIOS = ['Cargador', 'Cable', 'Caja', 'Funda', 'Batería', 'Control remoto', 'Tarjeta de memoria', 'Chip / SIM'];
@@ -760,6 +760,7 @@ const Recepcion = (() => {
     async function abrirRma(texto, { escaneado = false } = {}) {
         const q = (texto || '').trim();
         if (!RMA_RE.test(q)) return false;
+        if (escaneado && ventanaTapa()) return true;
         try {
             const t = await api.request(`tickets/rma/${encodeURIComponent(q.toUpperCase())}`);
             await ui.showTicketDetail(t);
@@ -768,8 +769,38 @@ const Recepcion = (() => {
         } catch { return false; }
     }
 
+    /** Con una ventana abierta (el mostrador, por ejemplo) el lector no cambia la pantalla de atrás: avisa. */
+    function ventanaTapa() {
+        if (!hayVentana()) return false;
+        toast.warning('Cerrá esta ventana para abrir el ticket.');
+        return true;
+    }
+
+    /** Serie exacta: con un solo ticket abierto lo abre; con varios, o solo cerrados, los muestra todos. */
+    async function abrirSerie(serie) {
+        let lista;
+        try { lista = await api.request(`mostrador/serie?numero=${encodeURIComponent(serie)}`); } catch { return false; }
+        if (!lista.length) return false;
+        if (ventanaTapa()) return true;
+        const abiertos = lista.filter(t => t.abierto);
+        if (abiertos.length !== 1) { await ui.loadSearchPage(serie); return true; }
+        const t = await api.getTicket(abiertos[0].id);
+        await ui.showTicketDetail(t);
+        if (typeof Ubic !== 'undefined') Ubic.equipoEscaneado(t);
+        return true;
+    }
+
+    /** RMA, estante, repuesto y recién al final la serie: así una serie no pisa el código de un repuesto. */
+    async function leer(codigo) {
+        if (RMA_RE.test(codigo)) {
+            if (!await abrirRma(codigo, { escaneado: true })) toast.error(I18N.t('No se encontró el ticket {0}.', codigo));
+        } else if (!(typeof Ubic !== 'undefined' && await Ubic.escaneo(codigo)) && !(esTaller() && await abrirSerie(codigo))) {
+            toast.error(I18N.t('No se reconoce el código {0}.', codigo));
+        }
+    }
+
     // Un lector USB "tipea" muy rápido y termina con Enter. Fuera de un campo de
-    // texto, si llega un RMA así, se abre el ticket (en el buscador lo maneja app.js).
+    // texto, lo que llega así se busca solo (en el buscador lo maneja busqueda.js).
     let _buffer = '', _ultimaTecla = 0;
     function iniciarEscaner() {
         document.addEventListener('keydown', e => {
@@ -780,15 +811,10 @@ const Recepcion = (() => {
             if (ahora - _ultimaTecla > 80) _buffer = '';
             _ultimaTecla = ahora;
             if (e.key === 'Enter') {
-                const leido = _buffer; _buffer = '';
-                if (RMA_RE.test(leido)) {
-                    e.preventDefault();
-                    abrirRma(leido, { escaneado: true }).then(ok => { if (!ok) toast.error(`No se encontró el ticket ${leido}.`); });
-                } else if (leido.length >= 4 && typeof Ubic !== 'undefined') {
-                    // Etiqueta de un estante (U-0001) o de un repuesto
-                    e.preventDefault();
-                    Ubic.escaneo(leido.trim()).then(ok => { if (!ok) toast.error(I18N.t('No se reconoce el código {0}.', leido)); });
-                }
+                const leido = _buffer.trim(); _buffer = '';
+                if (leido.length < 4) return;
+                e.preventDefault();
+                leer(leido).catch(err => toast.error(err.message));
             } else if (e.key.length === 1) {
                 _buffer += e.key;
             }
@@ -796,6 +822,6 @@ const Recepcion = (() => {
     }
     iniciarEscaner();
 
-    return { abrirMostrador, cargarDetalle, abrirRma, checklistForm, firmaPad };
+    return { abrirMostrador, cargarDetalle, abrirRma, ventanaTapa, checklistForm, firmaPad };
 })();
 window.Recepcion = Recepcion;

@@ -511,6 +511,7 @@ const components = (() => {
                 </div>
                 <p class="font-semibold text-gray-800">${esc(t.producto || 'Producto no especificado')}</p>
                 <p class="text-xs text-gray-400 mt-1">Serie: <span class="font-mono">${esc(t.numero_serie)}</span> · Ticket #${t.id}</p>
+                ${ui._esTaller() && t.usuario_nombre ? `<p class="text-xs text-gray-700 mt-1">${icono('usuario', 'w-3 h-3 mr-0.5')}<span translate="no">${esc(t.usuario_nombre)}</span></p>` : ''}
                 ${t.descripcion ? `<p class="text-xs text-gray-500 mt-2 line-clamp-2">${esc(t.descripcion)}</p>` : ''}
             </div>
             <div class="text-right shrink-0">
