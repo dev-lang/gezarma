@@ -1,7 +1,7 @@
 """
 pedidos.py — Pedidos de repuestos a proveedores (solo administradores).
 """
-from datetime import date, datetime
+from datetime import date
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import ajustes, auth, database, idiomas, models
-from ..services import documentos, email, pedidos
+from ..services import documentos, email, facturas_compra, pedidos
 from ..timeutils import iso_utc, utc_to_local, utcnow
 
 router = APIRouter(prefix="/pedidos", tags=["pedidos"])
@@ -48,11 +48,18 @@ class RecibirIn(BaseModel):
     items: List[RecepcionItem]
     factura_numero:    str = Field("", max_length=60)
     factura_fecha:     Optional[date] = None
+    factura_total:     Optional[float] = Field(None, ge=0)
     factura_con_iva:   Optional[bool] = None     # None = como los precios del taller
     actualizar_precio: bool = False
 
 
-def _out(p: models.PedidoProveedor) -> dict:
+class FacturaIn(BaseModel):
+    numero: str = Field(..., max_length=60)
+    fecha:  Optional[date] = None
+    total:  Optional[float] = Field(None, ge=0)
+
+
+def _out(db: Session, p: models.PedidoProveedor, aviso: str | None = None) -> dict:
     prov = p.proveedor_obj
     return {
         "id": p.id, "proveedor": p.proveedor, "estado": p.estado, "notas": p.notas,
@@ -62,6 +69,9 @@ def _out(p: models.PedidoProveedor) -> dict:
         "demora_dias": prov.demora_dias if prov else None,
         "factura_numero": p.factura_numero,
         "factura_fecha": p.factura_fecha.date().isoformat() if p.factura_fecha else None,
+        "facturas": [{"id": f.id, "numero": f.numero, "fecha": f.fecha.isoformat() if f.fecha else None, "total": f.total}
+                     for f in p.facturas],
+        "puede_facturar": facturas_compra.llego_algo(db, p), "aviso_factura": aviso,
         "fecha_creacion": iso_utc(p.fecha_creacion), "fecha_envio": iso_utc(p.fecha_envio) if p.fecha_envio else None,
         "fecha_recepcion": iso_utc(p.fecha_recepcion) if p.fecha_recepcion else None,
         "creado_por": p.usuario.nombre if p.usuario else None,
@@ -97,7 +107,7 @@ def desde_sugeridos(data: DesdeSugeridosIn, db: Session = Depends(database.get_d
     if not creados:
         raise HTTPException(status_code=400, detail="No hay repuestos para pedir")
     db.commit()
-    return [_out(p) for p in creados]
+    return [_out(db, p) for p in creados]
 
 
 @router.get("/")
@@ -107,19 +117,19 @@ def listar(estado: Optional[str] = Query(None), db: Session = Depends(database.g
         q = q.filter(models.PedidoProveedor.estado.in_(pedidos.ABIERTOS))
     elif estado:
         q = q.filter(models.PedidoProveedor.estado == estado)
-    return [_out(p) for p in q.order_by(models.PedidoProveedor.id.desc()).limit(200).all()]
+    return [_out(db, p) for p in q.order_by(models.PedidoProveedor.id.desc()).limit(200).all()]
 
 
 @router.post("/")
 def crear(data: PedidoIn, db: Session = Depends(database.get_db), u: models.Usuario = Depends(ADMIN)):
     p = pedidos.crear(db, data.proveedor, [i.model_dump() for i in data.items], data.notas, u, data.proveedor_id)
     db.commit()
-    return _out(p)
+    return _out(db, p)
 
 
 @router.get("/{pedido_id}")
 def ver(pedido_id: int, db: Session = Depends(database.get_db), _: models.Usuario = Depends(ADMIN)):
-    return _out(_pedido(db, pedido_id))
+    return _out(db, _pedido(db, pedido_id))
 
 
 @router.put("/{pedido_id}")
@@ -131,7 +141,7 @@ def editar(pedido_id: int, data: PedidoIn, db: Session = Depends(database.get_db
     p.notas = data.notas.strip() or None
     pedidos.cargar_items(db, p, [i.model_dump() for i in data.items])
     db.commit()
-    return _out(p)
+    return _out(db, p)
 
 
 def _html(db: Session, p: models.PedidoProveedor, imprimir: bool) -> str:
@@ -194,7 +204,7 @@ def enviar(pedido_id: int, data: EnviarIn, db: Session = Depends(database.get_db
             p.proveedor_obj.email = destino        # queda en la ficha para la próxima
     p.estado = "enviado"
     db.commit()
-    return _out(p)
+    return _out(db, p)
 
 
 @router.post("/{pedido_id}/recibir")
@@ -202,16 +212,15 @@ def recibir(pedido_id: int, data: RecibirIn, db: Session = Depends(database.get_
     """Registra lo que llegó (todo o una parte) y lo suma al stock."""
     p = _pedido(db, pedido_id)
     database.bloquear(db, p)
+    numero = data.factura_numero.strip()
+    factura = facturas_compra.agregar(p, numero, data.factura_fecha, data.factura_total) if numero else None
     pedidos.recibir(db, p, {i.item_id: i.cantidad for i in data.items}, u,
                     precios={i.item_id: i.precio for i in data.items},
                     factura_con_iva=data.factura_con_iva, actualizar_precio=data.actualizar_precio,
-                    del_pedido={i.item_id for i in data.items if i.del_pedido})
-    if data.factura_numero.strip():
-        p.factura_numero = data.factura_numero.strip()
-    if data.factura_fecha:
-        p.factura_fecha = datetime.combine(data.factura_fecha, datetime.min.time())
+                    del_pedido={i.item_id for i in data.items if i.del_pedido}, factura=factura.numero if factura else "")
+    aviso = facturas_compra.en_otro_pedido(db, factura) if factura else None
     db.commit()
-    return _out(p)
+    return _out(db, p, aviso)
 
 
 @router.post("/{pedido_id}/cancelar")
@@ -222,4 +231,71 @@ def cancelar(pedido_id: int, db: Session = Depends(database.get_db), _: models.U
         raise HTTPException(status_code=400, detail=f"El pedido ya está {p.estado}")
     p.estado = "cancelado"
     db.commit()
-    return _out(p)
+    return _out(db, p)
+
+
+# ── Facturas ─────────────────────────────────────────────────────────────────
+# Sin recibir mercadería ni tocar stock: la que llega después, corregir una o quitarla.
+
+def _factura(p: models.PedidoProveedor, factura_id: int) -> models.PedidoFactura:
+    f = next((f for f in p.facturas if f.id == factura_id), None)
+    if f is None:
+        raise HTTPException(status_code=404, detail="Factura no encontrada")
+    return f
+
+
+def _revisar(data: FacturaIn) -> None:
+    if not data.numero.strip():
+        raise HTTPException(status_code=400, detail="Falta el número de la factura")
+    if data.fecha is None:
+        raise HTTPException(status_code=400, detail="Falta la fecha de la factura")
+
+
+@router.post("/{pedido_id}/facturas")
+def agregar_factura(pedido_id: int, data: FacturaIn, db: Session = Depends(database.get_db), _: models.Usuario = Depends(ADMIN)):
+    p = _pedido(db, pedido_id)
+    database.bloquear(db, p)
+    facturas_compra.exigir_que_haya_llegado_algo(db, p)
+    _revisar(data)
+    aviso = facturas_compra.en_otro_pedido(db, facturas_compra.agregar(p, data.numero, data.fecha, data.total))
+    db.commit()
+    return _out(db, p, aviso)
+
+
+@router.put("/{pedido_id}/facturas/{factura_id}")
+def corregir_factura(pedido_id: int, factura_id: int, data: FacturaIn, db: Session = Depends(database.get_db),
+                     _: models.Usuario = Depends(ADMIN)):
+    p = _pedido(db, pedido_id)
+    database.bloquear(db, p)
+    f = _factura(p, factura_id)
+    _revisar(data)
+    facturas_compra.corregir(p, f, data.numero, data.fecha, data.total)
+    aviso = facturas_compra.en_otro_pedido(db, f)
+    db.commit()
+    return _out(db, p, aviso)
+
+
+@router.delete("/{pedido_id}/facturas/{factura_id}")
+def quitar_factura(pedido_id: int, factura_id: int, db: Session = Depends(database.get_db), _: models.Usuario = Depends(ADMIN)):
+    p = _pedido(db, pedido_id)
+    database.bloquear(db, p)
+    facturas_compra.quitar(p, _factura(p, factura_id))
+    db.commit()
+    return _out(db, p)
+
+
+@router.get("/facturas/exportar")
+def exportar_facturas(desde: date, hasta: date, formato: str = Query("xlsx", pattern="^(csv|xlsx)$"),
+                      db: Session = Depends(database.get_db), _: models.Usuario = Depends(ADMIN)):
+    """La planilla de facturas de compra del período, por fecha de factura."""
+    from .export import _to_csv, _to_xlsx
+    if desde > hasta:
+        raise HTTPException(status_code=400, detail="La fecha «desde» es posterior a «hasta»")
+    cab, filas = facturas_compra.planilla(db, desde, hasta)
+    nombre = f"facturas-compra-{desde}-a-{hasta}"
+    if formato == "csv":
+        return Response(_to_csv(cab, filas, facturas_compra.TITULO).encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{nombre}.csv"'})
+    return Response(_to_xlsx(cab, filas, "Facturas de compra", facturas_compra.TITULO),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{nombre}.xlsx"'})

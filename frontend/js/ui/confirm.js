@@ -38,6 +38,7 @@ const confirmDialog = (title = '¿Estás seguro?', message = 'Esta acción no se
         const revisar = () => { okBtn.disabled = !!listo && !listo(); };
         revisar();
         extra?.addEventListener('change', revisar);
+        extra?.addEventListener('input', revisar);
         // En lo destructivo, Enter no borra por accidente. Si falta completar algo, se arranca por ahí
         (okBtn.disabled ? extra.querySelector('input') : peligro ? cancelBtn : okBtn).focus();
 

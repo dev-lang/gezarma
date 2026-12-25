@@ -462,14 +462,27 @@ class PedidoProveedor(Base):
     fecha_envio     = Column(DateTime, nullable=True)
     fecha_recepcion = Column(DateTime, nullable=True)
     creado_por      = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
-    # Última factura / remito cargado al recibir
+    # La última de `facturas` (la mantiene services/facturas_compra.py): la leen el feed y los informes
     factura_numero  = Column(String, nullable=True)
     factura_fecha   = Column(DateTime, nullable=True)
     demo            = Column(Boolean, nullable=False, default=False, server_default="0")   # historia de ejemplo
     proveedor_obj = relationship("Proveedor")
     items   = relationship("PedidoItem", back_populates="pedido", cascade="all, delete-orphan",
                            order_by="PedidoItem.id")
+    facturas = relationship("PedidoFactura", back_populates="pedido", cascade="all, delete-orphan", passive_deletes=True,
+                            order_by="PedidoFactura.id")
     usuario = relationship("Usuario")
+
+
+class PedidoFactura(Base):
+    """Una factura (o remito) de un pedido: puede haber una por entrega, y llegar después."""
+    __tablename__ = "pedido_facturas"
+    id        = Column(Integer, primary_key=True, index=True)
+    pedido_id = Column(Integer, ForeignKey("pedidos_proveedor.id", ondelete="CASCADE"), nullable=False, index=True)
+    numero    = Column(String, nullable=False)
+    fecha     = Column(Date, nullable=True)       # vacía solo en las de antes de que existiera la tabla
+    total     = Column(Float, nullable=True)
+    pedido = relationship("PedidoProveedor", back_populates="facturas")
 
 
 class PedidoItem(Base):

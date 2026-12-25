@@ -22,6 +22,7 @@ def test_historia_coherente_y_se_borra(client, admin, monkeypatch):
         for rep in db.query(models.Repuesto).filter(models.Repuesto.codigo.like("EJ-%")):
             ultimo = db.query(models.StockDiario).filter_by(repuesto_id=rep.id).order_by(models.StockDiario.fecha.desc()).first()
             assert ultimo.stock == rep.stock, rep.codigo
+        assert db.query(models.PedidoFactura).join(models.PedidoProveedor).filter(models.PedidoProveedor.demo.is_(True)).count() >= 2
         # Hay precios reales distintos del pedido y costos guardados
         assert db.query(models.PedidoItem).filter(models.PedidoItem.precio_real.isnot(None),
                                                   models.PedidoItem.precio_real != models.PedidoItem.precio).count() > 0

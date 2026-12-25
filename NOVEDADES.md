@@ -10,6 +10,7 @@ Avisar: Finanzas ahora abre en «Este mes», «Ingresos» se llama «Presupuesto
 - **La respuesta del cliente queda anotada:** si la carga el taller, dice si fue por teléfono, WhatsApp, en persona o mail, y el cliente la ve en el seguimiento. Con «Aceptó en el mostrador» un borrador se aprueba en un paso.
 - **Finanzas** muestra este mes, el pasado o todo, comparado con el mismo tramo del mes anterior, y aparte lo aprobado en tickets cancelados. En un informe de Power BI ya armado hay que corregir las medidas a mano (`docs/powerbi.md`).
 - **El costo de un repuesto es el que se pagó:** al recibir, el precio arranca vacío y se escribe o se confirma el del pedido con un botón; anular una recepción corrige también el costo. En las planillas la columna es «Precio de compra», y «Precio de venta» ya no se toma.
+- **Ninguna factura de compra perdida:** un pedido que llega en dos entregas guarda las dos, se puede cargar la que llega después, y *Pedidos a proveedor → Facturas de compra* baja la planilla del período.
 
 ## 2026.12.24.2
 

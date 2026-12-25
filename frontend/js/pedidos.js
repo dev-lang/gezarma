@@ -202,15 +202,74 @@ const Pedidos = (() => {
             </div>`;
     }
 
+    // ── Facturas del pedido ──────────────────────────────────────────────────
+    const hoyIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const soloFecha = iso => iso ? new Date(iso + 'T12:00').toLocaleDateString(I18N.locale) : I18N.t('sin fecha');
+
+    function facturasHtml(p) {
+        if (!p.puede_facturar) return '';
+        return `
+            <div class="mt-4 pt-3 border-t">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-xs font-bold text-gray-500 uppercase">Facturas</p>
+                    <button type="button" data-factura-nueva class="text-xs font-semibold text-blue-700 hover:text-blue-900 py-1">+ Agregar factura</button>
+                </div>
+                ${p.facturas.length ? `<ul class="text-sm divide-y">${p.facturas.map(f => `
+                    <li class="py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span class="font-semibold text-gray-800" translate="no">${esc(f.numero)}</span>
+                        <span class="text-gray-500">${esc(soloFecha(f.fecha))}</span>
+                        ${f.total != null ? `<span class="text-gray-700">${pesos(f.total)}</span>` : ''}
+                        <span class="ml-auto flex gap-3 text-xs font-semibold">
+                            <button type="button" data-factura-editar="${f.id}" class="text-blue-700 hover:text-blue-900 py-1">Corregir</button>
+                            <button type="button" data-factura-quitar="${f.id}" class="text-red-600 hover:text-red-800 py-1">Quitar</button></span>
+                    </li>`).join('')}</ul>` : '<p class="text-xs text-gray-500 mt-1">Todavía no se cargó ninguna.</p>'}
+            </div>`;
+    }
+
+    /** Número, fecha y total en un diálogo. Devuelve null si se cancela. */
+    async function pedirFactura(titulo, f = {}) {
+        const extra = document.createElement('div');
+        const campo = 'mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal text-gray-800';
+        extra.className = 'text-left text-sm mb-6 space-y-3 font-semibold text-gray-600';
+        extra.innerHTML = `
+            <label class="block">${esc(I18N.t('N° de factura o remito'))}<input data-numero maxlength="60" autocomplete="off" value="${esc(f.numero || '')}" class="${campo}"></label>
+            <label class="block">${esc(I18N.t('Fecha de la factura'))}<input data-fecha type="date" max="${hoyIso()}" value="${esc(f.fecha || (f.id ? '' : hoyIso()))}" class="${campo}"></label>
+            <label class="block">${esc(I18N.t('Total (opcional)'))}<input data-total type="number" min="0" step="0.01" value="${f.total ?? ''}" class="${campo}"></label>`;
+        const v = k => extra.querySelector(`[data-${k}]`).value.trim();
+        const ok = await confirmDialog(titulo, I18N.t('No cambia el stock ni los precios.'), I18N.t('Guardar'),
+            { peligro: false, extra, listo: () => !!v('numero') && !!v('fecha') });
+        return ok ? { numero: v('numero'), fecha: v('fecha'), total: v('total') === '' ? null : +v('total') } : null;
+    }
+
+    /** La planilla de facturas de compra de un período (de entrada, el mes pasado). */
+    async function bajarFacturas() {
+        const h = new Date(), iso = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const extra = document.createElement('div');
+        const campo = 'mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal text-gray-800 bg-white';
+        extra.className = 'grid grid-cols-2 gap-3 text-left text-sm mb-6 font-semibold text-gray-600';
+        extra.innerHTML = `
+            <label>${esc(I18N.t('Desde'))}<input data-desde type="date" value="${iso(new Date(h.getFullYear(), h.getMonth() - 1, 1))}" class="${campo}"></label>
+            <label>${esc(I18N.t('Hasta'))}<input data-hasta type="date" value="${iso(new Date(h.getFullYear(), h.getMonth(), 0))}" class="${campo}"></label>
+            <label class="col-span-2">${esc(I18N.t('Formato'))}<select data-formato class="${campo}"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV</option></select></label>`;
+        const v = k => extra.querySelector(`[data-${k}]`).value;
+        if (!await confirmDialog(I18N.t('Facturas de compra'), I18N.t('Por fecha de factura. Es control interno: no es el Libro IVA.'), I18N.t('Descargar'),
+            { peligro: false, extra, listo: () => v('desde') && v('hasta') && v('desde') <= v('hasta') })) return;
+        const [desde, hasta, formato] = [v('desde'), v('hasta'), v('formato')];
+        descargar(`pedidos/facturas/exportar?desde=${desde}&hasta=${hasta}&formato=${formato}`, `facturas-compra-${desde}-a-${hasta}.${formato}`).catch(e => toast.error(e.message));
+    }
+
     function itemsRecepcion(p) {
-        const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const hoy = hoyIso();
         return `
             <p class="text-sm text-gray-600 mb-3"><b>Paso 3 · Cuando llegue la mercadería</b>, cargá cuánto vino de cada repuesto y a qué precio, y confirmá: se suma al stock. Si falta algo, el pedido queda abierto para la próxima entrega.</p>
-            <div class="grid gap-3 sm:grid-cols-3 mb-3">
+            <div class="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-3">
                 <label class="text-xs font-semibold text-gray-600">N° de factura o remito <span class="font-normal text-gray-400">(opcional)</span>
-                    <input data-factura value="${esc(p.factura_numero || '')}" maxlength="60" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal text-gray-800"></label>
+                    <input data-factura value="" list="facturas-${p.id}" autocomplete="off" maxlength="60" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal text-gray-800">
+                    <datalist id="facturas-${p.id}">${p.facturas.map(f => `<option value="${esc(f.numero)}">`).join('')}</datalist></label>
                 <label class="text-xs font-semibold text-gray-600">Fecha de la factura
-                    <input data-factura-fecha type="date" value="${esc(p.factura_fecha || hoy)}" max="${hoy}" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal text-gray-800"></label>
+                    <input data-factura-fecha type="date" value="${hoy}" max="${hoy}" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal text-gray-800"></label>
+                <label class="text-xs font-semibold text-gray-600">Total <span class="font-normal text-gray-400">(opcional)</span>
+                    <input data-factura-total type="number" min="0" step="0.01" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal text-gray-800"></label>
                 <label class="text-xs font-semibold text-gray-600">Los precios de la factura son
                     <select data-factura-iva class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal text-gray-800 bg-white">
                         <option value="sin" ${_iva.con ? '' : 'selected'}>${esc(I18N.t('Sin IVA (alícuota {0}%)', _iva.alicuota))}</option>
@@ -283,6 +342,7 @@ const Pedidos = (() => {
                 ${etapas(p.estado)}
                 ${p.notas && p.estado !== 'borrador' ? `<p class="text-xs text-gray-500 mb-2">Notas: ${esc(p.notas)}</p>` : ''}
                 ${cuerpo}
+                ${facturasHtml(p)}
                 <div class="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t">
                     <button type="button" data-pdf class="text-xs font-semibold border px-3 py-1.5 rounded-lg hover:bg-gray-50">${icono('documento', 'w-3.5 h-3.5 mr-1')}Ver PDF</button>
                     <button type="button" data-csv class="text-xs font-semibold border px-3 py-1.5 rounded-lg hover:bg-gray-50">${icono('descargar', 'w-3.5 h-3.5 mr-1')}CSV</button>
@@ -300,6 +360,20 @@ const Pedidos = (() => {
             if (!(await confirmDialog(I18N.t('¿Cancelar el pedido?'), I18N.t('Lo que ya se recibió queda en el stock.'), I18N.t('Sí, cancelar pedido')))) return;
             accion(() => req(`pedidos/${p.id}/cancelar`, 'POST'), I18N.t('Pedido cancelado.'));
         });
+        const avisar = r => { if (r.aviso_factura) toast.warning(r.aviso_factura); };
+        const factura = id => p.facturas.find(f => f.id === +id);
+        el.querySelector('[data-factura-nueva]')?.addEventListener('click', async () => {
+            const d = await pedirFactura(I18N.t('Agregar factura'));
+            if (d) accion(async () => avisar(await req(`pedidos/${p.id}/facturas`, 'POST', d)), I18N.t('Factura guardada.'));
+        });
+        el.querySelectorAll('[data-factura-editar]').forEach(b => b.addEventListener('click', async () => {
+            const d = await pedirFactura(I18N.t('Corregir factura'), factura(b.dataset.facturaEditar));
+            if (d) accion(async () => avisar(await req(`pedidos/${p.id}/facturas/${b.dataset.facturaEditar}`, 'PUT', d)), I18N.t('Factura guardada.'));
+        }));
+        el.querySelectorAll('[data-factura-quitar]').forEach(b => b.addEventListener('click', async () => {
+            if (!await confirmDialog(I18N.t('¿Quitar la factura {0}?', factura(b.dataset.facturaQuitar).numero), I18N.t('No cambia el stock ni los precios.'), I18N.t('Quitar'))) return;
+            accion(() => req(`pedidos/${p.id}/facturas/${b.dataset.facturaQuitar}`, 'DELETE'), I18N.t('Factura quitada.'));
+        }));
         if (p.estado === 'borrador') {
             const tbody = el.querySelector('[data-items]');
             tbody.querySelectorAll('[data-quitar]').forEach(b => b.addEventListener('click', () => b.closest('tr').remove()));
@@ -362,9 +436,10 @@ const Pedidos = (() => {
             });
             const body = { items, factura_numero: el.querySelector('[data-factura]').value.trim(),
                            factura_fecha: el.querySelector('[data-factura-fecha]').value || null,
+                           factura_total: el.querySelector('[data-factura-total]').value === '' ? null : +el.querySelector('[data-factura-total]').value,
                            factura_con_iva: el.querySelector('[data-factura-iva]').value === 'con',
                            actualizar_precio: el.querySelector('[data-actualizar]').checked };
-            accion(() => req(`pedidos/${p.id}/recibir`, 'POST', body), I18N.t('Recepción registrada: se sumó al stock.'));
+            accion(async () => avisar(await req(`pedidos/${p.id}/recibir`, 'POST', body)), I18N.t('Recepción registrada: se sumó al stock.'));
         });
     }
 
@@ -396,6 +471,7 @@ const Pedidos = (() => {
         <section>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <h3 class="font-bold text-gray-700">Pedidos</h3>
+                <button type="button" data-bajar-facturas class="ml-auto text-xs font-semibold text-blue-700 hover:text-blue-900 py-1">${icono('descargar', 'w-3.5 h-3.5 mr-1')}Facturas de compra</button>
                 <div class="flex gap-1 bg-gray-100 rounded-lg p-1 text-xs font-semibold">
                     ${[['abiertos', 'En curso'], ['todos', 'Todos']].map(([v, l]) => `<button type="button" data-filtro="${v}" class="px-3 py-1 rounded-md ${_filtro === v ? 'bg-white shadow text-gray-800' : 'text-gray-500'}">${l}</button>`).join('')}
                 </div>
@@ -412,6 +488,7 @@ const Pedidos = (() => {
             catch (err) { toast.error(err.message); }
         });
         root.querySelector('[data-nuevo-abrir]')?.addEventListener('click', () => { _nuevoAbierto = true; cargar(); });
+        root.querySelector('[data-bajar-facturas]').addEventListener('click', bajarFacturas);
         conectarNuevo(root);
         root.querySelectorAll('[data-filtro]').forEach(b => b.addEventListener('click', () => { _filtro = b.dataset.filtro; cargar(); }));
         lista.forEach(p => conectar(root.querySelector(`[data-pedido="${p.id}"]`), p));

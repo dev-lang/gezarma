@@ -37,16 +37,19 @@ def _seguras(rows: list) -> list:
     return [[_celda_segura(v) for v in r] for r in rows]
 
 
-def _to_xlsx(headers: list, rows: list, sheet_name: str) -> bytes:
+def _to_xlsx(headers: list, rows: list, sheet_name: str, titulo: str = None) -> bytes:
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill, Alignment
     wb = Workbook()
     ws = wb.active
     ws.title = sheet_name
 
+    if titulo:
+        ws.append([titulo])
+        ws["A1"].font = Font(bold=True)
     # Header row
     ws.append(headers)
-    for cell in ws[1]:
+    for cell in ws[ws.max_row]:
         cell.font      = Font(bold=True, color="FFFFFF")
         cell.fill      = PatternFill("solid", fgColor="1D4ED8")
         cell.alignment = Alignment(horizontal="center")
@@ -56,7 +59,7 @@ def _to_xlsx(headers: list, rows: list, sheet_name: str) -> bytes:
 
     # Auto-width (approximate)
     for col in ws.columns:
-        max_len = max(len(str(c.value or "")) for c in col)
+        max_len = max(len(str(c.value or "")) for c in col[1 if titulo else 0:])
         ws.column_dimensions[col[0].column_letter].width = min(max_len + 4, 50)
 
     buf = io.BytesIO()
@@ -64,9 +67,11 @@ def _to_xlsx(headers: list, rows: list, sheet_name: str) -> bytes:
     return buf.getvalue()
 
 
-def _to_csv(headers: list, rows: list) -> str:
+def _to_csv(headers: list, rows: list, titulo: str = None) -> str:
     buf = io.StringIO()
     w = csv.writer(buf, quoting=csv.QUOTE_ALL)
+    if titulo:
+        w.writerow([titulo])
     w.writerow(headers)
     w.writerows(_seguras(rows))
     return buf.getvalue()

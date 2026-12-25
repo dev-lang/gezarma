@@ -108,7 +108,7 @@ def a_precio_del_taller(db: Session, precio: float, factura_con_iva: bool | None
 
 def recibir(db: Session, pedido: models.PedidoProveedor, cantidades: dict, usuario: models.Usuario,
             precios: dict | None = None, factura_con_iva: bool | None = None,
-            actualizar_precio: bool = False, del_pedido: set | None = None) -> int:
+            actualizar_precio: bool = False, del_pedido: set | None = None, factura: str = "") -> int:
     """cantidades: item_id → unidades que llegaron; precios: item_id → costo unitario de la
     factura; del_pedido: los ítems que vinieron al precio del pedido, que no se convierte.
     Sin precio no hay nada confirmado: ni el precio real ni el catálogo se tocan, y el
@@ -144,7 +144,7 @@ def recibir(db: Session, pedido: models.PedidoProveedor, cantidades: dict, usuar
         db.add(models.StockMovimiento(repuesto_id=r.id, usuario_id=usuario.id, tipo="reposicion", cantidad=cant,
                                       stock_anterior=anterior, stock_nuevo=nuevo, pedido_item_id=item.id,
                                       costo_unitario=costo if costo is not None else item.precio,
-                                      nota=f"Pedido N° {pedido.id} a {pedido.proveedor}"))
+                                      nota=f"Pedido N° {pedido.id} a {pedido.proveedor}" + (f" · factura {factura}" if factura else "")))
         total += cant
     if not total:
         raise HTTPException(status_code=400, detail="No se cargó ninguna cantidad recibida")

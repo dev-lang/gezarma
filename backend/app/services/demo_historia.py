@@ -19,8 +19,8 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .. import auth, models
-from . import datos_demo
-from ..timeutils import utcnow
+from . import datos_demo, facturas_compra
+from ..timeutils import utc_to_local, utcnow
 
 
 
@@ -286,8 +286,7 @@ def crear(db: Session, admin: models.Usuario, meses: int | None = None, semilla:
                                     mover(rep, llego, p.fecha_recepcion, "reposicion", real, item=item,
                                           nota=f"Pedido N° {p.id} a {p.proveedor}")))
             if estado == "recibido":
-                p.factura_numero = f"A-0003-{r.randint(10000, 99999):08d}"
-                p.factura_fecha = recepcion
+                facturas_compra.agregar(p, f"A-0003-{r.randint(10000, 99999):08d}", utc_to_local(recepcion).date(), None)
                 if incompleto and r.random() < P["prob_cancelar_incompleto"]:
                     p.estado = "cancelado"
     for trabajo, rep, t, tec in consumos:
