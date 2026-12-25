@@ -70,12 +70,14 @@ class UserUpdate(BaseModel):
     activo:       Optional[bool] = None
     tipo_cliente: Optional[str] = None
     telefono:     Optional[str] = None
+    otra_persona: bool = False             # el teléfono ya es de otro cliente, y es otra persona
 
 class UserUpdateProfile(BaseModel):
     """For editing own profile or admin editing a user's profile fields."""
     nombre:   Optional[Nombre] = None
     email:    Optional[Email] = None
     telefono: Optional[str] = None
+    otra_persona: bool = False
 
 class User(UserBase):
     email:                Optional[str] = None   # los clientes cargados en mostrador pueden no tener

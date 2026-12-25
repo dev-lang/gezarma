@@ -199,7 +199,12 @@ Object.assign(app, {
                     if (nombre)   profileData.nombre   = nombre;
                     if (email)    profileData.email    = email;
                     if (telefono !== undefined) profileData.telefono = telefono || null;
-                    await api.updateUserProfile(id, profileData);
+                    try { await api.updateUserProfile(id, profileData); } catch (err) {
+                        if (!err.detail?.clientes) throw err;       // el teléfono ya es de otra ficha
+                        if (!await confirmDialog(err.message, 'Si comparten el número, guardalo igual.', 'Es otra persona',
+                            { peligro: false, cancelLabel: 'Cancelar' })) return;
+                        await api.updateUserProfile(id, { ...profileData, otra_persona: true });
+                    }
                 }
                 document.getElementById('user-edit-modal')?.classList.add('hidden');
                 document.getElementById('temp-pw-display')?.classList.add('hidden');

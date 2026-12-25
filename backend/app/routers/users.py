@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import List
 from .. import database, models, schemas, auth, idiomas
+from ..services import telefonos
 from .auth import email_en_uso
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -41,6 +42,15 @@ def list_tecnicos(
         return [{"id": u.id, "nombre": u.nombre, "rol": u.rol} for u in tecnicos]
     return [schemas.User.model_validate(u) for u in tecnicos]
 
+def _con_telefono(db: Session, u: models.Usuario, quien: models.Usuario, data: dict) -> dict:
+    """Los cambios con el teléfono ya controlado. De quién es uno repetido se le dice solo al taller."""
+    otra = data.pop("otra_persona", False)
+    if "telefono" in data:
+        es_cliente = data.get("rol", u.rol) == models.UserRole.CLIENTE
+        data["telefono"] = telefonos.para_guardar(db, data["telefono"], u, otra_persona=otra,
+                                                  avisar=es_cliente and quien.rol != models.UserRole.CLIENTE)
+    return data
+
 @router.patch("/{user_id}", response_model=schemas.User)
 def update_user(
     user_id: int,
@@ -59,7 +69,7 @@ def update_user(
     valid_roles = {r.value for r in models.UserRole}
     if user_update.rol and user_update.rol not in valid_roles:
         raise HTTPException(status_code=400, detail=f"Rol inválido: {sorted(valid_roles)}")
-    data = user_update.model_dump(exclude_unset=True)
+    data = _con_telefono(db, db_user, current_user, user_update.model_dump(exclude_unset=True))
     if "email" in data:
         data["email"] = (data["email"] or "").strip().lower() or None
         if data["email"] and email_en_uso(db, data["email"], excepto_id=user_id):
@@ -83,19 +93,12 @@ def update_user_profile(
     db_user = db.query(models.Usuario).filter(models.Usuario.id == user_id).first()
     if not db_user:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
-    data = profile.model_dump(exclude_unset=True)
+    data = _con_telefono(db, db_user, current_user, profile.model_dump(exclude_unset=True))
     # Sin email = NULL (los clientes de mostrador pueden no tener; "" chocaría entre ellos)
     if "email" in data:
         data["email"] = (data["email"] or "").strip().lower() or None
     if data.get("email") and email_en_uso(db, data["email"], excepto_id=user_id):
         raise HTTPException(status_code=400, detail="El email ya está en uso por otro usuario")
-    # Validate telefono format
-    if "telefono" in data and data["telefono"]:
-        import re as _re
-        clean = _re.sub(r"[\s\-\(\)]", "", data["telefono"])
-        if not _re.match(r"^\+?\d{6,20}$", clean):
-            raise HTTPException(status_code=400, detail="Formato de teléfono inválido. Use solo números, opcionalmente con + al inicio.")
-        data["telefono"] = clean  # store normalized
     for k, v in data.items():
         setattr(db_user, k, v)
     db.commit()

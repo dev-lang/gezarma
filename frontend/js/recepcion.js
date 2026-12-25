@@ -252,19 +252,48 @@ const Recepcion = (() => {
             });
         }
 
+        // Lo que rechazó el servidor (p. ej. teléfono ya usado) sigue marcado hasta que se cambie ese valor
+        const delServidor = {};
+
         // Cliente: buscar / elegir / nuevo
         const modo = m => {
             $('ing-cli-busqueda').classList.toggle('hidden', m !== 'buscar');
             $('ing-cli-elegido').classList.toggle('hidden', m !== 'elegido');
             $('ing-cli-elegido').classList.toggle('flex', m === 'elegido');
             $('ing-cli-nuevo').classList.toggle('hidden', m !== 'nuevo');
+            telefonoRepetido([]);
             // Al cambiar de modo, los errores del modo anterior ya no aplican
-            ['ing-cli-buscar', 'ing-cli-nombre', 'ing-cli-telefono', 'ing-cli-email'].forEach(id => marcar(id, ''));
+            ['ing-cli-buscar', 'ing-cli-nombre', 'ing-cli-telefono', 'ing-cli-email'].forEach(id => { marcar(id, ''); delete delServidor[id]; });
             // Foco inmediato (con demora, lo que se empieza a tipear podía ir al campo equivocado)
             if (m === 'buscar') { _estado.cliente = null; $('ing-cli-buscar').focus(); }
             if (m === 'nuevo') { _estado.cliente = null; $('ing-cli-nombre').focus(); }
             _estado.modoCliente = m;
         };
+        /** El teléfono ya es de otra ficha: se elige esa, o se sigue con la nueva (una familia comparte teléfono). */
+        function telefonoRepetido(fichas) {
+            const caja = $('ing-tel-repetido'), tel = $('ing-cli-telefono').value.trim();
+            const activas = fichas.filter(c => c.activo);
+            const deshabilitadas = fichas.filter(c => !c.activo).slice(activas.length ? 0 : 1);   // la primera ya está en el error del campo
+            caja.classList.toggle('hidden', !fichas.length);
+            caja.innerHTML = fichas.length ? `
+                ${deshabilitadas.map(c => `<p class="text-amber-800">${esc(I18N.t(
+                    'Ese teléfono es de {0}, que tiene la cuenta deshabilitada: pedile a un administrador que la habilite.', c.nombre))}</p>`).join('')}
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 font-semibold">
+                    ${activas.map(c => `<button type="button" data-elegir="${c.id}" class="text-blue-600 hover:text-blue-800">${esc(I18N.t('Elegir a {0}', c.nombre))}</button>`).join('')}
+                    <button type="button" data-otra class="text-blue-600 hover:text-blue-800">${esc(I18N.t('Es otra persona'))}</button>
+                </div>` : '';
+            caja.querySelectorAll('[data-elegir]').forEach(b => b.addEventListener('click', () => {
+                elegir({ ...fichas.find(c => c.id === +b.dataset.elegir), telefono: tel });
+                $('mostrador-submit').focus();
+            }));
+            caja.querySelector('[data-otra]')?.addEventListener('click', () => {
+                _estado.otraPersona = tel;
+                telefonoRepetido([]);
+                delete delServidor['ing-cli-telefono'];
+                $('mostrador-form').requestSubmit();
+            });
+        }
+        $('ing-cli-telefono').addEventListener('input', () => telefonoRepetido([]));
         const elegir = c => {
             _estado.cliente = c;
             $('ing-cli-elegido-nombre').textContent = c.nombre;
@@ -451,8 +480,6 @@ const Recepcion = (() => {
         $('ing-firma').querySelector('[data-aclaracion]').id = 'ing-firma-aclaracion';
         $('ing-fotos-btn').setAttribute('data-campo-wrap', '');
 
-        // Lo que rechazó el servidor (p. ej. teléfono ya usado) sigue marcado hasta que se cambie ese valor
-        const delServidor = {};
         const revisar = id => {
             let m = reglas[id]();
             const s = delServidor[id];
@@ -575,19 +602,21 @@ const Recepcion = (() => {
                 return;
             }
             await consultarSerie();
-            if (_serieAbiertos.length) {
+            if (_serieAbiertos.length && _estado.serieAceptada !== _serieConsultada) {
                 const t = _serieAbiertos[0];
                 const seguir = await confirmDialog(I18N.t('Este equipo ya está en el taller'),
                     I18N.t('El N° de serie tiene abierto el {0} ({1}). ¿Registrar igual un ingreso nuevo?', t.numero_rma, I18N.t(t.estado)),
                     I18N.t('Registrar igual'), { peligro: false, cancelLabel: I18N.t('Revisar') });
                 if (!seguir) { $('ing-serie').focus(); return; }
+                _estado.serieAceptada = _serieConsultada;
             }
             const prod = $('ing-producto');
             let cliente;
             if (_estado.modoCliente === 'elegido') cliente = { cliente_id: _estado.cliente.id };
             else cliente = { cliente_nuevo: {
                 nombre: $('ing-cli-nombre').value.trim().replace(/\s+/g, ' '), telefono: $('ing-cli-telefono').value.trim(),
-                email: $('ing-cli-email').value.trim(), tipo_cliente: $('ing-cli-tipo').value } };
+                email: $('ing-cli-email').value.trim(), tipo_cliente: $('ing-cli-tipo').value,
+                otra_persona: !!_estado.otraPersona && _estado.otraPersona === $('ing-cli-telefono').value.trim() } };
 
             const cuerpo = {
                 ...cliente,
@@ -638,6 +667,7 @@ const Recepcion = (() => {
                     marcar(campo, err.message);
                     $(campo).scrollIntoView({ behavior: 'smooth', block: 'center' });
                     $(campo).focus({ preventScroll: true });
+                    if (err.detail?.clientes) telefonoRepetido(err.detail.clientes);
                 }
                 toast.error(err.message);
             } finally {

@@ -213,7 +213,7 @@ def test_perfil_sin_email_no_choca_entre_clientes(client, tecnico, admin):
     ids = [client.post("/mostrador/ingreso", headers=tecnico, json={"cliente_nuevo": _nuevo(), "ticket": EQUIPO}).json()["usuario_id"]
            for _ in range(2)]
     for uid in ids:
-        r = client.patch(f"/users/{uid}/profile", headers=admin, json={"email": "", "telefono": "1144443333"})
+        r = client.patch(f"/users/{uid}/profile", headers=admin, json={"email": "", "telefono": "1144443333", "otra_persona": True})
         assert r.status_code == 200, r.text
         assert r.json()["email"] is None
 
@@ -247,7 +247,7 @@ def test_no_duplica_clientes_por_telefono_y_normaliza(client, tecnico):
         "cliente_nuevo": _nuevo(telefono=tel), "ticket": {**EQUIPO, "numero_serie": f"  {serie.lower()}   x1 "}})
     assert r.status_code == 200 and r.json()["numero_serie"] == f"{serie.lower()} x1"
     otro = client.post("/mostrador/ingreso", headers=tecnico, json={"cliente_nuevo": _nuevo(nombre="Otra Persona", telefono=f"({tel[:2]}) {tel[3:]}"), "ticket": EQUIPO})
-    assert otro.status_code == 400 and "Ya hay un cliente con ese teléfono" in otro.json()["detail"]
+    assert otro.status_code == 409 and "Ese teléfono ya es de" in otro.json()["detail"]["mensaje"]
 
 
 def test_aviso_de_serie_ya_en_el_taller(client, tecnico):

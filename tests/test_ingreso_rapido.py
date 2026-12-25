@@ -21,7 +21,7 @@ def cuenta(client, admin):
         u = client.post("/register", headers=admin, json={"username": n, "nombre": f"Persona {n}", "email": f"{n}@test.com",
                                                           "password": "secret1", "rol": rol, "tipo_cliente": tipo}).json()
         tel = telefono or f"11{uuid.uuid4().int % 10**8:08d}"
-        assert client.patch(f"/users/{u['id']}", headers=admin, json={"telefono": tel, "activo": activa}).status_code == 200
+        assert client.patch(f"/users/{u['id']}", headers=admin, json={"telefono": tel, "activo": activa, "otra_persona": True}).status_code == 200
         return {**u, "nombre": f"Persona {n}"}, tel, f"{n}@test.com"
     return crear
 
@@ -42,7 +42,7 @@ def test_si_hay_una_activa_gana_su_mensaje(client, admin, cuenta):
     _, tel, _ = cuenta(activa=False)
     activa, _, _ = cuenta(telefono=tel)
     d = str(_ingresar(client, admin, {"cliente_nuevo": _nuevo(telefono=tel)}).json()["detail"])
-    assert "deshabilitada" not in d and "Ya hay un cliente con ese teléfono" in d
+    assert "deshabilitada" not in d and "Ese teléfono ya es de" in d
 
 
 def test_el_mail_de_alguien_del_taller_no_manda_a_buscarlo_entre_los_clientes(client, admin, cuenta):

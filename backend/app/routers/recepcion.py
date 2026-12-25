@@ -30,6 +30,7 @@ class ClienteNuevo(BaseModel):
     telefono:     str = ""
     email:        schemas.Email = ""
     tipo_cliente: str = "persona"
+    otra_persona: bool = False             # el teléfono ya es de otro cliente, y es otra persona
 
 
 class FirmaIn(BaseModel):
@@ -95,7 +96,7 @@ def ingreso(data: IngresoIn, request: Request, db: Session = Depends(database.ge
             raise HTTPException(status_code=400, detail="La cuenta de ese cliente está deshabilitada.")
     else:
         n = data.cliente_nuevo
-        cliente = recepcion.crear_cliente(db, n.nombre, n.telefono, n.email, n.tipo_cliente)
+        cliente = recepcion.crear_cliente(db, n.nombre, n.telefono, n.email, n.tipo_cliente, n.otra_persona)
 
     ip = request.client.host if request.client else None
     ticket = process_ticket_creation(db, data.ticket, current_user, ip_address=ip, cliente=cliente,

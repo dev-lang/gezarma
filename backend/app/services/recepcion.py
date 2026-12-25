@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..timeutils import utcnow
-from . import series
+from . import series, telefonos
 
 MOMENTOS = ("ingreso", "entrega")
 FIRMA_MAX_BYTES = 400 * 1024          # PNG que manda el navegador
@@ -138,7 +138,8 @@ def validar_equipo(ticket) -> None:
         _error("La fecha de compra es demasiado vieja: revisala.")
 
 
-def crear_cliente(db: Session, nombre: str, telefono: str, email: str, tipo_cliente: str) -> models.Usuario:
+def crear_cliente(db: Session, nombre: str, telefono: str, email: str, tipo_cliente: str,
+                  otra_persona: bool = False) -> models.Usuario:
     """Cliente sin clave: no puede iniciar sesión hasta que un admin le genere una
     (Administración → Usuarios → resetear clave). Sigue su reparación con el QR."""
     nombre = (nombre or "").strip()
@@ -153,19 +154,7 @@ def crear_cliente(db: Session, nombre: str, telefono: str, email: str, tipo_clie
         _error("El nombre del cliente es demasiado largo (máximo 120 caracteres).")
     if not telefono and not email:
         _error("Cargá al menos un teléfono o un email del cliente.")
-    if telefono:   # mismo criterio que la edición de perfil
-        telefono = re.sub(r"[\s\-\(\)\.]", "", telefono)
-        if not re.match(r"^\+?\d+$", telefono):
-            _error("Teléfono inválido: usá solo números, opcionalmente con + al inicio.")
-        if not 8 <= len(telefono.lstrip("+")) <= 15:
-            _error("Teléfono inválido: tiene que tener entre 8 y 15 números (con código de área).")
-        otro = (db.query(models.Usuario).filter(models.Usuario.rol == models.UserRole.CLIENTE.value,
-                                                models.Usuario.telefono == telefono)
-                .order_by(models.Usuario.activo.desc()).first())      # si hay una activa, es la que sirve
-        if otro and otro.activo:
-            _error("Ya hay un cliente con ese teléfono: buscalo y elegilo de la lista.")
-        if otro:
-            _error(f"Ese teléfono es de {otro.nombre}, que tiene la cuenta deshabilitada: pedile a un administrador que la habilite.")
+    telefono = telefonos.para_guardar(db, telefono, otra_persona=otra_persona)
     if email and (len(email) > 254 or not re.match(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$", email)):
         _error("Email inválido.")
     otro = db.query(models.Usuario).filter(func.lower(models.Usuario.email) == email).first() if email else None
