@@ -202,6 +202,7 @@ function bindCardEvents(userRole) {
             if (!await cambiarEstado("enviado", userRole, visto)) return;
             if (visto.ticket_id === _currentTicketId) renderPresupuestoCard(_currentBudget, userRole);
             showToast("Presupuesto enviado al cliente", "success");
+            window.Avisado?.revisar(visto.ticket_id);
         } catch (e) { showToast(e.message || "Error", "error"); }
     };
 

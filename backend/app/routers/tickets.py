@@ -2,13 +2,14 @@ from collections import Counter
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session, aliased
-from typing import List
+from typing import List, Literal
 
 from .. import database, models, schemas, auth
 from ..timeutils import now_local, utcnow, to_utc_naive, iso_utc, utc_to_local
-from ..services import avisos, email, filtros, importes, reportes, series, stock_service, telefonos
+from ..services import avisos, avisos_cliente, email, filtros, importes, reportes, series, stock_service, telefonos
 from ..services import estados as estados_service, sla as sla_service
 from ..services import retiro as retiro_service
 from ._tickets_comun import con_relaciones, ticket_o_404
@@ -209,12 +210,14 @@ def presupuestos_pendientes(
              .filter(P.estado == models.PresupuestoEstado.ENVIADO.value,
                      models.Ticket.estado.notin_(estados_service.finales(db)))
              .order_by(P.fecha_actualizacion.asc()).limit(100).all())
+    avisados = avisos_cliente.contactos(db, avisos_cliente.PRESUPUESTO, {p.ticket_id: p.fecha_actualizacion for p in filas})
     return [{"id": p.ticket_id, "numero_rma": p.ticket.numero_rma, "producto": p.ticket.producto,
              "serie": serie_para_mostrar(p.ticket),
              "cliente": p.ticket.cliente.nombre if p.ticket.cliente else None,
              "telefono": p.ticket.cliente.telefono if p.ticket.cliente else None,
              **({"total": importes.del_presupuesto(db, p).final} if es_admin else {}),
-             "dias_esperando": max(0, (ahora - p.fecha_actualizacion).days) if p.fecha_actualizacion else 0}
+             "dias_esperando": max(0, (ahora - p.fecha_actualizacion).days) if p.fecha_actualizacion else 0,
+             "avisado": avisados.get(p.ticket_id)}
             for p in filas if p.ticket]
 
 @router.get("/retiro/pendientes")
@@ -226,8 +229,9 @@ def retiro_pendientes(
 ):
     """Equipos listos para retirar, del que más espera al que menos."""
     ahora = utcnow()
-    out = []
-    for t in retiro_service.pendientes(db):
+    out, listos = [], retiro_service.pendientes(db)
+    avisados = avisos_cliente.contactos(db, avisos_cliente.RETIRO, {t.id: t.fecha_listo for t in listos})
+    for t in listos:
         i = retiro_service.info(db, t, ahora)
         out.append({"id": t.id, "numero_rma": t.numero_rma, "producto": t.producto, "serie": serie_para_mostrar(t),
                     "cliente": t.cliente.nombre if t.cliente else None,
@@ -235,8 +239,33 @@ def retiro_pendientes(
                     "listo_desde": iso_utc(i["listo_desde"]), "vence": iso_utc(i["vence"]),
                     "dias_esperando": i["dias_esperando"], "dias_restantes": i["dias_restantes"],
                     "vencido": i["vencido"], "sin_reparar": i["sin_reparar"], "firmado": i["firmado"],
-                    "recordatorios": i["recordatorios"]})
+                    "recordatorios": i["recordatorios"], "avisado": avisados.get(t.id)})
     return out
+
+# ── Avisarle al cliente (services/avisos_cliente.py) ──────────────────────────
+class ContactoIn(BaseModel):
+    canal: Literal["telefono", "whatsapp", "en_persona", "no_atiende"]
+
+@router.get("/{ticket_id}/aviso")
+def aviso_al_cliente(
+    ticket_id: int,
+    db: Session = Depends(database.get_db),
+    current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO]))
+):
+    """De qué hay que avisarle, por qué no le llega el mail (si no le llega) y quién lo contactó."""
+    return avisos_cliente.ficha(db, ticket_o_404(db, ticket_id))
+
+@router.post("/{ticket_id}/aviso")
+def ya_le_avise(
+    ticket_id: int,
+    data: ContactoIn,
+    db: Session = Depends(database.get_db),
+    current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO]))
+):
+    t = ticket_o_404(db, ticket_id)
+    avisos_cliente.anotar_contacto(db, t, current_user, data.canal)
+    db.commit()
+    return avisos_cliente.ficha(db, t)
 
 # ── Global search ─────────────────────────────────────────────────────────────
 @router.get("/search/global")

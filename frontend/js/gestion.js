@@ -84,6 +84,7 @@ const Gestion = (() => {
             await refrescar(ticketId);
             toast.success([I18N.t('Estado: {0}', I18N.t(cfg?.etiqueta || nuevo)),
                 cfg?.es_retiro ? I18N.t('El cliente ya lo ve como listo para retirar.') : ''].filter(Boolean).join('. '));
+            if (cfg?.es_retiro) window.Avisado?.revisar(ticketId); else window.Avisado?.enTicket(ticketId);
         } catch (err) {
             volver();
             toast.error(err.message);

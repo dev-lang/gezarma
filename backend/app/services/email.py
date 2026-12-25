@@ -59,10 +59,16 @@ def evento_activo(db: Session, clave: str) -> bool:
     return bool(ajustes.get(db, "email_activo") and ajustes.get(db, clave))
 
 
-def _remitente(cfg: dict, empresa: str) -> str:
+def _direccion(cfg: dict) -> tuple[str, str]:
+    """(nombre, dirección) de quien manda; la dirección, vacía si no hay una que sirva."""
     nombre, direccion = parseaddr(cfg.get("remitente") or "")
     direccion = direccion or cfg.get("usuario") or ""
-    if not direccion or "@" not in direccion:
+    return nombre, direccion if "@" in direccion else ""
+
+
+def _remitente(cfg: dict, empresa: str) -> str:
+    nombre, direccion = _direccion(cfg)
+    if not direccion:
         raise ErrorEmail("Falta la dirección del remitente: completá «Remitente» o un usuario SMTP que sea un email.")
     return formataddr((nombre or empresa, direccion))
 
@@ -104,14 +110,14 @@ def _enviar_smtp(cfg: dict, msg: EmailMessage) -> None:
 
 
 def enviar(db: Session, para: list, asunto: str, titulo: str, parrafos: list,
-           boton: tuple = None, adjuntos: list = None, idioma: str = None, para_cliente: bool = False) -> None:
-    """Arma y envía un mail ya mismo (bloquea). Lanza ErrorEmail si falla.
+           boton: tuple = None, adjuntos: list = None, idioma: str = None, para_cliente: bool = False) -> bool:
+    """Arma y envía un mail ya mismo (bloquea). Lanza ErrorEmail si falla; False si no hay a quién.
 
     Los textos se escriben en español y se traducen al idioma del destinatario
     (por defecto, el del taller)."""
     para = [p for p in dict.fromkeys(para) if p and "@" in p]
     if not para:
-        return
+        return False
     cfg = smtp_config(db)
     empresa = ajustes.get(db, "empresa_nombre") or "GEZARMA"
     idioma = idioma or idiomas.de_usuario(db, None)
@@ -136,49 +142,57 @@ def enviar(db: Session, para: list, asunto: str, titulo: str, parrafos: list,
         msg.add_attachment(contenido, maintype=tipo, subtype=subtipo, filename=nombre)
     _enviar_smtp(cfg, msg)
     estado["ultimo_ok"] = utcnow()
+    return True
 
 
 # ── Envío diferido: después del commit, en otro hilo ─────────────────────────
-def programar(db: Session, trabajo) -> None:
-    """trabajo(db) se ejecuta en otro hilo, con su propia sesión, después del commit."""
+def programar(db: Session, trabajo, evento_id: int = None) -> None:
+    """trabajo(db) se ejecuta en otro hilo, con su propia sesión, después del commit. Con `evento_id` (el de
+    avisos_cliente.en_cola) queda anotado en el ticket si salió: trabajo devuelve lo que devolvió enviar()."""
     # Asegura una transacción abierta: así un rollback siempre descarta lo programado
     # (sin transacción, rollback() no hace nada y el próximo commit lo enviaría).
     db.connection()
-    db.info.setdefault("emails_pendientes", []).append(trabajo)
+    db.info.setdefault("emails_pendientes", []).append((trabajo, evento_id))
 
 
-def _para_el_registro(e: ErrorEmail) -> str:
+def _para_el_registro(e: Exception) -> str:
     """Tipo de falla y código. La respuesta del servidor no: puede traer la dirección del cliente."""
+    if not isinstance(e, ErrorEmail):
+        return type(e).__name__
     causa = e.__cause__ or e.__context__
     if causa is None:
-        return "sin servidor configurado"
+        return "falta configurar el servidor de mail"
     codigo = getattr(causa, "smtp_code", None)
     if isinstance(causa, smtplib.SMTPRecipientsRefused):
         codigo = next((c for c, _ in causa.recipients.values()), None)
     return f"{type(causa).__name__}{f' {codigo}' if codigo else ''}"
 
 
-def _ejecutar(trabajo) -> None:
-    db = database.SessionLocal()
+def _ejecutar(trabajo, evento_id: int = None) -> None:
+    from . import avisos_cliente
+    db, falla, salio = database.SessionLocal(), None, False
     try:
-        trabajo(db)
+        salio = trabajo(db)
     except Exception as e:  # el mail nunca rompe nada: se registra y se sigue
+        falla = _para_el_registro(e)
         estado["ultimo_error"] = str(e)
         estado["ultimo_error_fecha"] = utcnow()
         if isinstance(e, ErrorEmail):
-            log.warning("No se pudo enviar un email: %s", _para_el_registro(e))
+            log.warning("No se pudo enviar un email: %s", falla)
         else:                # un error nuestro (una plantilla, un dato que falta): con archivo y línea
             log.warning("No se pudo enviar un email", exc_info=True)
     finally:
         db.close()
+    if evento_id:
+        avisos_cliente.resultado(evento_id, bool(salio), falla)
 
 
 @event.listens_for(database.SessionLocal, "after_commit")
 def _despachar(session) -> None:
     pendientes = session.info.pop("emails_pendientes", [])
     with _lock:
-        for trabajo in pendientes:
-            _futuros.append(_executor.submit(_ejecutar, trabajo))
+        for trabajo, evento_id in pendientes:
+            _futuros.append(_executor.submit(_ejecutar, trabajo, evento_id))
 
 
 @event.listens_for(database.SessionLocal, "after_soft_rollback")
@@ -200,9 +214,18 @@ def _mail_usuario(u) -> str:
     return u.email if u is not None and u.activo and u.email else ""
 
 
-def le_llega(db: Session, u: models.Usuario, evento: str) -> bool:
-    """¿Va a salir un mail para esa persona? Falso si no tiene, está deshabilitada o los mails están apagados o sin servidor."""
-    return bool(_mail_usuario(u) and evento_activo(db, evento) and smtp_config(db).get("host"))
+def por_que_no(db: Session, u: models.Usuario, *eventos: str) -> str | None:
+    """Por qué a esa persona no le va a salir ninguno de esos mails; None si le sale."""
+    if not u.activo:
+        return "Tiene la cuenta deshabilitada"
+    if not u.email:
+        return "No tiene mail"
+    if not ajustes.get(db, "email_activo"):
+        return "Los mails están apagados"
+    if not any(ajustes.get(db, e) for e in eventos):
+        return "Ese aviso por mail está apagado"
+    cfg = smtp_config(db)
+    return None if cfg.get("host") and _direccion(cfg)[1] else "Falta configurar el servidor de mail"
 
 
 def _etiqueta_estado(db, valor) -> str:
@@ -217,7 +240,7 @@ def _pdf(db, ticket, tipo, base, idioma=None):
 
 
 def _enviar_al_cliente(s: Session, t: models.Ticket, novedad: str, titulo: str, parrafos: list,
-                       boton: tuple = None, adjuntos: list = None) -> None:
+                       boton: tuple = None, adjuntos: list = None) -> bool:
     """El asunto empieza por la novedad («Listo para retirar: Notebook Dell (RMA-…)»): en el celular se corta."""
     from .ticket_service import serie_para_mostrar
     idioma = idiomas.de_usuario(s, t.cliente)
@@ -226,7 +249,7 @@ def _enviar_al_cliente(s: Session, t: models.Ticket, novedad: str, titulo: str, 
     serie = serie_para_mostrar(t)
     if serie:     # después de nombrar el equipo: quien dejó varios iguales sabe de cuál se trata
         parrafos = [parrafos[0], f"N° de serie: {serie}", *parrafos[1:]]
-    enviar(s, [_mail_usuario(t.cliente)], asunto, titulo, [f"Hola {t.cliente.nombre},"] + parrafos, boton, adjuntos,
+    return enviar(s, [_mail_usuario(t.cliente)], asunto, titulo, [f"Hola {t.cliente.nombre},"] + parrafos, boton, adjuntos,
            idioma=idioma, para_cliente=True)
 
 
@@ -257,6 +280,14 @@ def _adjuntar(db, ticket, tipo, base, idioma=None) -> list:
         return []
 
 
+def _programar_aviso(db: Session, t: models.Ticket, de_que: str, trabajo, recordatorio: bool = False) -> None:
+    """El mail de retiro o de presupuesto, con lo que pasó anotado en el ticket."""
+    from . import avisos_cliente
+    evento_id = avisos_cliente.en_cola(db, t, de_que, recordatorio)
+    if evento_id:
+        programar(db, trabajo, evento_id)
+
+
 def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
     if not ticket.cliente or ticket.cliente.rol != models.UserRole.CLIENTE:
         return
@@ -278,17 +309,15 @@ def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
         etiqueta = _etiqueta_estado(s, t.estado)
         idioma = idiomas.de_usuario(s, t.cliente)
         if encuesta:
-            _enviar_al_cliente(s, t, "¿Cómo te fue con la reparación?", "¿Cómo te fue?",
+            return _enviar_al_cliente(s, t, "¿Cómo te fue con la reparación?", "¿Cómo te fue?",
                    [f"Cerramos el ticket de tu {t.producto} (RMA {t.numero_rma}). ¡Gracias por confiar en nosotros!",
                     "¿Nos contás cómo te fue? Calificar la reparación lleva un minuto y nos ayuda a mejorar."],
                    _boton_seguimiento(s, base, t, "Calificar la reparación", "#encuesta"))
-            return
         m = retiro.mensaje(s, t)
         if m["sin_reparar"]:
-            _enviar_al_cliente(s, t, m["titulo"], m["titulo"],
+            return _enviar_al_cliente(s, t, m["titulo"], m["titulo"],
                    [f"Es por tu equipo {t.producto} (RMA {t.numero_rma}).", m["texto"]],
                    _boton_seguimiento(s, base, t))
-            return
         parrafos = [f"Tu equipo {t.producto} (RMA {t.numero_rma}) cambió de estado: ahora está «{etiqueta}»."]
         adjuntos = []
         if t.estado == models.TicketStatus.ENVIADO:
@@ -301,9 +330,12 @@ def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
             adjuntos = _adjuntar(s, t, "remito", base, idioma)
             if adjuntos:
                 parrafos.append("Te adjuntamos el remito de entrega.")
-        _enviar_al_cliente(s, t, etiqueta, f"Tu equipo está «{etiqueta}»",
-                           parrafos, _boton_seguimiento(s, base, t), adjuntos)
-    programar(db, trabajo)
+        return _enviar_al_cliente(s, t, etiqueta, f"Tu equipo está «{etiqueta}»",
+                                  parrafos, _boton_seguimiento(s, base, t), adjuntos)
+    if ticket.estado == retiro.estado_retiro(db):       # con el de retiro apagado, este es el que le avisa
+        _programar_aviso(db, ticket, "retiro", trabajo)
+    else:
+        programar(db, trabajo)
 
 
 def cliente_retiro(db: Session, ticket: models.Ticket, recordatorio: bool = False, ultimo: bool = False) -> None:
@@ -342,8 +374,8 @@ def cliente_retiro(db: Session, ticket: models.Ticket, recordatorio: bool = Fals
             novedad = titulo = "Tu equipo te espera"
         else:
             novedad, titulo = m["titulo"], "Tu equipo está listo para retirar"
-        _enviar_al_cliente(s, t, novedad, titulo, parrafos, _boton_seguimiento(s, base, t))
-    programar(db, trabajo)
+        return _enviar_al_cliente(s, t, novedad, titulo, parrafos, _boton_seguimiento(s, base, t))
+    _programar_aviso(db, ticket, "retiro", trabajo, recordatorio)
 
 
 def cliente_presupuesto(db: Session, ticket: models.Ticket) -> None:
@@ -365,9 +397,9 @@ def cliente_presupuesto(db: Session, ticket: models.Ticket) -> None:
         adjuntos = _adjuntar(s, t, "presupuesto", base, idioma)
         if adjuntos:
             parrafos.append("Te adjuntamos el presupuesto en PDF.")
-        _enviar_al_cliente(s, t, "Presupuesto para aprobar", "Presupuesto listo para aprobar",
-                           parrafos, boton, adjuntos)
-    programar(db, trabajo)
+        return _enviar_al_cliente(s, t, "Presupuesto para aprobar", "Presupuesto listo para aprobar",
+                                  parrafos, boton, adjuntos)
+    _programar_aviso(db, ticket, "presupuesto", trabajo)
 
 
 def cliente_presupuesto_recordatorio(db: Session, ticket: models.Ticket) -> None:
@@ -381,14 +413,14 @@ def cliente_presupuesto_recordatorio(db: Session, ticket: models.Ticket) -> None
     def trabajo(s):
         t = s.get(models.Ticket, ticket_id)
         if not t.presupuesto or t.presupuesto.estado != models.PresupuestoEstado.ENVIADO:
-            return   # lo respondió justo antes de que saliera el mail
+            return False   # lo respondió justo antes de que saliera el mail
         from . import documentos
         pedido, boton = _como_responder(base, t)
-        _enviar_al_cliente(s, t, "Tu presupuesto espera respuesta", "Tu presupuesto espera respuesta",
+        return _enviar_al_cliente(s, t, "Tu presupuesto espera respuesta", "Tu presupuesto espera respuesta",
                [f"Te recordamos que el presupuesto para tu equipo {t.producto} (RMA {t.numero_rma}) sigue sin "
                 f"respuesta. El total es {documentos._pesos(importes.del_presupuesto(s, t.presupuesto).final)}.",
                 pedido], boton)
-    programar(db, trabajo)
+    _programar_aviso(db, ticket, "presupuesto", trabajo, recordatorio=True)
 
 
 def tecnico_asignado(db: Session, ticket: models.Ticket, tecnico_id: int, asignado_por: str) -> None:

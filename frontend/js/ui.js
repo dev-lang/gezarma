@@ -662,6 +662,7 @@ const ui = {
         const corregir = document.getElementById('client-telefono-corregir');
         corregir?.classList.toggle('hidden', !this._esTaller() || ticket.usuario_rol !== 'cliente');
         corregir?.addEventListener('click', () => this._corregirTelefono(ticket.id));
+        window.Avisado?.enTicket(ticket.id);
 
         // Tags
         const tagsEl = document.getElementById('detail-tags');

@@ -68,6 +68,10 @@ const Alertas = (() => {
     // whatsapp.js es opcional: sin él, la fila queda sin botón
     const whatsapp = (t, mensaje) => window.WhatsApp?.boton(t.telefono, WhatsApp.mensajes[mensaje](t), { compacto: true }) || '';
 
+    // Quién le avisó y, si falta, el botón para anotarlo (avisado.js, solo el taller)
+    const avisado = t => { const a = window.Avisado?.texto(t.avisado); return a ? `<span class="block text-xs text-gray-500">${esc(a)}</span>` : ''; };
+    const acciones = (t, mensaje) => `<div class="shrink-0 flex flex-col items-end gap-1">${whatsapp(t, mensaje)}${window.Avisado?.boton(t.id) || ''}</div>`;
+
     function filaSla(t) {
         return filaTicket(t, `${esc(t.estado)}${t.tecnico_nombre ? ' · ' + esc(t.tecnico_nombre) : ' · sin técnico'}`,
             t.horas_restantes < 0 ? 'text-red-600' : 'text-amber-600', horas(t.horas_restantes));
@@ -75,17 +79,17 @@ const Alertas = (() => {
 
     function filaRetiro(t) {
         if (t.firmado) return filaTicket(t, contacto(t) + equipo(t), 'text-gray-500', 'firmado, falta cerrar');
-        return filaTicket(t, contacto(t) + equipo(t), t.vencido ? 'text-red-600' : 'text-emerald-700',
+        return filaTicket(t, contacto(t) + equipo(t) + avisado(t), t.vencido ? 'text-red-600' : 'text-emerald-700',
             t.vencido ? `plazo vencido · ${t.dias_esperando} días` : `${t.dias_esperando} días · quedan ${t.dias_restantes}`,
-            whatsapp(t, 'retiro'));
+            acciones(t, 'retiro'));
     }
 
     function filaPresupuesto(t) {
         // El monto llega solo para el administrador
         const monto = t.total == null ? '' : ` · <span class="whitespace-nowrap">${esc(I18N.t('presupuestado {0}', '$ ' + Number(t.total).toLocaleString(I18N.locale, { maximumFractionDigits: 0 })))}</span>`;
-        return filaTicket(t, contacto(t) + monto + equipo(t), t.dias_esperando >= 3 ? 'text-red-600' : 'text-blue-700',
+        return filaTicket(t, contacto(t) + monto + equipo(t) + avisado(t), t.dias_esperando >= 3 ? 'text-red-600' : 'text-blue-700',
             t.dias_esperando === 0 ? 'enviado hoy' : t.dias_esperando === 1 ? 'hace 1 día' : `hace ${t.dias_esperando} días`,
-            whatsapp(t, 'presupuesto'));
+            acciones(t, 'presupuesto'));
     }
 
     /** Abrir el ticket de una fila. Los links y botones de adentro (WhatsApp) hacen lo suyo y no lo abren. */
@@ -96,7 +100,10 @@ const Alertas = (() => {
             app.viewTicket(Number(fila.dataset.ticket));
             return true;
         };
-        panel.onclick = e => { abrir(e); };   // sin devolver nada: un false acá cancelaría el link
+        panel.onclick = e => {                // sin devolver nada: un false acá cancelaría el link
+            const avise = e.target.closest('[data-avise]');
+            if (avise) window.Avisado.anotar(Number(avise.dataset.avise)); else abrir(e);
+        };
         panel.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && abrir(e)) e.preventDefault(); };
     }
 

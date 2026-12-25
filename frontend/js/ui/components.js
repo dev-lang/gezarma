@@ -405,6 +405,7 @@ const components = (() => {
         firma_registrada: { icon: "firma", color: "emerald" },
         tiempo_editado:   { icon: "reloj", color: "emerald" },
         telefono_corregido:{ icon: "telefono", color: "amber" },
+        aviso_cliente:    { icon: "mail", color: "blue" },
     };
 
     function historyEntry(h) {

@@ -126,6 +126,7 @@ const Kanban = (() => {
             const cfg = _estados.find(e => e.valor === estado);
             toast.success([`#${id} → ${I18N.t(cfg?.etiqueta || estado)}`,
                 cfg?.es_retiro ? I18N.t('El cliente ya lo ve como listo para retirar.') : ''].filter(Boolean).join('. '));
+            if (cfg?.es_retiro) window.Avisado?.revisar(id);
             if (typeof Alertas !== 'undefined') Alertas.cargar();
         } catch (err) {
             t.estado = anterior;

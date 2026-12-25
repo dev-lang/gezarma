@@ -132,7 +132,7 @@ def calculate_sla_deadline(status: str, db: Session = None):
 def log_event(db: Session, ticket_id: int, usuario_id: int,
                tipo: str, detalle: str = None,
                estado_ant=None, estado_nuevo=None,
-               campo=None, val_ant=None, val_nuevo=None):
+               campo=None, val_ant=None, val_nuevo=None) -> models.HistorialEstado:
     """Anota un evento en el historial del ticket. `tipo` tiene que ser uno de
     models.EventoHistorial (si no, ValueError): de ahí sale si el cliente lo ve."""
     tipo = models.EventoHistorial(tipo).value
@@ -148,6 +148,7 @@ def log_event(db: Session, ticket_id: int, usuario_id: int,
         detalle=detalle,
     )
     db.add(entry)
+    return entry
 
 # ── Ticket creation ───────────────────────────────────────────────────────────
 def serie_para_mostrar(t: models.Ticket) -> str:

@@ -27,6 +27,7 @@ const toast = (() => {
         warning: 'text-amber-400',
     };
 
+    /** `accion`: { texto, hacer, confirma } suma un botón; `debajo` (HTML ya escapado) y `duracion` son para avisar(). */
     function show(message, type = 'info', accion = null) {
         const container = document.getElementById('toast-container');
         if (!container) return;
@@ -36,7 +37,7 @@ const toast = (() => {
         el.setAttribute('role', type === 'error' ? 'alert' : 'status');
         el.innerHTML = `
             <span class="${ICON_STYLES[type]} shrink-0 mt-0.5">${ICONS[type]}</span>
-            <p class="text-sm font-medium flex-1 leading-snug">${esc(message)}</p>
+            <div class="flex-1 min-w-0"><p class="text-sm font-medium leading-snug">${esc(message)}</p>${accion?.debajo || ''}</div>
             ${accion ? `<button type="button" data-accion class="shrink-0 text-sm font-bold text-blue-600 hover:text-blue-800 underline-offset-2 hover:underline">${esc(accion.texto)}</button>` : ''}
             <button type="button" data-cerrar aria-label="Cerrar" class="text-gray-300 hover:text-gray-500 shrink-0 ml-2 mt-0.5 text-lg leading-none">×</button>
         `;
@@ -60,7 +61,7 @@ const toast = (() => {
             el.classList.remove('toast-enter');
             el.classList.add('toast-leave');
             el.addEventListener('animationend', () => el.remove());
-        }, accion ? DURATION_DESHACER : DURATION);
+        }, accion?.duracion || (accion ? DURATION_DESHACER : DURATION));
     }
 
     return {
@@ -70,6 +71,8 @@ const toast = (() => {
         warning: (msg) => show(msg, 'warning'),
         /** Acción reversible: toast.deshacer('Etiqueta quitada.', () => api.addTag(...)) */
         deshacer: (msg, hacer) => show(msg, 'success', { texto: 'Deshacer', hacer, confirma: 'Se deshizo el cambio.' }),
+        /** Algo que le toca hacer a la persona: queda más tiempo, con datos debajo del texto y un botón */
+        avisar: (msg, opciones) => show(msg, 'warning', opciones),
         /** Aviso con un botón propio: toast.accion('Ticket creado.', 'Abrir', () => app.viewTicket(id)) */
         accion: (msg, texto, hacer) => show(msg, 'success', { texto, hacer }),
     };

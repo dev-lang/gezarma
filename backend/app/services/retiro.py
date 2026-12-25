@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from .. import ajustes, models
 from ..timeutils import utc_to_local, utcnow
-from . import avisos
+from . import avisos, avisos_cliente
 
 
 def estado_retiro(db: Session) -> str:
@@ -97,7 +97,8 @@ def _recordar(db: Session, t: models.Ticket, ahora: datetime, ultimo: bool = Fal
                          texto, ticket_id=t.id)
     email.cliente_retiro(db, t, recordatorio=True, ultimo=ultimo)
     t.retiro_ultimo_aviso = ahora
-    t.retiro_recordatorios += 1
+    if t.cliente and not email.por_que_no(db, t.cliente, "email_cliente_retiro"):      # solo lo que le puede llegar
+        t.retiro_recordatorios += 1
 
 
 def _llamalo(db: Session, equipos: list) -> None:
@@ -107,7 +108,8 @@ def _llamalo(db: Session, equipos: list) -> None:
     telefono = f" Teléfono: {t.cliente.telefono}." if t.cliente.telefono else ""
     avisos.notificar(db, avisos.admins(db), models.TipoNotificacion.CAMBIO_ESTADO,
                      f"Llamalo antes del {dia}: {t.cliente.nombre}",
-                     f"No le llega el mail y se le vence el plazo para retirar: {cuales}.{telefono}", ticket_id=t.id)
+                     f"No le llega el mail y se le vence el plazo para retirar: {cuales}.{telefono}"
+                     f"{avisos_cliente.ultimo_contacto(db, t)}", ticket_id=t.id)
 
 
 def _dia(fecha: datetime, formato: str) -> str:
@@ -143,7 +145,7 @@ def revisar(db: Session, ahora: datetime = None) -> int:
         elif ahora >= v - ULTIMOS:
             if anterior >= v - ULTIMOS or ahora - anterior < timedelta(days=1):
                 continue
-            if t.cliente and t.cliente.rol == models.UserRole.CLIENTE and not email.le_llega(db, t.cliente, "email_cliente_retiro"):
+            if t.cliente and t.cliente.rol == models.UserRole.CLIENTE and email.por_que_no(db, t.cliente, "email_cliente_retiro"):
                 llamar.setdefault(t.usuario_id, []).append(t)
                 t.retiro_ultimo_aviso = ahora
             elif cada:
