@@ -134,15 +134,27 @@ def _q_pedidos(ctx):
 
 def _q_pedido_items(ctx):
     I, P, R = models.PedidoItem, models.PedidoProveedor, models.Repuesto
+    # Lo que costó cada entrega: la suma de sus movimientos. Los anteriores a la migración 0013 no
+    # dicen de qué ítem son: esas unidades (o todo, si no cierra) van con el último precio
+    M = models.StockMovimiento
     precio = func.coalesce(I.precio_real, I.precio)
+    entradas = (select(M.pedido_item_id.label("item"), func.sum(M.cantidad).label("unidades"),
+                       func.sum(M.cantidad * M.costo_unitario).label("importe"))
+                .where(M.pedido_item_id.isnot(None), M.tipo == "reposicion", M.anulado.is_(False), M.costo_unitario.isnot(None))
+                .group_by(M.pedido_item_id).subquery())
+    importe = case((entradas.c.unidades == I.recibido, entradas.c.importe),
+                   (entradas.c.unidades < I.recibido,
+                    entradas.c.importe + (I.recibido - entradas.c.unidades) * func.coalesce(precio, 0)),
+                   else_=I.recibido * precio)
     return (select(I.id.label("id"), I.pedido_id.label("pedido_id"), P.proveedor_id.label("proveedor_id"),
                    P.proveedor.label("proveedor"), I.repuesto_id.label("repuesto_id"), R.nombre.label("repuesto"),
                    P.estado.label("estado_pedido"), I.cantidad.label("cantidad"), I.recibido.label("recibido"),
                    I.precio.label("precio_pedido"), I.precio_real.label("precio_real"),
-                   (I.recibido * precio).label("importe_recibido"),
+                   importe.label("importe_recibido"),
                    P.fecha_creacion.label("fecha_pedido"), P.fecha_envio.label("fecha_envio"),
                    P.fecha_recepcion.label("fecha_recepcion"))
-            .select_from(I).join(P, P.id == I.pedido_id).outerjoin(R, R.id == I.repuesto_id))
+            .select_from(I).join(P, P.id == I.pedido_id).outerjoin(R, R.id == I.repuesto_id)
+            .outerjoin(entradas, entradas.c.item == I.id))
 
 
 def _q_movimientos(ctx):

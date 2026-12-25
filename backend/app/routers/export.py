@@ -129,7 +129,7 @@ def export_data(
     # ── REPUESTOS ──────────────────────────────────────────────────────────────
     elif entidad == "repuestos":
         items = db.query(models.Repuesto).order_by(models.Repuesto.nombre).all()
-        headers = ["ID", "Código", "Nombre", "Proveedor", "Stock", "Precio"]
+        headers = ["ID", "Código", "Nombre", "Proveedor", "Stock", "Precio de compra"]
         rows = [[r.id, r.codigo, r.nombre, r.proveedor, r.stock, r.precio] for r in items]
         filename = f"repuestos_{today}"
 

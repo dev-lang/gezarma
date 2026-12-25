@@ -204,7 +204,6 @@ const Pedidos = (() => {
 
     function itemsRecepcion(p) {
         const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-        const precioIni = i => i.precio_real ?? i.precio ?? '';
         return `
             <p class="text-sm text-gray-600 mb-3"><b>Paso 3 · Cuando llegue la mercadería</b>, cargá cuánto vino de cada repuesto y a qué precio, y confirmá: se suma al stock. Si falta algo, el pedido queda abierto para la próxima entrega.</p>
             <div class="grid gap-3 sm:grid-cols-3 mb-3">
@@ -222,9 +221,11 @@ const Pedidos = (() => {
                 <td class="py-2"><span translate="no">${esc(i.nombre)}</span> <span class="font-mono text-xs text-gray-400" translate="no">${esc(i.codigo)}</span></td>
                 <td class="text-right py-2">${i.cantidad}</td><td class="text-right text-gray-500 py-2">${i.recibido}</td>
                 <td class="text-right py-1">${i.pendiente ? `<input type="number" min="0" max="${i.pendiente}" value="${i.pendiente}" data-recibir="${i.id}" aria-label="${esc(I18N.t('Llegó ahora: {0}', i.nombre))}" class="w-20 px-2 py-1 border rounded text-right">` : '<span class="text-emerald-600 text-xs font-bold">completo</span>'}</td>
-                <td class="text-right py-1">${i.pendiente ? `<input type="number" min="0" step="0.01" value="${precioIni(i)}" data-precio="${i.id}" data-pedido="${i.precio ?? ''}" aria-label="${esc(I18N.t('Precio real: {0}', i.nombre))}" class="w-32 px-2 py-1 border rounded text-right">
+                <td class="text-right py-1">${i.pendiente ? `<input type="number" min="0" step="0.01" value="" data-precio="${i.id}" data-pedido="${i.precio ?? ''}" aria-label="${esc(I18N.t('Precio real: {0}', i.nombre))}" class="w-32 px-2 py-1 border rounded text-right">
                     <div data-dif="${i.id}" class="text-[11px] mt-0.5 text-gray-500 whitespace-nowrap"></div>` : ''}</td></tr>`).join('')}</tbody></table></div>
-            <label class="mt-3 flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" data-actualizar checked class="w-4 h-4"> Actualizar el precio de lista de los repuestos con el precio real</label>
+            ${p.items.some(i => i.pendiente && i.precio != null) ? '<button type="button" data-precios-pedido class="mt-3 text-xs font-semibold border border-blue-300 text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-lg">Los precios son los del pedido</button>' : ''}
+            <p class="text-xs text-gray-500 mt-2">El precio que dejes vacío queda sin confirmar: se usa el del pedido y el de compra del repuesto no cambia.</p>
+            <label class="mt-3 flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" data-actualizar checked class="w-4 h-4"> Actualizar el precio de compra de los repuestos con el precio real</label>
             <button type="button" data-confirmar class="mt-3 text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg">Confirmar recepción (suma al stock)</button>`;
     }
 
@@ -237,8 +238,10 @@ const Pedidos = (() => {
             const pedido = parseFloat(inp.dataset.pedido);
             let real = parseFloat(inp.value);
             if (!dif) return;
-            if (!(pedido > 0) || !(real >= 0)) { dif.textContent = ''; return; }
-            if (conIva !== _iva.con) real = _iva.con ? real * factor : real / factor;
+            dif.className = 'text-[11px] mt-0.5 whitespace-nowrap text-gray-500';
+            if (!(pedido > 0)) { dif.textContent = ''; return; }
+            if (!(real >= 0)) { dif.textContent = I18N.t('pedido a {0}', pesos(pedido)); return; }
+            if (conIva !== _iva.con && !inp.dataset.delPedido) real = _iva.con ? real * factor : real / factor;
             const pct = Math.round((real / pedido - 1) * 100);
             dif.textContent = pct === 0 ? I18N.t('igual al pedido') : I18N.t('pedido a {0} · {1}', pesos(pedido), `${pct > 0 ? '+' : ''}${pct}%`);
             dif.className = `text-[11px] mt-0.5 whitespace-nowrap ${pct > 0 ? 'text-amber-700' : pct < 0 ? 'text-emerald-700' : 'text-gray-500'}`;
@@ -338,12 +341,24 @@ const Pedidos = (() => {
         }
         if (el.querySelector('[data-confirmar]')) {
             mostrarDiferencias(el);
-            el.querySelectorAll('[data-precio],[data-factura-iva]').forEach(x => x.addEventListener('input', () => mostrarDiferencias(el)));
+            el.querySelectorAll('[data-precio],[data-factura-iva]').forEach(x => x.addEventListener('input', () => {
+                delete x.dataset.delPedido;        // escrito a mano: se convierte según el selector
+                mostrarDiferencias(el);
+            }));
+            el.querySelector('[data-precios-pedido]')?.addEventListener('click', () => {
+                el.querySelectorAll('[data-precio]').forEach(x => {
+                    if (x.dataset.pedido === '') return;       // sin precio en el pedido no hay qué confirmar
+                    x.value = x.dataset.pedido;
+                    x.dataset.delPedido = '1';
+                });
+                mostrarDiferencias(el);
+            });
         }
         el.querySelector('[data-confirmar]')?.addEventListener('click', () => {
             const items = [...el.querySelectorAll('[data-recibir]')].map(i => {
-                const precio = el.querySelector(`[data-precio="${i.dataset.recibir}"]`)?.value;
-                return { item_id: +i.dataset.recibir, cantidad: +i.value || 0, precio: precio === '' || precio == null ? null : +precio };
+                const campo = el.querySelector(`[data-precio="${i.dataset.recibir}"]`), precio = campo?.value;
+                return { item_id: +i.dataset.recibir, cantidad: +i.value || 0, precio: precio === '' || precio == null ? null : +precio,
+                         del_pedido: !!campo?.dataset.delPedido };
             });
             const body = { items, factura_numero: el.querySelector('[data-factura]').value.trim(),
                            factura_fecha: el.querySelector('[data-factura-fecha]').value || null,

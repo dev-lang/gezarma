@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Float, Boolean, Table, JSON, LargeBinary, UniqueConstraint, Date
-from sqlalchemy.orm import deferred, relationship
+from sqlalchemy.orm import deferred, relationship, validates
 import enum
 from .database import Base
 from .timeutils import utcnow
@@ -128,13 +128,19 @@ class Repuesto(Base):
     stock     = Column(Integer, default=0)
     proveedor = Column(String)    # nombre del proveedor (lo mantiene services/proveedores.py)
     proveedor_id = Column(Integer, ForeignKey("proveedores.id", ondelete="SET NULL"), nullable=True, index=True)
-    precio    = Column(Float, default=0.0)
+    precio    = Column(Float, default=0.0)     # el de compra: es el costo
+    precio_fecha = Column(DateTime, nullable=True)   # cuándo se escribió o confirmó (aunque sea el mismo)
     categoria = Column(String, nullable=True, default="General")
     stock_minimo = Column(Integer, nullable=False, default=0, server_default="0")  # 0 = sin alerta
     demo = Column(Boolean, nullable=False, default=False, server_default="0")   # datos de ejemplo del setup (se borran juntos)
     ubicacion_id = Column(Integer, ForeignKey("ubicaciones.id", ondelete="SET NULL"), nullable=True, index=True)
     ubicacion    = relationship("Ubicacion", foreign_keys=[ubicacion_id])
     proveedor_obj = relationship("Proveedor", foreign_keys=[proveedor_id])
+
+    @validates("precio")
+    def _anotar_fecha(self, _campo, precio):
+        self.precio_fecha = utcnow() if precio else None
+        return precio
 
     @property
     def ubicacion_ruta(self):

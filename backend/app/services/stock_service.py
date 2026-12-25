@@ -99,6 +99,28 @@ def devolver_del_ticket(db: Session, ticket: models.Ticket, repuesto_id: int, ca
     log_event(db, ticket.id, usuario.id, models.EventoHistorial.CAMPO_EDITADO, detalle=detalle)
 
 
+def _precio_de_la_ultima_recepcion(db: Session, item: models.PedidoItem) -> None:
+    """Al anular una recepción, el precio real vuelve al de la última que sigue vigente. Vacío = vale
+    el del pedido; si el ítem no tiene, el del catálogo, que es con el que se completa el costo."""
+    M = models.StockMovimiento
+    ultima = (db.query(M).filter(M.pedido_item_id == item.id, M.tipo == "reposicion", M.anulado.is_(False))
+              .order_by(M.id.desc()).first())
+    base = item.precio if item.precio is not None else item.repuesto.precio
+    costo = ultima.costo_unitario if ultima else None
+    item.precio_real = costo if costo is not None and costo != base else None
+
+
+def precio_anulado_en_catalogo(db: Session, mov: models.StockMovimiento) -> dict | None:
+    """¿El catálogo quedó con el precio de esta recepción anulada? No se corrige solo: se ofrece."""
+    item = mov.pedido_item
+    if not item or mov.costo_unitario is None or item.repuesto.precio != mov.costo_unitario:
+        return None
+    vale = item.precio_real if item.precio_real is not None else item.precio
+    if vale is None or vale == mov.costo_unitario:
+        return None
+    return {"repuesto_id": mov.repuesto_id, "actual": mov.costo_unitario, "sugerido": vale}
+
+
 def anular_movimiento(db: Session, mov: models.StockMovimiento, usuario: models.Usuario) -> models.StockMovimiento:
     """Anula un movimiento con otro inverso (no se borra: queda el registro).
 
@@ -134,6 +156,9 @@ def anular_movimiento(db: Session, mov: models.StockMovimiento, usuario: models.
         if pedido.estado in ("recibido", "parcial"):
             pedido.estado = "parcial" if any(i.recibido for i in pedido.items) else "enviado"
             pedido.fecha_recepcion = None
+        mov.anulado = True
+        db.flush()
+        _precio_de_la_ultima_recepcion(db, item)
     anterior, nuevo = ajustar(db, mov.repuesto, delta)
     mov.anulado = True
     inverso = models.StockMovimiento(

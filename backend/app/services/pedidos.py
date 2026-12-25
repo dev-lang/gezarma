@@ -108,10 +108,12 @@ def a_precio_del_taller(db: Session, precio: float, factura_con_iva: bool | None
 
 def recibir(db: Session, pedido: models.PedidoProveedor, cantidades: dict, usuario: models.Usuario,
             precios: dict | None = None, factura_con_iva: bool | None = None,
-            actualizar_precio: bool = False) -> int:
-    """cantidades: item_id → unidades que llegaron; precios: item_id → costo unitario
-    de la factura (opcional). Devuelve el total recibido."""
-    precios = precios or {}
+            actualizar_precio: bool = False, del_pedido: set | None = None) -> int:
+    """cantidades: item_id → unidades que llegaron; precios: item_id → costo unitario de la
+    factura; del_pedido: los ítems que vinieron al precio del pedido, que no se convierte.
+    Sin precio no hay nada confirmado: ni el precio real ni el catálogo se tocan, y el
+    movimiento lleva el del pedido. Devuelve el total recibido."""
+    precios, del_pedido = precios or {}, del_pedido or set()
     if pedido.estado not in ("enviado", "parcial"):
         raise HTTPException(status_code=400, detail="Solo se recibe un pedido enviado")
     por_id = {i.id: i for i in pedido.items}
@@ -127,10 +129,13 @@ def recibir(db: Session, pedido: models.PedidoProveedor, cantidades: dict, usuar
             continue
         r = item.repuesto
         costo = None
-        if precios.get(item_id) is not None:
+        if item_id in del_pedido:
+            costo = item.precio
+        elif precios.get(item_id) is not None:
             if precios[item_id] < 0:
                 raise HTTPException(status_code=400, detail=f"{r.nombre}: el precio no puede ser negativo")
             costo = a_precio_del_taller(db, precios[item_id], factura_con_iva)
+        if costo is not None:
             item.precio_real = costo
             if actualizar_precio:
                 r.precio = costo

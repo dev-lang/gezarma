@@ -26,6 +26,14 @@ window.numero = numero;
  */
 const components = (() => {
 
+    /** «precio de hace 12 días»; vacío si nadie lo escribió desde que se guarda la fecha. */
+    function precioDeHace(iso) {
+        if (!iso) return '';
+        const dia = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        const n = Math.round((dia(new Date()) - dia(new Date(iso))) / 86400000);
+        return n <= 0 ? I18N.t('precio de hoy') : n === 1 ? I18N.t('precio de ayer') : I18N.t('precio de hace {0} días', n);
+    }
+
     // ── Status helpers ──────────────────────────────────────────────────────
     function statusClass(status) {
         const map = {
@@ -665,6 +673,7 @@ const components = (() => {
     }
 
     return {
+        precioDeHace,
         statusClass, slaBadge, setSlaAvisoHoras, priorityBadge,
         badge, statusBadge, pintarEstado, rolBadge, activoBadge, garantiaBadge,
         ticketHead, COLS_TALLER, COLS_CLIENTE, diasEnTaller,

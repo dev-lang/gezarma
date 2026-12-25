@@ -98,6 +98,9 @@ def anular_stock_movimiento(
     if not mov:
         raise HTTPException(status_code=404, detail="Movimiento no encontrado")
     inverso = stock_service.anular_movimiento(db, mov, current_user)
+    catalogo = stock_service.precio_anulado_en_catalogo(db, mov)
     db.commit()
     db.refresh(inverso)
-    return _enrich(inverso)
+    out = _enrich(inverso)
+    out.precio_catalogo = catalogo
+    return out

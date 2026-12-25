@@ -207,6 +207,7 @@ de GEZARMA está probado; **en Power BI está sin comprobar**.
 | diciembre de 2026 | — | La guía ya no recomienda la actualización incremental en `movimientos_stock` ni en `historial_estados`: si tu informe la usa ahí, sacala. Medidas nuevas para copiar: *Horas sin tarifa*, *Siguen en ese estado* y *Mediana de horas por estado*. |
 | diciembre de 2026 | `estados` | Tabla nueva: qué estados hay y cuáles son finales. Antes había que escribirlos a mano en las medidas. |
 | diciembre de 2026 | — | El feed no cambia, las medidas de la guía sí: *Ingresos* pasa a *Presupuestos aprobados* y deja afuera los tickets cancelados, igual que *Finanzas*. En un informe ya armado hay que corregirlas a mano. |
+| diciembre de 2026 | `pedido_items` | `importe_recibido` (y su `_usd`) suma lo que costó cada entrega: 5 a $ 100 y 5 a $ 150 dan $ 1.250. Antes valuaba todo con el último precio ($ 1.500). |
 
 ## 7. Si algo falla
 

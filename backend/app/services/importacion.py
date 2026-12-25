@@ -35,7 +35,9 @@ CAMPOS = {
         "codigo":       ("Código", ["codigo", "cod", "code", "sku", "codigo interno", "part code"]),
         "nombre":       ("Nombre", ["nombre", "descripcion", "repuesto", "name", "description", "nome", "descricao", "articulo", "item"]),
         "proveedor":    ("Proveedor", ["proveedor", "supplier", "vendor", "fornecedor"]),
-        "precio":       ("Precio", ["precio", "precio venta", "precio de venta", "price", "preco", "valor"]),
+        # Es el costo. «Precio de venta» no se toma: se cargaría como costo lo que se le cobra al cliente
+        "precio":       ("Precio de compra", ["precio de compra", "precio compra", "costo", "precio costo", "precio de costo", "costo unitario",
+                                              "cost", "custo", "preco de compra", "precio", "price", "preco", "valor"]),
         "stock":        ("Stock", ["stock", "cantidad", "existencia", "existencias", "qty", "quantity", "estoque", "quantidade"]),
         "stock_minimo": ("Stock mínimo", ["stock minimo", "minimo", "stock min", "min", "minimum stock", "min stock", "estoque minimo"]),
         "categoria":    ("Categoría", ["categoria", "rubro", "category", "tipo"]),
@@ -54,6 +56,8 @@ CAMPOS = {
                                          "pn", "p/n", "mpn", "numero_parte", "n° de parte", "no de parte", "numero da peca"]),
     },
 }
+PRECIO_A_SECAS = {"precio", "price", "preco", "valor"}     # si además hay una columna de costo, gana esa
+PRECIO_DE_VENTA = {"precio venta", "precio de venta", "precio al publico", "sale price", "preco de venda", "preco venda"}
 OBLIGATORIOS = {"repuestos": ["codigo", "nombre"], "productos": ["marca", "modelo"]}
 ENTEROS = {"stock", "stock_minimo", "periodo_garantia_meses"}
 DECIMALES = {"precio"}
@@ -195,8 +199,11 @@ VECES_PARA_AVISAR = 10               # veces que tiene que cambiar un precio par
 def _columnas(tipo: str, encabezados: list) -> tuple:
     """(índice → campo, los que no se reconocen)"""
     sin, columnas, ignoradas = _sinonimos(tipo), {}, []
+    con_costo = any(sin.get(_norm(h)) == "precio" and _norm(h) not in PRECIO_A_SECAS for h in encabezados)
     for i, h in enumerate(encabezados):
         campo = sin.get(_norm(h))
+        if campo == "precio" and con_costo and _norm(h) in PRECIO_A_SECAS:
+            campo = None
         if campo and campo not in columnas.values():
             columnas[i] = campo
         elif h != "":
@@ -338,7 +345,8 @@ def analizar(db: Session, tipo: str, planilla: Planilla, actualizar: bool = True
     return {
         "tipo": tipo, "total": len(resultado), "resumen": resumen, "filas": resultado,
         "columnas": [CAMPOS[tipo][c][0] for c in columnas.values()],
-        "ignoradas": ignoradas, "hoja": planilla.hoja, "no_se_tocan": no_se_tocan if actualizar else 0,
+        "ignoradas": ignoradas, "precio_venta": tipo == "repuestos" and any(_norm(h) in PRECIO_DE_VENTA for h in ignoradas),
+        "hoja": planilla.hoja, "no_se_tocan": no_se_tocan if actualizar else 0,
         "precios_nuevos": [min(precios_nuevos), max(precios_nuevos)] if precios_nuevos else None,
     }
 
@@ -378,7 +386,8 @@ def aplicar(db: Session, analisis: dict, usuario: models.Usuario, nombre_archivo
             if ubic:
                 _ubicar(db, obj, ubic, usuario)
             for campo, valor in datos.items():
-                setattr(obj, campo, valor)
+                if campo != "precio" or campo in r["cambios"]:      # si no cambió, su fecha tampoco
+                    setattr(obj, campo, valor)
             if stock is not None and stock != obj.stock:
                 anterior = obj.stock
                 _mover_stock(db, obj, stock - obj.stock, usuario, nota)

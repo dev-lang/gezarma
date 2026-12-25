@@ -100,6 +100,7 @@ class SparePart(BaseModel):
     stock_minimo: int = 0
     ubicacion_id:   Optional[int] = None
     ubicacion_ruta: Optional[str] = None      # "Estante C › Cajón 4"
+    precio_fecha:   Optional[UTCDateTime] = None
     model_config = ConfigDict(from_attributes=True)
 
 class SparePartCreate(BaseModel):
@@ -114,7 +115,7 @@ class SparePartCreate(BaseModel):
     ubicacion_id: Optional[int] = None        # si no viene, no se toca
 
 class SparePartEdit(SparePartCreate):
-    """Editar: el stock que no viene no se toca."""
+    """Editar: el stock y el precio que no vienen no se tocan."""
     stock_visto:  Optional[int] = None        # el que mostraba la pantalla: si ya no es ese, 409
     motivo_stock: str = Field("", max_length=120)
 
@@ -466,6 +467,7 @@ class StockMovimientoOut(BaseModel):
     fecha:          UTCDateTime
     anulado:        bool = False
     anula_id:       Optional[int] = None
+    precio_catalogo: Optional[dict] = None    # al anular una recepción: el catálogo quedó con ese precio
     model_config = ConfigDict(from_attributes=True)
 
 class StockMovimientoUpdate(BaseModel):

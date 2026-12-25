@@ -475,7 +475,10 @@ Object.assign(ui, {
 
     async _deleteStockMov(id) {
         try {
-            await api.deleteStockMovimiento(id);
+            const { precio_catalogo: p } = await api.deleteStockMovimiento(id);
+            if (p && await confirmDialog(I18N.t('¿Corregir también el precio de compra?'),
+                I18N.t('El catálogo todavía tiene {0}, el precio de la recepción que anulaste. El anterior era {1}.', precioARS(p.actual), precioARS(p.sugerido)),
+                I18N.t('Volver a {0}', precioARS(p.sugerido)), { peligro: false, cancelLabel: I18N.t('Dejarlo así') })) await api.corregirPrecio(p.repuesto_id, p.sugerido);
             const updated = await api.getParts();
             this._adminPartsCache = updated;
             this.adminRenderParts(); this.adminCheckStockAlerts(updated);

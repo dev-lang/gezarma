@@ -1028,6 +1028,8 @@ const ui = {
         poner('stock', part?.stock ?? 0);
         poner('stock-minimo', part?.stock_minimo ?? 0);
         poner('precio', part?.precio ?? 0);
+        delete document.getElementById('part-form-precio').dataset.tocado;
+        document.getElementById('part-form-precio-fecha').textContent = components.precioDeHace(part?.precio_fecha);
         poner('motivo', '');
         document.getElementById('part-form-stock').dataset.visto = part ? part.stock : '';
         this.motivoDelStock();

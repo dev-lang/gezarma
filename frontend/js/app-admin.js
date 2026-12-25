@@ -275,6 +275,7 @@ Object.assign(app, {
 
         // ── Parts form ────────────────────────────────────────────────────
         on('part-form-stock', 'input', () => ui.motivoDelStock());
+        on('part-form-precio', 'input', e => { e.target.dataset.tocado = '1'; });
         on('part-form', 'submit', async e => {
             e.preventDefault();
             const id   = document.getElementById('part-form-id').value;
@@ -282,10 +283,12 @@ Object.assign(app, {
                 nombre:     document.getElementById('part-form-nombre').value,
                 codigo:     document.getElementById('part-form-codigo').value,
                 proveedor:  document.getElementById('part-form-proveedor').value,
-                precio:     parseFloat(document.getElementById('part-form-precio').value),
                 stock_minimo: parseInt(document.getElementById('part-form-stock-minimo')?.value || '0') || 0,
                 categoria:  document.getElementById('part-form-categoria')?.value || 'General',
             };
+            // El precio viaja solo si se escribió, aunque sea el mismo: es lo que cambia su fecha
+            const precio = document.getElementById('part-form-precio');
+            if (!id || precio.dataset.tocado) data.precio = parseFloat(precio.value);
             // Al editar, el stock viaja solo si la persona lo cambió: la lista pudo quedar vieja
             const stock = document.getElementById('part-form-stock');
             if (!id || stock.value !== stock.dataset.visto) data.stock = parseInt(stock.value);

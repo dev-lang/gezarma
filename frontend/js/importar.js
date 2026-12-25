@@ -13,7 +13,7 @@ const Importar = (() => {
                      columnas: 'Marca, Modelo, Categoría, Garantía (meses), N° de parte' },
         repuestos: { titulo: 'Importar repuestos', actuales: 'Mis repuestos actuales (para editar)',
                      ayuda: 'Se reconocen por nombre, en cualquier orden. Si ya existe uno con el mismo código, se actualiza; una celda vacía no cambia ese dato.',
-                     columnas: 'Código, Nombre, Proveedor, Precio, Stock, Stock mínimo, Categoría, Ubicación' },
+                     columnas: 'Código, Nombre, Proveedor, Precio de compra, Stock, Stock mínimo, Categoría, Ubicación' },
     };
     const ACCIONES = {
         crear:       { texto: 'Nuevo',        cls: 'bg-emerald-100 text-emerald-700' },
@@ -78,6 +78,7 @@ const Importar = (() => {
             </div>
             <p class="text-xs text-gray-500 mb-2"><span>Columnas reconocidas:</span> <span translate="no">${v.columnas.map(esc).join(', ')}</span>${v.ignoradas.length
                 ? ` · <span class="text-amber-700"><span>se ignoran:</span> <span translate="no">${v.ignoradas.map(esc).join(', ')}</span></span>` : ''}</p>
+            ${v.precio_venta ? `<p class="text-xs text-gray-500 mb-2">${esc(I18N.t('El precio de venta no se carga: el precio de un repuesto es el de compra, y de ahí sale la ganancia.'))}</p>` : ''}
             ${v.hoja ? `<p class="text-xs text-gray-500 mb-2">${esc(I18N.t('El archivo tiene varias hojas: se leyó «{0}».', v.hoja))}</p>` : ''}
             ${v.precios_nuevos ? `<p class="text-xs text-gray-500 mb-2">${esc(I18N.t('Precios leídos en los nuevos: de {0} a {1}.', ...v.precios_nuevos.map(n => '$ ' + n.toLocaleString(I18N.locale))))}</p>` : ''}
             ${v.no_se_tocan ? `<p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2">${esc(I18N.t(v.no_se_tocan === 1

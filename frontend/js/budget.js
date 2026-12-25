@@ -434,7 +434,7 @@ function renderRepuestoPicker() {
     const sel = $("presupuesto-repuesto-select");
     if (!sel) return;
     sel.innerHTML = '<option value="">Elegí un repuesto…</option>' + _repuestos.map(r =>
-        `<option value="${r.id}">${escHtml(r.nombre)} · ${escHtml(r.codigo)} · stock ${r.stock}${r.ubicacion_ruta ? ' · ' + escHtml(r.ubicacion_ruta) : ''}</option>`).join("");
+        `<option value="${r.id}">${escHtml(r.nombre)} · ${escHtml(r.codigo)} · stock ${r.stock}${r.precio_fecha ? ' · ' + escHtml(components.precioDeHace(r.precio_fecha)) : ''}${r.ubicacion_ruta ? ' · ' + escHtml(r.ubicacion_ruta) : ''}</option>`).join("");
     sel.onchange = () => {
         const r = _repuestos.find(x => String(x.id) === sel.value);
         sel.value = "";

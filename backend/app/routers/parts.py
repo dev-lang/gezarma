@@ -68,6 +68,27 @@ def create_part(
     db.refresh(db_part)
     return db_part
 
+class Precio(BaseModel):
+    precio: float = Field(..., ge=0)
+
+
+@router.put("/{part_id}/precio", response_model=schemas.SparePart)
+def corregir_precio(
+    part_id: int,
+    data: Precio,
+    db: Session = Depends(database.get_db),
+    _: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
+):
+    """Solo el precio de compra: lo usa el aviso que sale al anular una recepción."""
+    rep = db.get(models.Repuesto, part_id)
+    if not rep:
+        raise HTTPException(status_code=404, detail="Repuesto no encontrado")
+    rep.precio = round(data.precio, 2)
+    db.commit()
+    db.refresh(rep)
+    return rep
+
+
 @router.put("/{part_id}", response_model=schemas.SparePart)
 def update_part(
     part_id: int,
@@ -99,6 +120,8 @@ def update_part(
     if "ubicacion_id" in part.model_fields_set:      # si no viene en el pedido, la ubicación no se toca
         ubicaciones.mover_repuestos(db, [db_part.id], ubic, current_user)
     nuevo_stock = datos.pop("stock", None)
+    if "precio" not in part.model_fields_set:
+        datos.pop("precio")
     if "stock" not in part.model_fields_set:         # ídem el stock: quien edita el precio no lo pisa
         nuevo_stock = None
     if datos.get("categoria"):

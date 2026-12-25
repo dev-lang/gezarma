@@ -249,6 +249,7 @@ const api = {
 
     // ── Stock: edit/delete movement ───────────────────────────────────────
     updateStockMovimiento(id, nota) { return this.request(`stock/history/${id}`, { method: "PATCH", body: JSON.stringify({ nota }) }); },
+    corregirPrecio(id, precio)      { return this.request(`parts/${id}/precio`, { method: "PUT", body: JSON.stringify({ precio }) }); },
     deleteStockMovimiento(id)       { return this.request(`stock/history/${id}`, { method: "DELETE" }); },
 
     // ── Exports (Feature 2) ───────────────────────────────────────────────────
