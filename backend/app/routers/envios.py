@@ -147,12 +147,12 @@ def destinos(db: Session = Depends(database.get_db), u: models.Usuario = Depends
 def exportar(estado: str = Query("todos", pattern="^(enviado|recibido|todos)$"), destino: Optional[str] = None,
              formato: str = Query("xlsx", pattern="^(csv|xlsx)$"),
              db: Session = Depends(database.get_db), u: models.Usuario = Depends(TALLER)):
-    from .export import _to_csv, _to_xlsx
+    from ..services import planillas
     from ..services.horas import a_local
     cab = ["Ticket", "Equipo", "Serie", "Cliente", "Enviado a", "Caso del fabricante", "Fecha de envío", "Transportista",
            "Guía", "Qué se mandó", "Accesorios", "Vuelta estimada", "Estado", "Días", "Fecha de vuelta", "Resultado",
            "Serie nueva", "Comprobante", "Enviado por", "Recibido por"]
-    f = lambda dt: a_local(dt).strftime("%d/%m/%Y") if dt else ""
+    f = lambda dt: a_local(dt).date() if dt else None
     filas = []
     ahora = utcnow()
     for e in _consulta(db, estado, destino).all():
@@ -164,8 +164,8 @@ def exportar(estado: str = Query("todos", pattern="^(enviado|recibido|todos)$"),
                       s["enviado_por"] or "", s["recibido_por"] or ""])
     nombre = f"envios_fabricante_{a_local(ahora).strftime('%Y-%m-%d')}"
     if formato == "csv":
-        return Response(_to_csv(cab, filas).encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
+        return Response(planillas.a_csv(cab, filas).encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{nombre}.csv"'})
-    return Response(_to_xlsx(cab, filas, "Envíos"),
+    return Response(planillas.a_xlsx(cab, filas, "Envíos"),
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="{nombre}.xlsx"'})

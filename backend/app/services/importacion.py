@@ -24,7 +24,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .. import models
-from . import catalogo, stock_service
+from . import catalogo, planillas, stock_service
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_FILAS = 5000
@@ -316,7 +316,7 @@ def analizar(db: Session, tipo: str, planilla: Planilla, actualizar: bool = True
             for campo, valor in datos.items():
                 actual = getattr(existente, campo)
                 if campo in DECIMALES and actual is not None:
-                    igual = abs(float(actual) - float(valor)) < 0.005
+                    igual = abs(float(actual) - float(valor)) < 0.0051     # 85,125 se baja como 85,13
                 else:
                     igual = str(actual if actual is not None else "") == str(valor)
                 if not igual:
@@ -429,7 +429,7 @@ def plantilla(db: Session, tipo: str, formato: str, con_datos: bool) -> tuple[by
         buf = io.StringIO()
         w = csv.writer(buf, delimiter=";")   # ; para que Excel en español lo abra en columnas
         w.writerow(encabezados)
-        w.writerows([[_celda_segura(v) for v in f] for f in filas])
+        w.writerows([[planillas.celda_segura(v) for v in f] for f in filas])
         return ("﻿" + buf.getvalue()).encode("utf-8"), "text/csv; charset=utf-8"
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
@@ -441,7 +441,7 @@ def plantilla(db: Session, tipo: str, formato: str, con_datos: bool) -> tuple[by
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="2563EB")
     for f in filas:
-        ws.append([_numero_si_puede(campos[i], _celda_segura(v)) for i, v in enumerate(f)])
+        ws.append([_numero_si_puede(campos[i], planillas.celda_segura(v, xlsx=True)) for i, v in enumerate(f)])
     for i, h in enumerate(encabezados, start=1):
         ws.column_dimensions[ws.cell(1, i).column_letter].width = max(14, len(h) + 4)
     ws.freeze_panes = "A2"
@@ -467,12 +467,6 @@ def _numero_si_puede(campo, v):
     return v
 
 
-def _celda_segura(v: str) -> str:
-    """Evita que una celda se interprete como fórmula al abrirla en Excel (=, +, -, @)."""
-    v = str(v)
-    return "'" + v if v[:1] in ("=", "+", "@") or (v[:1] == "-" and not re.fullmatch(r"-?[\d.,]+", v)) else v
-
-
 def sin_escape(v: str) -> str:
-    """Saca el apóstrofo que pone _celda_segura, y solo ese: «'t Hooft» lo conserva."""
+    """Saca el apóstrofo que pone planillas.celda_segura, y solo ese: «'t Hooft» lo conserva."""
     return v[1:] if v[:1] == "'" and v[1:2] in ("=", "+", "@", "-", "\t", "\r") else v

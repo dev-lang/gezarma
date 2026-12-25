@@ -239,7 +239,7 @@ def _costo_fila(r: dict, tarifa, actual: float):
 def exportar(desde: date, hasta: date, usuario_id: Optional[int] = None,
              formato: str = Query("xlsx", pattern="^(csv|xlsx)$"),
              db: Session = Depends(database.get_db), u: models.Usuario = Depends(TALLER)):
-    from .export import _to_csv, _to_xlsx
+    from ..services import planillas
     datos = horas.calendario(db, u, desde, hasta, usuario_id)
     tarifas = {r.id: r.tarifa_hora for r in db.query(models.TiempoTrabajo.id, models.TiempoTrabajo.tarifa_hora)
                .filter(models.TiempoTrabajo.id.in_([r["id"] for r in datos["registros"]]))}
@@ -250,14 +250,14 @@ def exportar(desde: date, hasta: date, usuario_id: Optional[int] = None,
     for r in datos["registros"]:
         ini = horas.a_local(datetime.fromisoformat(r["inicio"][:-1]))
         fin = horas.a_local(datetime.fromisoformat(r["fin"][:-1])) if r["fin"] else None
-        filas.append([r["dia"], r["usuario_nombre"], ini.strftime("%H:%M"), fin.strftime("%H:%M") if fin else "en curso",
+        filas.append([date.fromisoformat(r["dia"]), r["usuario_nombre"], ini.strftime("%H:%M"), fin.strftime("%H:%M") if fin else "en curso",
                       round(r["minutos"]), round(r["minutos"] / 60, 2), r["numero_rma"] or "", r["producto"] or "",
                       r["categoria_etiqueta"] or "", r["nota"] or "", "Sí" if r["editado"] else "",
                       _costo_fila(r, tarifas.get(r["id"]), actual)])
     nombre = f"horas_{desde.isoformat()}_{hasta.isoformat()}"
     if formato == "csv":
-        return Response(_to_csv(cab, filas).encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
+        return Response(planillas.a_csv(cab, filas).encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{nombre}.csv"'})
-    return Response(_to_xlsx(cab, filas, "Horas"),
+    return Response(planillas.a_xlsx(cab, filas, "Horas"),
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="{nombre}.xlsx"'})

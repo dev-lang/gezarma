@@ -288,14 +288,14 @@ def quitar_factura(pedido_id: int, factura_id: int, db: Session = Depends(databa
 def exportar_facturas(desde: date, hasta: date, formato: str = Query("xlsx", pattern="^(csv|xlsx)$"),
                       db: Session = Depends(database.get_db), _: models.Usuario = Depends(ADMIN)):
     """La planilla de facturas de compra del período, por fecha de factura."""
-    from .export import _to_csv, _to_xlsx
+    from ..services import planillas
     if desde > hasta:
         raise HTTPException(status_code=400, detail="La fecha «desde» es posterior a «hasta»")
     cab, filas = facturas_compra.planilla(db, desde, hasta)
     nombre = f"facturas-compra-{desde}-a-{hasta}"
     if formato == "csv":
-        return Response(_to_csv(cab, filas, facturas_compra.TITULO).encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
+        return Response(planillas.a_csv(cab, filas, facturas_compra.TITULO).encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{nombre}.csv"'})
-    return Response(_to_xlsx(cab, filas, "Facturas de compra", facturas_compra.TITULO),
+    return Response(planillas.a_xlsx(cab, filas, "Facturas de compra", facturas_compra.TITULO),
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="{nombre}.xlsx"'})

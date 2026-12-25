@@ -83,7 +83,10 @@ def test_recorrido_completo(client, admin, taller, make_ticket):
     t.iniciar()
     t.iniciar(admin)                                         # dos personas trabajando a la vez
     _ok(client.put(f"{t.url}/diagnostic", headers=t.tec, json={"diagnostico": "Batería hinchada"}))
-    t.usar(2)
+    p = _ok(client.post(f"/budget{t.url}/presupuesto", headers=t.tec, json={"items": [
+        {"descripcion": "Batería", "cantidad": 2, "costo_interno": 100, "precio_cliente": 300, "repuesto_id": t.repuesto}]}))
+    _ok(client.post(f"/budget{t.url}/presupuesto/mostrador", headers=t.tec, json={"version": p["version"]}))
+    assert t.stock() == 3                                    # al aceptar en el mostrador se cargan los repuestos
     e = t.enviar()
     assert t.estado("Reparado").status_code == 400            # está en el fabricante
     _ok(client.post(f"/envios/{e}/recepcion", headers=t.tec, json={"resultado": "sin_falla", "ubicacion_id": t.estante}))

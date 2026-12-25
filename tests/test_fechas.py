@@ -68,7 +68,7 @@ def test_export_muestra_hora_local(client, admin, make_user, make_ticket):
     creacion_utc = _parse(client.get(f"/tickets/{t['id']}", headers=admin).json()["fecha_creacion"])
     local = (creacion_utc - timedelta(hours=3)).strftime("%d/%m/%Y %H:%M")   # Buenos Aires = UTC-3
     texto = client.get("/export/tickets?formato=csv", headers=admin).content.decode("utf-8-sig")
-    fila = next(r for r in csv.DictReader(io.StringIO(texto)) if r["Nº Serie"] == "SN-EXPORT-HORA")
+    fila = next(r for r in csv.DictReader(io.StringIO(texto), delimiter=";") if r["Nº Serie"] == "SN-EXPORT-HORA")
     assert fila["Fecha Creación"] == local, (local, fila["Fecha Creación"])
 
 

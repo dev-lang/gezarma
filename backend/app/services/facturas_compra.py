@@ -100,5 +100,5 @@ def planilla(db: Session, desde: date, hasta: date) -> tuple[list, list]:
         notas = ([] if f.fecha else ["sin fecha"]) + ([f"repetida en el pedido {', '.join(map(str, otros))}"] if otros else [])
         filas.append([(prov.razon_social if prov else None) or p.proveedor, (prov.cuit if prov else None) or "",
                       (prov.condicion_pago if prov else None) or "", f.numero,
-                      f.fecha.strftime("%d/%m/%Y") if f.fecha else "", f.total if f.total is not None else "", p.id, "; ".join(notas)])
+                      f.fecha, f.total, p.id, "; ".join(notas)])
     return ["Proveedor", "CUIT", "Condición de pago", "Factura", "Fecha", "Total", "Pedido", "Observaciones"], filas

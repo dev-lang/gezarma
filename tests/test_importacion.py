@@ -204,5 +204,6 @@ def test_una_ubicacion_vacia_se_completa_y_una_cargada_no_se_pisa(client, admin)
 
 
 def test_saca_solo_el_apostrofo_que_pone_la_exportacion():
-    from backend.app.services.importacion import _celda_segura, sin_escape
-    assert sin_escape(_celda_segura("=1+1")) == "=1+1" and sin_escape("'t Hooft") == "'t Hooft"
+    from backend.app.services.importacion import sin_escape
+    from backend.app.services.planillas import celda_segura
+    assert sin_escape(celda_segura("=1+1")) == "=1+1" and sin_escape("'t Hooft") == "'t Hooft"
