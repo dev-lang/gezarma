@@ -269,7 +269,8 @@ def update_estado_presupuesto(
 
     if nuevo == models.PresupuestoEstado.ENVIADO:
         importes.al_enviar(db, presupuesto)
-    presupuestos.anotar_estado(db, presupuesto, current_user.id, actual, nuevo, vista)
+    presupuestos.anotar_estado(db, presupuesto, current_user.id, actual, nuevo, vista,
+                               del_taller=not es_cliente, canal=body.canal, nota=body.nota)
     if nuevo == models.PresupuestoEstado.APROBADO:
         presupuestos.descontar_repuestos(db, ticket, presupuesto, current_user.id)
     if nuevo == models.PresupuestoEstado.ENVIADO:

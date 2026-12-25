@@ -1,5 +1,5 @@
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer, field_validator
-from typing import Annotated, Optional, List, Dict
+from typing import Annotated, Optional, List, Dict, Literal
 from datetime import date, datetime
 
 from .timeutils import iso_utc
@@ -533,6 +533,9 @@ class PresupuestoUpdate(BaseModel):
 class PresupuestoEstadoUpdate(BaseModel):
     estado: str
     version: Optional[int] = None   # la que mostraba la pantalla (obligatoria para el cliente)
+    # Cuando la respuesta del cliente la carga el taller: cómo contestó, y una nota interna (quién atendió)
+    canal: Optional[Literal["telefono", "whatsapp", "en_persona", "mail"]] = None
+    nota: Optional[str] = Field(None, max_length=500)
 
 class PresupuestoVersionOut(BaseModel):
     id:             int

@@ -151,7 +151,7 @@ def seguimiento(
             linea.append({"estado": estado_info(h.estado_nuevo), "fecha": iso_utc(h.fecha)})
 
     from ..services import estados as estados_service
-    from ..services import retiro
+    from ..services import presupuestos, retiro
     estado, retiro_info = estado_info(ticket.estado), _retiro(db, ticket)
     if retiro.sin_reparar(db, ticket):
         # Rechazó el presupuesto: «Reparado» acá sería mentira. Solo cambia lo que lee el cliente.
@@ -173,6 +173,8 @@ def seguimiento(
         # Solo si hay algo que el cliente tenga que hacer; sin montos
         "presupuesto_pendiente": bool(pres and pres.estado == models.PresupuestoEstado.ENVIADO
                                       and ticket.estado not in estados_service.finales(db)),
+        # Si la cargó el taller, es como el cliente se entera a tiempo de algo que no dijo. Sin monto ni nombre
+        "presupuesto_respuesta": presupuestos.respuesta(pres),
         "retiro": retiro_info,
         "encuesta": _encuesta(db, ticket),
         "historial": linea,

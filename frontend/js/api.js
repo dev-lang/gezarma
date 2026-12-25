@@ -281,8 +281,8 @@ const api = {
     createPresupuesto(ticketId, d)  { return this.request(`budget/tickets/${ticketId}/presupuesto`, { method: "POST", body: JSON.stringify(d) }); },
     updatePresupuesto(ticketId, d)  { return this.request(`budget/tickets/${ticketId}/presupuesto`, { method: "PATCH", body: JSON.stringify(d) }); },
     /** `version`: la que muestra la pantalla. Si el taller lo cambió mientras tanto, el servidor contesta 409. */
-    updateEstadoPresupuesto(ticketId, estado, version) {
-        return this.request(`budget/tickets/${ticketId}/presupuesto/estado`, { method: "PATCH", body: JSON.stringify({ estado, version }) });
+    updateEstadoPresupuesto(ticketId, estado, version, respuesta = {}) {
+        return this.request(`budget/tickets/${ticketId}/presupuesto/estado`, { method: "PATCH", body: JSON.stringify({ estado, version, ...respuesta }) });
     },
     getVersionesPresupuesto(ticketId) { return this.request(`budget/tickets/${ticketId}/presupuesto/versiones`); },
 

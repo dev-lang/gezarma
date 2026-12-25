@@ -9,6 +9,16 @@
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fecha = iso => iso ? new Date(iso).toLocaleString(I18N.locale, { hour12: false, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 
+    /** Lo que contestó del presupuesto, también si lo cargó el taller. Sin monto. */
+    function respuestaPresupuesto(r) {
+        if (!r) return '';
+        const dia = r.fecha && new Date(r.fecha).toLocaleDateString(I18N.locale);
+        return `
+            <div class="px-5 py-4 border-t bg-gray-50">
+                <p class="text-sm font-semibold text-gray-700">Presupuesto ${r.estado === 'aprobado' ? 'aprobado' : 'rechazado'}${dia ? ` el ${dia}` : ''}.</p>
+            </div>`;
+    }
+
     function mostrar(d) {
         const pasos = d.historial.map((h, i) => {
             const ultimo = i === d.historial.length - 1;
@@ -30,7 +40,7 @@
             <div class="px-5 py-4 border-t bg-amber-50">
                 <p class="text-sm font-semibold text-amber-800">Hay un presupuesto esperando tu aprobación.</p>
                 <p class="text-xs text-amber-700 mt-0.5">Si tenés usuario, <a href="/" class="underline font-semibold">ingresá al sistema</a> para responderlo. Si no, contestale al taller si lo aprobás o no.</p>
-            </div>` : '';
+            </div>` : respuestaPresupuesto(d.presupuesto_respuesta);
         const fechaCorta = iso => iso ? new Date(iso).toLocaleDateString(I18N.locale) : '';
         const retiro = d.retiro ? `
             <div class="px-5 py-4 border-t bg-emerald-50">

@@ -137,6 +137,27 @@ function renderPresupuestoCard(budget, userRole) {
         !isTechAdmin || (budget.versiones && budget.versiones.length === 0));
 }
 
+/** Confirma la respuesta del cliente. Si la carga el taller, pregunta cómo contestó (sin nada elegido de
+    antemano: nadie lo miraría). Devuelve null si cancela, o lo que va con el cambio de estado. */
+async function confirmarRespuesta(titulo, texto, boton, peligro) {
+    if (!_esTaller) return await confirmDialog(titulo, texto, boton, { peligro }) ? {} : null;
+    const extra = document.createElement("div");
+    extra.className = "text-left text-sm mb-6 space-y-3";
+    extra.innerHTML = `
+        <fieldset>
+            <legend class="font-semibold text-gray-700 mb-2">${escHtml(I18N.t("¿Cómo respondió?"))}</legend>
+            <div class="grid grid-cols-2 gap-2">${[["telefono", "Teléfono"], ["whatsapp", "WhatsApp"], ["en_persona", "En persona"], ["mail", "Mail"]].map(([v, t]) => `
+                <label class="flex items-center gap-2 border rounded-lg px-3 py-2 cursor-pointer text-gray-700">
+                    <input type="radio" name="presupuesto-canal" value="${v}"> ${escHtml(I18N.t(t))}</label>`).join("")}</div>
+        </fieldset>
+        <label class="block font-semibold text-gray-700">${escHtml(I18N.t("Quién contestó o nota (opcional)"))}
+            <input type="text" data-nota maxlength="500" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal"></label>
+        <p class="text-xs text-gray-500">${escHtml(I18N.t("La nota es interna: el cliente no la ve."))}</p>`;
+    const canal = () => extra.querySelector("[name=presupuesto-canal]:checked")?.value;
+    if (!await confirmDialog(titulo, texto, boton, { peligro, extra, listo: () => !!canal() })) return null;
+    return { canal: canal(), nota: extra.querySelector("[data-nota]").value.trim() || null };
+}
+
 /** «Neto + IVA = TOTAL FINAL» debajo de los importes. Sin IVA aparte, no hay nada que mostrar. */
 function pintarIva(id, { alicuota, iva, final }) {
     const el = $(id), hay = iva != null;
@@ -145,9 +166,9 @@ function pintarIva(id, { alicuota, iva, final }) {
 }
 
 /** Cambia el estado de la versión que se está viendo. Si ya no es la vigente, la recarga y avisa (devuelve false). */
-async function cambiarEstado(estado, userRole, { ticket_id: id, version } = _currentBudget) {
+async function cambiarEstado(estado, userRole, { ticket_id: id, version } = _currentBudget, respuesta = {}) {
     try {
-        const nuevo = await api.updateEstadoPresupuesto(id, estado, version);
+        const nuevo = await api.updateEstadoPresupuesto(id, estado, version, respuesta);
         if (id === _currentTicketId) _currentBudget = nuevo;   // si se abrió otro ticket, su tarjeta no se toca
         return true;
     } catch (e) {
@@ -188,9 +209,10 @@ function bindCardEvents(userRole) {
     /* Approve */
     $("approve-presupuesto-btn").onclick = async () => {
         const visto = _currentBudget;
-        if (!await confirmDialog("¿Aprobar el presupuesto?", I18N.t("Vas a aprobar {0}.", fmt(visto.total_final)), "Aprobar", { peligro: false })) return;
+        const respuesta = await confirmarRespuesta("¿Aprobar el presupuesto?", I18N.t("Vas a aprobar {0}.", fmt(visto.total_final)), "Aprobar", false);
+        if (!respuesta) return;
         try {
-            if (!await cambiarEstado("aprobado", userRole, visto)) return;
+            if (!await cambiarEstado("aprobado", userRole, visto, respuesta)) return;
             if (visto.ticket_id === _currentTicketId) renderPresupuestoCard(_currentBudget, userRole);
             showToast("Presupuesto aprobado.", "success");
             // Al aprobar se descuenta stock: el select de repuestos del detalle quedó viejo
@@ -201,9 +223,10 @@ function bindCardEvents(userRole) {
     /* Reject */
     $("reject-presupuesto-btn").onclick = async () => {
         const visto = _currentBudget;
-        if (!await confirmDialog("¿Rechazar el presupuesto?", "", "Rechazar")) return;
+        const respuesta = await confirmarRespuesta("¿Rechazar el presupuesto?", "", "Rechazar", true);
+        if (!respuesta) return;
         try {
-            if (!await cambiarEstado("rechazado", userRole, visto)) return;
+            if (!await cambiarEstado("rechazado", userRole, visto, respuesta)) return;
             if (visto.ticket_id === _currentTicketId) renderPresupuestoCard(_currentBudget, userRole);
             showToast("Presupuesto rechazado", "warn");
         } catch (e) { showToast(e.message || "Error", "error"); }

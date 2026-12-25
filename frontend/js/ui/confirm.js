@@ -6,12 +6,13 @@
  *   const ok = await confirmDialog('¿Eliminar este repuesto?', 'No podrá recuperarse.')
  *   const ok = await confirmDialog('¿Aprobar el presupuesto?', '', 'Aprobar', { peligro: false })
  *   confirmDialog(…, { extra: elemento })   // con algo más para completar, debajo del texto
+ *   confirmDialog(…, { extra, listo: () => bool })   // y no deja seguir hasta que `listo` diga que sí
  *   const txt = await promptDialog('Editar nota', 'valor actual')   // null si cancelan
  *
  * Escape, foco y Tab los maneja ui/modales.js.
  */
 const confirmDialog = (title = '¿Estás seguro?', message = 'Esta acción no se puede deshacer.', okLabel = 'Eliminar',
-                       { peligro = true, cancelLabel = 'Cancelar', extra = null } = {}) => {
+                       { peligro = true, cancelLabel = 'Cancelar', extra = null, listo = null } = {}) => {
     return new Promise((resolve) => {
         const modal   = document.getElementById('confirm-modal');
         const titleEl = document.getElementById('confirm-title');
@@ -34,10 +35,15 @@ const confirmDialog = (title = '¿Estás seguro?', message = 'Esta acción no se
 
         if (extra) msgEl.after(extra);           // campos propios de esa pregunta (los lee quien la hizo)
         modal.classList.remove('hidden');
-        (peligro ? cancelBtn : okBtn).focus();   // en lo destructivo, Enter no borra por accidente
+        const revisar = () => { okBtn.disabled = !!listo && !listo(); };
+        revisar();
+        extra?.addEventListener('change', revisar);
+        // En lo destructivo, Enter no borra por accidente. Si falta completar algo, se arranca por ahí
+        (okBtn.disabled ? extra.querySelector('input') : peligro ? cancelBtn : okBtn).focus();
 
         const cleanup = (result) => {
             modal.classList.add('hidden');
+            okBtn.disabled = false;
             extra?.remove();
             okBtn.removeEventListener('click', onOk);
             cancelBtn.removeEventListener('click', onCancel);

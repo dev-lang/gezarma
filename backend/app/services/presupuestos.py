@@ -12,7 +12,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models
-from ..timeutils import utc_to_local
+from ..timeutils import iso_utc, utc_to_local
 from . import importes, stock_service
 from .cotizaciones import Conversor
 from .ticket_service import log_event
@@ -48,18 +48,29 @@ def guardar_version(db: Session, presupuesto: models.Presupuesto, usuario_id: in
 
 # ── Historial ────────────────────────────────────────────────────────────────
 
+CANALES = {"telefono": " por teléfono", "whatsapp": " por WhatsApp", "en_persona": " en persona", "mail": " por mail",
+           None: ", sin indicar cómo respondió"}
+
+
 def anotar_estado(db: Session, presupuesto: models.Presupuesto, usuario_id: int, anterior: str, nuevo: str,
-                  version_vista: int) -> None:
+                  version_vista: int, del_taller: bool = False, canal: str | None = None, nota: str | None = None) -> None:
     """El único lugar que escribe el evento «presupuesto_estado»: es la prueba de qué se aprobó.
 
     Los estados van en valor_anterior / valor_nuevo, nunca en estado_nuevo: el seguimiento
-    público muestra todo evento que lo tenga, y «aprobado» no es un estado del equipo."""
+    público muestra todo evento que lo tenga, y «aprobado» no es un estado del equipo.
+    Si la respuesta del cliente la carga el taller, dice cómo contestó. La nota va en un evento
+    aparte, que es interno: el cliente lee este."""
     from .documentos import _pesos
     total = importes.del_presupuesto(db, presupuesto).final
     anterior, nuevo = (models.PresupuestoEstado(e).value for e in (anterior, nuevo))
+    respuesta = del_taller and nuevo in ("aprobado", "rechazado")
+    que = f"Presupuesto {nuevo}{CANALES[canal]}" if respuesta else f"Presupuesto: {anterior} → {nuevo}"
     log_event(db, presupuesto.ticket_id, usuario_id, models.EventoHistorial.PRESUPUESTO_ESTADO,
-              f"Presupuesto: {anterior} → {nuevo} · versión {version_vista} · total {_pesos(total)}",
+              f"{que} · versión {version_vista} · total {_pesos(total)}",
               campo="presupuesto", val_ant=anterior, val_nuevo=nuevo)
+    if respuesta and (nota or "").strip():
+        log_event(db, presupuesto.ticket_id, usuario_id, models.EventoHistorial.PRESUPUESTO_NOTA,
+                  f"Respuesta del presupuesto: {nota.strip()}")
 
 
 def leer_evento(evento: models.HistorialEstado) -> tuple | None:
@@ -69,6 +80,16 @@ def leer_evento(evento: models.HistorialEstado) -> tuple | None:
         return evento.valor_anterior, evento.valor_nuevo
     m = re.match(r"Presupuesto: (\w+) → (\w+)", evento.detalle or "")
     return m.groups() if m else None
+
+
+def respuesta(presupuesto: models.Presupuesto | None) -> dict | None:
+    """Qué contestó el cliente y cuándo. La fecha sale de la última versión guardada como «enviado»,
+    que se guarda justo al responder: la del presupuesto cambia con cualquier edición."""
+    E = models.PresupuestoEstado
+    if not presupuesto or presupuesto.estado not in (E.APROBADO, E.RECHAZADO):
+        return None
+    fecha = max((v.fecha for v in presupuesto.versiones if v.estado == E.ENVIADO), default=None)
+    return {"estado": E(presupuesto.estado).value, "fecha": iso_utc(fecha) if fecha else None}
 
 
 def se_envio(presupuesto: models.Presupuesto) -> bool:
