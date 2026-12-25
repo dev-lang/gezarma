@@ -184,7 +184,12 @@ DEFS = {
     "precios_con_iva": dict(grupo="taller", tipo="choice", default="con",
                             opciones={"con": "Con IVA incluido", "sin": "Sin IVA (se suma aparte)"},
                             label="Los precios cargados (repuestos y presupuestos) son",
-                            ayuda="Al recibir un pedido, la factura se pasa a este criterio. También lo usan los informes y Power BI."),
+                            ayuda="Al recibir un pedido, la factura se pasa a este criterio. También lo usan los informes y Power BI. "
+                                  "Cambiarlo no convierte los precios ya cargados: hay que corregirlos a mano."),
+    "sumar_iva": dict(grupo="taller", tipo="bool", default=False,
+                      label="Sumar el IVA al total que ve el cliente",
+                      ayuda="Vale si los precios se cargan sin IVA: el presupuesto muestra neto, IVA y total final. Solo si el taller "
+                            "es responsable inscripto. Si es monotributista, dejalo apagado y elegí «Con IVA incluido»."),
     "alicuota_iva": dict(grupo="taller", tipo="int", default=21, minimo=0, maximo=50,
                          label="Alícuota de IVA (%)",
                          ayuda="Para pasar precios con IVA a sin IVA y al revés."),
@@ -400,6 +405,14 @@ def aviso_direccion(db: Session, request=None) -> str | None:
     if _alcance(direccion) == "red":
         return "Con esta dirección, los links que reciben tus clientes solo abren dentro de tu red."
     return None
+
+
+def aviso_iva(db: Session) -> str | None:
+    """El cliente aprueba un total sin IVA y ningún papel se lo aclara. No recomienda prenderlo sin más."""
+    if get(db, "precios_con_iva") == "con" or get(db, "sumar_iva"):
+        return None
+    return ("Los presupuestos salen sin IVA y el papel no lo aclara. Si el taller es responsable inscripto, prendé «Sumar el IVA "
+            "al total que ve el cliente». Si es monotributista, elegí «Con IVA incluido».")
 
 
 def public_url(db: Session, request=None) -> str:

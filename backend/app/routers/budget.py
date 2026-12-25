@@ -11,16 +11,17 @@ from typing import List
 
 from .. import database, models, schemas, auth
 from ..services.ticket_service import log_event, notify_ticket_actors
-from ..services import documentos, email, estados, presupuestos
+from ..services import documentos, email, estados, importes, presupuestos
 from ..timeutils import utcnow
 
 router = APIRouter(prefix="/budget", tags=["budget"])
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _presupuesto_out(p: models.Presupuesto, user: models.Usuario) -> schemas.PresupuestoOut:
+def _presupuesto_out(db: Session, p: models.Presupuesto, user: models.Usuario) -> schemas.PresupuestoOut:
     """Serialize a budget. Clients never receive internal cost, profit or version history."""
     interno = user.rol != models.UserRole.CLIENTE
+    total = importes.del_presupuesto(db, p)
     items_out = [
         schemas.PresupuestoItemOut(
             id=i.id,
@@ -57,6 +58,10 @@ def _presupuesto_out(p: models.Presupuesto, user: models.Usuario) -> schemas.Pre
         items=items_out,
         costo_total=p.costo_total if interno else None,
         precio_total=p.precio_total,
+        iva=total.iva,
+        alicuota_iva=total.alicuota,
+        total_final=total.final,
+        va_sin_iva=importes.va_sin_iva(db) if interno else None,
         ganancia=p.ganancia if interno else None,
         versiones=versiones_out,
         creador_nombre=p.creador.nombre if p.creador else None,
@@ -96,7 +101,7 @@ def get_presupuesto(
     if current_user.rol == models.UserRole.CLIENTE and ticket.presupuesto.estado == models.PresupuestoEstado.BORRADOR:
         raise HTTPException(404, "Este ticket no tiene presupuesto")
 
-    return _presupuesto_out(ticket.presupuesto, current_user)
+    return _presupuesto_out(db, ticket.presupuesto, current_user)
 
 
 @router.post("/tickets/{ticket_id}/presupuesto", response_model=schemas.PresupuestoOut)
@@ -130,7 +135,7 @@ def create_presupuesto(
     log_event(db, ticket_id, current_user.id, models.EventoHistorial.PRESUPUESTO_CREADO, "Presupuesto creado")
     db.commit()
     db.refresh(presupuesto)
-    return _presupuesto_out(presupuesto, current_user)
+    return _presupuesto_out(db, presupuesto, current_user)
 
 
 @router.patch("/tickets/{ticket_id}/presupuesto", response_model=schemas.PresupuestoOut)
@@ -177,7 +182,7 @@ def update_presupuesto(
     log_event(db, ticket_id, current_user.id, models.EventoHistorial.PRESUPUESTO_MODIFICADO, f"Presupuesto actualizado a versión {presupuesto.version}")
     db.commit()
     db.refresh(presupuesto)
-    return _presupuesto_out(presupuesto, current_user)
+    return _presupuesto_out(db, presupuesto, current_user)
 
 
 @router.delete("/tickets/{ticket_id}/presupuesto", status_code=204)
@@ -199,7 +204,7 @@ def delete_presupuesto(
     if presupuestos.se_envio(ticket.presupuesto):
         raise HTTPException(400, "Este presupuesto ya se le envió al cliente: queda guardado y no se puede eliminar. Podés editarlo")
     log_event(db, ticket_id, current_user.id, models.EventoHistorial.PRESUPUESTO_MODIFICADO,
-              f"Presupuesto en borrador eliminado · total {documentos._pesos(ticket.presupuesto.precio_total)}")
+              f"Presupuesto en borrador eliminado · total {documentos._pesos(importes.del_presupuesto(db, ticket.presupuesto).final)}")
     db.delete(ticket.presupuesto)
     db.commit()
 
@@ -262,6 +267,8 @@ def update_estado_presupuesto(
     presupuesto.actualizado_por = current_user.id
     presupuesto.fecha_actualizacion = utcnow()
 
+    if nuevo == models.PresupuestoEstado.ENVIADO:
+        importes.al_enviar(db, presupuesto)
     presupuestos.anotar_estado(db, presupuesto, current_user.id, actual, nuevo, vista)
     if nuevo == models.PresupuestoEstado.APROBADO:
         presupuestos.descontar_repuestos(db, ticket, presupuesto, current_user.id)
@@ -282,7 +289,7 @@ def update_estado_presupuesto(
     )
     db.commit()
     db.refresh(presupuesto)
-    return _presupuesto_out(presupuesto, current_user)
+    return _presupuesto_out(db, presupuesto, current_user)
 
 
 @router.get("/tickets/{ticket_id}/presupuesto/versiones",

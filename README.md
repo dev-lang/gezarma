@@ -306,7 +306,7 @@ En *Administración → Ajustes* se configura lo que no hace falta tocar en el s
 - **Email**: activar las notificaciones, elegir si el SMTP se toma del `.env` o del panel (en el panel la contraseña se guarda cifrada con la `SECRET_KEY`; si la cambiás, hay que volver a cargarla), qué eventos se notifican, y un botón para mandar un mail de prueba que muestra el error real si algo falla.
 - **Impresoras térmicas**: tamaño de etiqueta y resolución de la etiquetadora; ancho de rollo y resolución de la ticketera (ver *Impresoras térmicas*, más abajo).
 - **Retiro y encuesta**: en qué estado el equipo queda listo para retirar (por defecto *Reparado*), plazo de guarda (90 días), cada cuántos días recordarle al cliente (7; 0 = nunca), el texto del plazo que sale en los documentos, y si se manda la encuesta al cerrar.
-- **Gestión del taller**: plazo de la garantía de la reparación (90 días; 0 = desactivada) y costo de la hora de trabajo para calcular la mano de obra.
+- **Gestión del taller**: plazo de la garantía de la reparación (90 días; 0 = desactivada) y costo de la hora de trabajo para calcular la mano de obra. Si los precios se cargan sin IVA, *Sumar el IVA al total que ve el cliente* (apagado de fábrica) hace que el papel, los mails y la pantalla muestren neto, IVA y total final.
 - **SLA**: los plazos (ticket nuevo 24 h, revisión y diagnóstico 48 h, reparación 5 días por defecto; el rubro elegido en la configuración inicial los ajusta), con cuántas horas de anticipación avisar (por defecto 4; tiene que ser menor que el plazo más corto) y cada cuántos minutos revisar.
 
 Ejemplo con Gmail: servidor `smtp.gmail.com`, puerto `587`, STARTTLS, y como contraseña una *contraseña de aplicación* de la cuenta (Gmail no acepta la contraseña normal por SMTP).

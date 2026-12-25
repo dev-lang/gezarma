@@ -645,6 +645,8 @@ class Presupuesto(Base):
     # Recordatorios al cliente mientras sigue enviado sin respuesta (services/presupuesto_recordatorio.py)
     recordatorios       = Column(Integer, nullable=False, default=0, server_default="0")
     recordatorio_ultimo = Column(DateTime, nullable=True)
+    # Con qué IVA y cuándo se le envió al cliente (services/importes.py). Vacío: enviado antes de que existiera
+    condiciones = Column(JSON, nullable=True)
 
     ticket      = relationship("Ticket", back_populates="presupuesto")
     items       = relationship("PresupuestoItem", back_populates="presupuesto",

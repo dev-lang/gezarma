@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..timeutils import utc_to_local
-from . import stock_service
+from . import importes, stock_service
 from .cotizaciones import Conversor
 from .ticket_service import log_event
 
@@ -55,9 +55,10 @@ def anotar_estado(db: Session, presupuesto: models.Presupuesto, usuario_id: int,
     Los estados van en valor_anterior / valor_nuevo, nunca en estado_nuevo: el seguimiento
     público muestra todo evento que lo tenga, y «aprobado» no es un estado del equipo."""
     from .documentos import _pesos
+    total = importes.del_presupuesto(db, presupuesto).final
     anterior, nuevo = (models.PresupuestoEstado(e).value for e in (anterior, nuevo))
     log_event(db, presupuesto.ticket_id, usuario_id, models.EventoHistorial.PRESUPUESTO_ESTADO,
-              f"Presupuesto: {anterior} → {nuevo} · versión {version_vista} · total {_pesos(presupuesto.precio_total)}",
+              f"Presupuesto: {anterior} → {nuevo} · versión {version_vista} · total {_pesos(total)}",
               campo="presupuesto", val_ant=anterior, val_nuevo=nuevo)
 
 

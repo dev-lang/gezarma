@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from typing import List
 from .. import database, models, schemas, auth, ajustes as ajustes_mod
-from ..services import ingresos
+from ..services import importes, ingresos
 from ..timeutils import utcnow
 from ..version import VERSION
 
@@ -231,7 +231,10 @@ def listar_ajustes(
 
 def _ajustes_con_aviso(db: Session) -> list:
     lista = ajustes_mod.listado(db)
-    next(a for a in lista if a["clave"] == "public_url")["aviso"] = ajustes_mod.aviso_direccion(db)
+    avisos = {"public_url": ajustes_mod.aviso_direccion(db), "precios_con_iva": ajustes_mod.aviso_iva(db)}
+    for a in lista:
+        if a["clave"] in avisos:
+            a["aviso"] = avisos[a["clave"]]
     return lista
 
 
@@ -291,6 +294,7 @@ def ajustes_publicos(db: Session = Depends(database.get_db),
             "encuesta_activa": ajustes_mod.get(db, "encuesta_activa"),
             "precios_con_iva": ajustes_mod.get(db, "precios_con_iva") == "con",
             "alicuota_iva": ajustes_mod.get(db, "alicuota_iva"),
+            "sumar_iva": importes.criterio(db)["suma_iva"],     # si de verdad se suma, no solo si está prendido
             "whatsapp_activo": ajustes_mod.get(db, "whatsapp_activo"),
             "whatsapp_prefijo": ajustes_mod.get(db, "whatsapp_prefijo"),
             "impresion_automatica": ajustes_mod.get(db, "impresion_automatica"),

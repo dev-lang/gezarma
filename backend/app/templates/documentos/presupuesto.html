@@ -2,11 +2,15 @@
 {% block contenido %}
 {% include "_datos.html" %}
 
-<h2>Presupuesto{% if presupuesto %} (versión {{ presupuesto.version }}){% endif %}</h2>
+<h2>Presupuesto{% if presupuesto and presupuesto.enviado %} enviado el {{ presupuesto.enviado }}{% endif %}</h2>
 {% if presupuesto %}
 <table class="items">
   <tr><th>Descripción</th><th class="right" style="width: 10%;">Cant.</th>
-      <th class="right" style="width: 18%;">Precio unit.</th><th class="right" style="width: 18%;">Subtotal</th></tr>
+      {% if presupuesto.importes.iva is none %}
+      <th class="right" style="width: 18%;">Precio unit.</th><th class="right" style="width: 18%;">Subtotal</th>
+      {% else %}
+      <th class="right" style="width: 18%;">Precio unit. sin IVA</th><th class="right" style="width: 18%;">Subtotal sin IVA</th>
+      {% endif %}</tr>
   {% for i in presupuesto["items"] %}
   <tr>
     <td>{{ i.descripcion }}</td>
@@ -15,9 +19,19 @@
     <td class="right">{{ i.subtotal|pesos }}</td>
   </tr>
   {% endfor %}
+  {% if presupuesto.importes.iva is not none %}
+  <tr>
+    <td colspan="3" class="right">Neto</td>
+    <td class="right">{{ presupuesto.importes.neto|pesos }}</td>
+  </tr>
+  <tr>
+    <td colspan="3" class="right">IVA ({{ presupuesto.importes.alicuota }} %)</td>
+    <td class="right">{{ presupuesto.importes.iva|pesos }}</td>
+  </tr>
+  {% endif %}
   <tr class="total">
-    <td colspan="3" class="right">TOTAL</td>
-    <td class="right">{{ presupuesto.total|pesos }}</td>
+    <td colspan="3" class="right">{% if presupuesto.importes.iva is none %}TOTAL{% else %}TOTAL FINAL{% endif %}</td>
+    <td class="right">{{ presupuesto.importes.final|pesos }}</td>
   </tr>
 </table>
 {% if presupuesto.notas %}<div class="box small" style="margin-top: 8px;">{{ presupuesto.notas }}</div>{% endif %}

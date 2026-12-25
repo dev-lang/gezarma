@@ -9,6 +9,7 @@ siempre se generan en el servidor.
 """
 import io
 import logging
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -16,7 +17,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sqlalchemy.orm import Session
 
 from .. import ajustes, idiomas, models
-from . import impresion, recepcion
+from . import importes, impresion, recepcion
 from ..timeutils import utc_to_local, utcnow
 
 # xhtml2pdf avisa en el log por cada propiedad CSS que ignora (p. ej. border-collapse,
@@ -122,6 +123,8 @@ def contexto(db: Session, t: models.Ticket, base_url: str, base_clientes: str | 
     pres = t.presupuesto
     items = []
     if pres:
+        total = importes.del_presupuesto(db, pres)
+        enviado = (pres.condiciones or {}).get("enviado") if pres.estado != models.PresupuestoEstado.BORRADOR else None
         for i in pres.items:
             items.append({"descripcion": i.descripcion, "cantidad": i.cantidad,
                           "precio": i.precio_cliente, "subtotal": i.cantidad * i.precio_cliente})
@@ -145,8 +148,9 @@ def contexto(db: Session, t: models.Ticket, base_url: str, base_clientes: str | 
         "hoy": _fecha(utcnow()),
         "repuestos": [{"nombre": r.nombre, "codigo": r.codigo, "cantidad": r.cantidad} for r in t.repuestos_usados],
         "presupuesto": ({
-            "estado": pres.estado, "version": pres.version, "notas": pres.notas or "",
-            "items": items, "total": sum(i["subtotal"] for i in items),
+            "estado": pres.estado, "notas": pres.notas or "",
+            "items": items, "importes": total,
+            "enviado": _fecha(datetime.fromisoformat(enviado), con_hora=False) if enviado else "",
             "fecha": _fecha(pres.fecha_actualizacion),
         } if pres else None),
         "aviso_ingreso": aviso_ingreso(db, t),

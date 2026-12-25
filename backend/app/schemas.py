@@ -552,7 +552,11 @@ class PresupuestoOut(BaseModel):
     notas:           Optional[str] = None
     items:           List[PresupuestoItemOut] = []
     costo_total:     Optional[float] = None   # None for clients
-    precio_total:    float
+    precio_total:    float                    # la suma de los ítems, tal como se cargan
+    iva:             Optional[float] = None   # None = no se suma aparte
+    alicuota_iva:    Optional[int] = None
+    total_final:     float                    # lo que paga el cliente
+    va_sin_iva:      Optional[bool] = None    # hoy saldría sin IVA y sin aclararlo; None for clients
     ganancia:        Optional[float] = None   # None for clients
     versiones:       List[PresupuestoVersionOut] = []   # empty for clients
     creador_nombre:  Optional[str] = None

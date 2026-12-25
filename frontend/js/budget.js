@@ -30,6 +30,8 @@ let _repuestos       = [];   // catálogo (solo taller), para vincular ítems a 
 let _esTaller        = false;
 let _tiempo          = null; // tiempo registrado en el ticket (GET /tickets/{id}/tiempo), para la mano de obra
 
+let _iva             = null; // alícuota que se le suma hoy a un borrador (Ajustes), o null si no se suma
+
 const cantidadTxt = n => (+n || 0).toLocaleString(I18N.locale, { maximumFractionDigits: 2 });   // 1,5
 
 /** Estado del presupuesto que se está viendo, o null si no hay (o todavía no cargó) para ese ticket. */
@@ -49,6 +51,8 @@ export async function initPresupuestoCard(ticketId, userRole, productoId = null)
     if (userRole !== "cliente") {
         try { _plantillas = await api.getPlantillasPresupuesto(); } catch { _plantillas = []; }
         try { _repuestos = await api.getParts(); } catch { _repuestos = []; }
+        const pub = await api.request("config/ajustes/publicos").catch(() => ({}));
+        _iva = pub.sumar_iva ? pub.alicuota_iva : null;
     }
 
     // Load budget. Solo un 404 es «no tiene»: con cualquier otra falla no se ofrece crear uno
@@ -92,7 +96,9 @@ function renderPresupuestoCard(budget, userRole) {
 
     // Totals — clients only see the price (the API doesn't send cost/profit to them)
     $("presupuesto-costo").textContent    = fmt(budget.costo_total);
-    $("presupuesto-precio").textContent   = fmt(budget.precio_total);
+    // El cliente ve lo que paga; el taller, el precio del que sale la ganancia y abajo lo que paga el cliente
+    $("presupuesto-precio").textContent   = fmt(isClient ? budget.total_final : budget.precio_total);
+    pintarIva("presupuesto-iva", { alicuota: budget.alicuota_iva, iva: budget.iva, final: budget.total_final });
     $("presupuesto-ganancia").textContent = fmt(budget.ganancia);
     $("presupuesto-costo").parentElement.classList.toggle("hidden", isClient);
     $("presupuesto-ganancia").parentElement.classList.toggle("hidden", isClient);
@@ -131,6 +137,13 @@ function renderPresupuestoCard(budget, userRole) {
         !isTechAdmin || (budget.versiones && budget.versiones.length === 0));
 }
 
+/** «Neto + IVA = TOTAL FINAL» debajo de los importes. Sin IVA aparte, no hay nada que mostrar. */
+function pintarIva(id, { alicuota, iva, final }) {
+    const el = $(id), hay = iva != null;
+    el.classList.toggle("hidden", !hay);
+    el.textContent = hay ? I18N.t("Neto {0} + IVA ({1} %) {2} = TOTAL FINAL {3}", fmt(final - iva), alicuota, fmt(iva), fmt(final)) : "";
+}
+
 /** Cambia el estado de la versión que se está viendo. Si ya no es la vigente, la recarga y avisa (devuelve false). */
 async function cambiarEstado(estado, userRole, { ticket_id: id, version } = _currentBudget) {
     try {
@@ -160,9 +173,10 @@ function bindCardEvents(userRole) {
         const visto = _currentBudget;
         if (!visto.items.length) { showToast("El presupuesto no tiene ítems: agregá al menos uno antes de enviarlo", "warn"); return; }
         const avisos = avisosAntesDeEnviar(visto);
-        const texto = I18N.t("El cliente lo va a ver en el portal y podrá aprobarlo o rechazarlo.");
+        const texto = I18N.t("El cliente va a ver un total de {0} y podrá aprobarlo o rechazarlo.", fmt(visto.total_final))
+            + (visto.va_sin_iva ? "\n" + I18N.t("Este total va sin IVA y el papel no lo aclara.") : "");
         if (!await confirmDialog("¿Enviar el presupuesto al cliente?",
-            avisos.length ? I18N.t("Revisá estos ítems:") + avisos.join("") + "\n\n" + texto : texto,
+            avisos.length ? texto + "\n\n" + I18N.t("Revisá estos ítems:") + avisos.join("") : texto,
             avisos.length ? "Enviar igual" : "Enviar", { peligro: false })) return;
         try {
             if (!await cambiarEstado("enviado", userRole, visto)) return;
@@ -174,7 +188,7 @@ function bindCardEvents(userRole) {
     /* Approve */
     $("approve-presupuesto-btn").onclick = async () => {
         const visto = _currentBudget;
-        if (!await confirmDialog("¿Aprobar el presupuesto?", "", "Aprobar", { peligro: false })) return;
+        if (!await confirmDialog("¿Aprobar el presupuesto?", I18N.t("Vas a aprobar {0}.", fmt(visto.total_final)), "Aprobar", { peligro: false })) return;
         try {
             if (!await cambiarEstado("aprobado", userRole, visto)) return;
             if (visto.ticket_id === _currentTicketId) renderPresupuestoCard(_currentBudget, userRole);
@@ -471,6 +485,9 @@ function recalcTotals() {
     $("modal-costo-total").textContent  = fmt(costo);
     $("modal-precio-total").textContent = fmt(precio);
     $("modal-ganancia").textContent     = fmt(precio - costo);
+    const centavos = n => Math.round(+(n * 100).toFixed(4)) / 100;      // como el servidor (services/importes.py)
+    const neto = centavos(precio), iva = _iva === null ? null : centavos(neto * _iva / 100);
+    pintarIva("modal-iva", { alicuota: _iva, iva, final: neto + iva });
     renderManoObra();   // "Agregar" o "Actualizar", según haya o no una fila de mano de obra
 }
 

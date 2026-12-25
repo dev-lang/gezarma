@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from .. import ajustes, config, database, idiomas, models
 from ..timeutils import utcnow
+from . import importes
 
 log = logging.getLogger("uvicorn.error")
 
@@ -340,7 +341,7 @@ def cliente_presupuesto(db: Session, ticket: models.Ticket) -> None:
     def trabajo(s):
         t = s.get(models.Ticket, ticket_id)
         from . import documentos
-        total = sum(i.cantidad * i.precio_cliente for i in t.presupuesto.items)
+        total = importes.del_presupuesto(s, t.presupuesto).final
         pedido, boton = _como_responder(base, t)
         parrafos = [f"Ya tenemos el presupuesto para tu equipo {t.producto} (RMA {t.numero_rma}): "
                     f"{documentos._pesos(total)}.",
@@ -371,7 +372,7 @@ def cliente_presupuesto_recordatorio(db: Session, ticket: models.Ticket) -> None
         _enviar_al_cliente(s, t, f"{t.numero_rma}: recordatorio, tu presupuesto espera respuesta",
                "Tu presupuesto espera respuesta",
                [f"Te recordamos que el presupuesto para tu equipo {t.producto} (RMA {t.numero_rma}) sigue sin "
-                f"respuesta. El total es {documentos._pesos(t.presupuesto.precio_total)}.",
+                f"respuesta. El total es {documentos._pesos(importes.del_presupuesto(s, t.presupuesto).final)}.",
                 pedido], boton)
     programar(db, trabajo)
 

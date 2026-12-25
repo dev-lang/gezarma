@@ -8,7 +8,7 @@ from typing import List
 
 from .. import database, models, schemas, auth
 from ..timeutils import now_local, utcnow, to_utc_naive, iso_utc, utc_to_local
-from ..services import avisos, email, filtros, reportes, stock_service
+from ..services import avisos, email, filtros, importes, reportes, stock_service
 from ..services import estados as estados_service, sla as sla_service
 from ..services import retiro as retiro_service
 from ._tickets_comun import con_relaciones, ticket_o_404
@@ -213,7 +213,7 @@ def presupuestos_pendientes(
              "serie": serie_para_mostrar(p.ticket),
              "cliente": p.ticket.cliente.nombre if p.ticket.cliente else None,
              "telefono": p.ticket.cliente.telefono if p.ticket.cliente else None,
-             **({"total": sum(i.cantidad * i.precio_cliente for i in p.items)} if es_admin else {}),
+             **({"total": importes.del_presupuesto(db, p).final} if es_admin else {}),
              "dias_esperando": max(0, (ahora - p.fecha_actualizacion).days) if p.fecha_actualizacion else 0}
             for p in filas if p.ticket]
 
