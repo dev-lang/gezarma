@@ -600,6 +600,11 @@ class PlantillaPresupuestoOut(PlantillaPresupuestoBase):
 
 # ── Financial Stats ───────────────────────────────────────────────────────────
 
+class FinanzasCancelados(BaseModel):
+    cantidad: int
+    ingreso:  float
+    costo:    float
+
 class FinancialStats(BaseModel):
     ganancia_total:          float
     costo_total:             float
@@ -613,6 +618,8 @@ class FinancialStats(BaseModel):
     costos_por_mes:          Dict[str, float]
     moneda:                  str = "ARS"
     sin_cotizacion:          int = 0      # presupuestos sin cotización para su fecha (no entran en dólares)
+    cancelados:              FinanzasCancelados   # aprobados de tickets cancelados: no suman en nada de lo de arriba
+    con_iva:                 bool                 # cómo se cargan los precios, según Ajustes
 
 # ── Notifications ─────────────────────────────────────────────────────────────
 

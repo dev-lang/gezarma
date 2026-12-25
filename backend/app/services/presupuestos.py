@@ -146,19 +146,20 @@ def descontar_repuestos(db: Session, ticket: models.Ticket, presupuesto: models.
 
 def estadisticas_financieras(db: Session, moneda: str = "ARS") -> dict:
     """Totales y evolución mensual de los presupuestos aprobados (los campos de
-    schemas.FinancialStats). En USD, cada uno se convierte con la cotización de su
+    schemas.FinancialStats). Aprobado no es cobrado: los de un ticket cancelado no suman y
+    van aparte, en `cancelados` (otros finales sí suman). En USD, cada uno se convierte con la cotización de su
     fecha; los que no tienen cotización no suman y se cuentan en `sin_cotizacion`."""
     # Totales por presupuesto aprobado sumados en la base (una consulta, sin cargar
     # cada presupuesto con sus ítems). El agrupado por mes queda en Python porque
     # el mes es el de la hora local del negocio.
     P, I = models.Presupuesto, models.PresupuestoItem
-    filas = (db.query(P.id, P.fecha_actualizacion,
+    filas = (db.query(models.Ticket.estado, P.fecha_actualizacion,
                       func.coalesce(func.sum(I.cantidad * I.costo_interno), 0.0),
                       func.coalesce(func.sum(I.cantidad * I.precio_cliente), 0.0))
              .join(models.Ticket, P.ticket_id == models.Ticket.id)
              .outerjoin(I, I.presupuesto_id == P.id)
              .filter(P.estado == models.PresupuestoEstado.APROBADO)
-             .group_by(P.id, P.fecha_actualizacion).all())
+             .group_by(P.id, P.fecha_actualizacion, models.Ticket.estado).all())
 
     total_ganancia = 0.0
     total_costo = 0.0
@@ -172,13 +173,20 @@ def estadisticas_financieras(db: Session, moneda: str = "ARS") -> dict:
     if moneda == "USD":
         conv = Conversor(db)
     contados = 0
-    for _id, fecha, c, i in filas:
+    cancelados = {"cantidad": 0, "ingreso": 0.0, "costo": 0.0}
+    for estado, fecha, c, i in filas:
+        cancelado = estado == models.TicketStatus.CANCELADO.value
+        cancelados["cantidad"] += cancelado
         if conv is not None:
             v = conv.valor(utc_to_local(fecha).date())
             if not v:
-                sin_cotizacion += 1
+                sin_cotizacion += not cancelado
                 continue
             c, i = c / v, i / v
+        if cancelado:
+            cancelados["ingreso"] += i
+            cancelados["costo"] += c
+            continue
         contados += 1
         g = i - c
         total_ganancia += g
@@ -203,6 +211,9 @@ def estadisticas_financieras(db: Session, moneda: str = "ARS") -> dict:
         tickets_con_presupuesto=contados,
         moneda=moneda,
         sin_cotizacion=sin_cotizacion,
+        cancelados={"cantidad": cancelados["cantidad"], "ingreso": round(cancelados["ingreso"], 2),
+                    "costo": round(cancelados["costo"], 2)},
+        con_iva=importes.criterio(db)["precios"] == "con",
         ganancias_por_mes={k: round(v, 2) for k, v in sorted(ganancias_por_mes.items())},
         ingresos_por_mes={k: round(v, 2) for k, v in sorted(ingresos_por_mes.items())},
         costos_por_mes={k: round(v, 2) for k, v in sorted(costos_por_mes.items())},

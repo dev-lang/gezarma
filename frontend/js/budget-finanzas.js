@@ -50,6 +50,15 @@ async function mostrarCotizacion(s) {
     el.classList.toggle('text-amber-700', !!s.sin_cotizacion || !(r && r.ultima_fecha));
 }
 
+/** Aprobado no es cobrado, si va con IVA, y qué quedó afuera por cancelado. */
+function aclarar(s) {
+    const c = s.cancelados, partes = [I18N.t('Aprobado no es cobrado.'),
+        s.con_iva ? I18N.t('Los montos llevan IVA incluido, según Ajustes.') : I18N.t('Los montos van sin IVA, según Ajustes.')];
+    if (c.cantidad) partes.push(I18N.t(c.cantidad === 1 ? 'No suma 1 aprobado de un ticket cancelado: {1}, con {2} de costo presupuestado.'
+        : 'No suman {0} aprobados de tickets cancelados: {1}, con {2} de costo presupuestado.', c.cantidad, fmtF(c.ingreso), fmtF(c.costo)));
+    $("fin-aclaracion").textContent = partes.join(' ');
+}
+
 export async function initFinancialStats() {
     const ids = ["fin-ingreso-total","fin-ganancia-total","fin-costo-total",
                  "fin-margen","fin-ganancia-prom","fin-costo-prom"];
@@ -59,6 +68,7 @@ export async function initFinancialStats() {
         conectarMoneda();
         const s = await api.request(`budget/stats/financiero?moneda=${_finMoneda}`);
         mostrarCotizacion(s);
+        aclarar(s);
         $("fin-ingreso-total").textContent  = fmtF(s.ingreso_total);
         $("fin-ganancia-total").textContent = fmtF(s.ganancia_total);
         $("fin-costo-total").textContent    = fmtF(s.costo_total);
@@ -105,7 +115,7 @@ function renderMonthlyChart(s) {
                 return `
                     <div class="flex flex-col items-center gap-1 shrink-0" style="min-width:56px">
                         <div class="flex items-end gap-0.5">
-                            <div class="w-4 bg-blue-200 rounded-t" style="height:${hI}px" title="Ingresos: ${fmtF(ingreso)}"></div>
+                            <div class="w-4 bg-blue-200 rounded-t" style="height:${hI}px" title="Aprobado: ${fmtF(ingreso)}"></div>
                             <div class="w-4 bg-emerald-400 rounded-t" style="height:${hG}px" title="Ganancia: ${fmtF(ganancia)}"></div>
                             <div class="w-4 bg-rose-300 rounded-t" style="height:${hC}px" title="Costo: ${fmtF(costo)}"></div>
                         </div>
@@ -114,7 +124,7 @@ function renderMonthlyChart(s) {
             }).join("")}
         </div>
         <div class="flex gap-4 mt-3 text-xs text-gray-500">
-            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-blue-200 inline-block"></span>Ingresos</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-blue-200 inline-block"></span>Presupuestos aprobados</span>
             <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-400 inline-block"></span>Ganancia</span>
             <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-rose-300 inline-block"></span>Costo</span>
         </div>`;
