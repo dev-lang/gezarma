@@ -21,9 +21,10 @@ from .rubros import SEMILLA_PLANTILLAS
 ARCHIVO = Path(__file__).resolve().parent.parent / "datos" / "semilla.json"
 
 
-def sembrar(db: Session) -> None:
+def sembrar(db: Session) -> bool:
     """Crea lo que falte de los datos de fábrica, todo junto: si se corta a la mitad, la base
-    sigue siendo nueva para el próximo arranque. La sesión la cierra quien llama."""
+    sigue siendo nueva para el próximo arranque. La sesión la cierra quien llama. Devuelve si
+    la base era nueva."""
     config.warn_insecure_defaults()
     datos = json.loads(ARCHIVO.read_text(encoding="utf-8"))
 
@@ -37,6 +38,7 @@ def sembrar(db: Session) -> None:
     _plantillas_diagnostico(db)
     _estados(db, datos["estados"])
     db.commit()
+    return nueva
 
 
 def _admin(db: Session) -> None:

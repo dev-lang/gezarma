@@ -222,7 +222,7 @@ function _renderItem(n) {
                     <p class="text-xs font-bold text-gray-800 leading-snug">${esc(n.titulo)}</p>
                     ${unread ? '<span class="notif-unread-dot w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1"></span>' : ""}
                 </div>
-                <p class="text-xs text-gray-500 mt-0.5 line-clamp-2">${esc(n.mensaje)}</p>
+                <p class="text-xs text-gray-500 mt-0.5 ${n.tipo === "sistema" ? "" : "line-clamp-2"}">${esc(n.mensaje)}</p>
                 <div class="flex items-center gap-3 mt-1">
                     <span class="text-[10px] text-gray-400">${timeAgo}</span>
                     ${n.ticket_rma ? `

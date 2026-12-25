@@ -204,6 +204,8 @@ DEFS = {
                         label="Guía de primer uso oculta"),
     "guia_impresion_probada": dict(grupo="interno", tipo="bool", default=False, oculto=True,
                                    label="Ya se imprimió una etiqueta o un comprobante"),
+    "novedades_avisadas": dict(grupo="interno", tipo="str", default="", oculto=True,
+                               label="Última versión de la que se avisó en la campana"),
     "setup_terminado": dict(grupo="interno", tipo="bool", default=False, oculto=True,
                             label="Se terminó la configuración inicial"),
     "setup_pospuesto": dict(grupo="interno", tipo="bool", default=False, oculto=True,

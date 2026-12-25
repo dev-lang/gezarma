@@ -706,6 +706,7 @@ class TipoNotificacion(str, enum.Enum):
     PRESUPUESTO     = "presupuesto"
     ASIGNACION      = "asignacion"
     REPUESTO        = "repuesto"
+    SISTEMA         = "sistema"      # lo que cambió al actualizar GEZARMA
 
 class Notificacion(Base):
     """In-app notification for assigned technician or ticket owner."""

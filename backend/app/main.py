@@ -11,7 +11,7 @@ from .version import VERSION
 from .database import SessionLocal, engine, run_migrations
 from .routers import auth as auth_router, tickets, comments, users, products, parts, stock, export as export_router, tags as tags_router, config as config_router, budget as budget_router, notifications as notif_router, favorites as fav_router, public as public_router, documentos as documentos_router, recepcion as recepcion_router, encuestas as encuestas_router, portal as portal_router, tiempos as tiempos_router, pedidos as pedidos_router, proveedores as proveedores_router, cotizaciones as cotizaciones_router, bi as bi_router, ticket_tags, ticket_repuestos, ticket_adjuntos, importacion as importacion_router, ubicaciones as ubicaciones_router, envios as envios_router, setup as setup_router, vistas as vistas_router, backups as backups_router
 from . import ajustes as ajustes_mod, config, idiomas
-from .services import backups as backups_service, candado, errores, registro, semilla, sla as sla_service
+from .services import backups as backups_service, candado, errores, novedades, registro, semilla, sla as sla_service
 from .services import costos as _costos, proveedores as _proveedores  # noqa: F401 — registran sus eventos (costos, enlace de proveedores)
 
 UPLOAD_DIR  = config.UPLOAD_DIR
@@ -32,7 +32,7 @@ async def lifespan(app: FastAPI):
             candado.revisar_restauracion(base)
         run_migrations()
         with SessionLocal() as db:
-            semilla.sembrar(db)
+            novedades.avisar(db, nueva=semilla.sembrar(db))
         tarea_sla = sla_service.iniciar()   # revisión periódica de SLA
         yield
         if tarea_sla:

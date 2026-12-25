@@ -2,6 +2,14 @@
 
 Qué cambió en cada versión. La versión es la fecha: se ve en *Administración → Ajustes → General*.
 
+## 2026.12.25
+
+Avisar: Finanzas ahora abre en «Este mes», «Ingresos» se llama «Presupuestos aprobados» y ya no suma lo aprobado en tickets cancelados, así que el total puede ser menor que antes.
+
+- **El IVA en un solo lugar:** si cargás los precios sin IVA, podés prender *Sumar el IVA al total que ve el cliente* (Ajustes → Gestión del taller) y el papel, los mails y la pantalla muestran neto, IVA y total final. Viene apagado: no cambia ningún total.
+- **La respuesta del cliente queda anotada:** si la carga el taller, dice si fue por teléfono, WhatsApp, en persona o mail, y el cliente la ve en el seguimiento. Con «Aceptó en el mostrador» un borrador se aprueba en un paso.
+- **Finanzas** muestra este mes, el pasado o todo, comparado con el mismo tramo del mes anterior, y aparte lo aprobado en tickets cancelados. En un informe de Power BI ya armado hay que corregir las medidas a mano (`docs/powerbi.md`).
+
 ## 2026.12.24.2
 
 **Antes de actualizar:** si los QR y los links de los mails usaban la dirección de tu red (`192.168…`) sin haberla cargado, desaparecen: cargá la dirección en *Ajustes → General*.
