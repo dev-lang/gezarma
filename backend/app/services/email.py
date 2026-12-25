@@ -211,14 +211,18 @@ def _pdf(db, ticket, tipo, base, idioma=None):
             documentos.generar_pdf(db, ticket, tipo, base, idioma), "application/pdf")
 
 
-def _enviar_al_cliente(s: Session, t: models.Ticket, asunto: str, titulo: str, parrafos: list,
+def _enviar_al_cliente(s: Session, t: models.Ticket, novedad: str, titulo: str, parrafos: list,
                        boton: tuple = None, adjuntos: list = None) -> None:
+    """El asunto empieza por la novedad («Listo para retirar: Notebook Dell (RMA-…)»): en el celular se corta."""
     from .ticket_service import serie_para_mostrar
+    idioma = idiomas.de_usuario(s, t.cliente)
+    novedad = idiomas.tr(novedad, idioma)
+    asunto = f"{novedad}{'' if novedad.endswith('?') else ':'} " + (f"{t.producto} ({t.numero_rma})" if t.producto else t.numero_rma)
     serie = serie_para_mostrar(t)
     if serie:     # después de nombrar el equipo: quien dejó varios iguales sabe de cuál se trata
         parrafos = [parrafos[0], f"N° de serie: {serie}", *parrafos[1:]]
     enviar(s, [_mail_usuario(t.cliente)], asunto, titulo, [f"Hola {t.cliente.nombre},"] + parrafos, boton, adjuntos,
-           idioma=idiomas.de_usuario(s, t.cliente), para_cliente=True)
+           idioma=idioma, para_cliente=True)
 
 
 def _boton_seguimiento(s: Session, base: str | None, t: models.Ticket, texto: str = "Ver el seguimiento", ancla: str = ""):
@@ -269,28 +273,30 @@ def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
         etiqueta = _etiqueta_estado(s, t.estado)
         idioma = idiomas.de_usuario(s, t.cliente)
         if encuesta:
-            _enviar_al_cliente(s, t, f"{t.numero_rma}: ¿cómo te fue con la reparación?",
-                   "¿Cómo te fue?",
+            _enviar_al_cliente(s, t, "¿Cómo te fue con la reparación?", "¿Cómo te fue?",
                    [f"Cerramos el ticket de tu {t.producto} (RMA {t.numero_rma}). ¡Gracias por confiar en nosotros!",
                     "¿Nos contás cómo te fue? Calificar la reparación lleva un minuto y nos ayuda a mejorar."],
                    _boton_seguimiento(s, base, t, "Calificar la reparación", "#encuesta"))
             return
         m = retiro.mensaje(s, t)
         if m["sin_reparar"]:
-            _enviar_al_cliente(s, t, f"{t.numero_rma}: para pasar a buscar, sin reparar", m["titulo"],
+            _enviar_al_cliente(s, t, m["titulo"], m["titulo"],
                    [f"Es por tu equipo {t.producto} (RMA {t.numero_rma}).", m["texto"]],
                    _boton_seguimiento(s, base, t))
             return
         parrafos = [f"Tu equipo {t.producto} (RMA {t.numero_rma}) cambió de estado: ahora está «{etiqueta}»."]
         adjuntos = []
         if t.estado == models.TicketStatus.ENVIADO:
-            if t.empresa_transporte or t.tracking_number:
-                parrafos.append(f"Lo despachamos por {t.empresa_transporte or 'transporte'}"
-                                + (f", con N° de seguimiento {t.tracking_number}." if t.tracking_number else "."))
+            if t.empresa_transporte and t.tracking_number:
+                parrafos.append(f"Lo despachamos por {t.empresa_transporte}, con N° de seguimiento {t.tracking_number}.")
+            elif t.empresa_transporte:
+                parrafos.append(f"Lo despachamos por {t.empresa_transporte}.")
+            elif t.tracking_number:
+                parrafos.append(f"Lo despachamos con N° de seguimiento {t.tracking_number}.")
             adjuntos = _adjuntar(s, t, "remito", base, idioma)
             if adjuntos:
                 parrafos.append("Te adjuntamos el remito de entrega.")
-        _enviar_al_cliente(s, t, f"{t.numero_rma}: {etiqueta}", f"Tu equipo está «{etiqueta}»",
+        _enviar_al_cliente(s, t, etiqueta, f"Tu equipo está «{etiqueta}»",
                            parrafos, _boton_seguimiento(s, base, t), adjuntos)
     programar(db, trabajo)
 
@@ -323,11 +329,13 @@ def cliente_retiro(db: Session, ticket: models.Ticket, recordatorio: bool = Fals
         if hasta:
             parrafos.append(f"Podés retirarlo hasta el {hasta}. {ajustes.politica_retiro(s)}")
         parrafos.append("Traé el comprobante de ingreso o tu N° de RMA.")
-        asunto = f"{t.numero_rma}: " + ("recordatorio, tu equipo te espera" if recordatorio
-                                        else "para pasar a buscar, sin reparar" if m["sin_reparar"] else "listo para retirar")
-        _enviar_al_cliente(s, t, asunto,
-               "Tu equipo te espera" if recordatorio else m["titulo"] if m["sin_reparar"] else "Tu equipo está listo para retirar",
-               parrafos, _boton_seguimiento(s, base, t))
+        if m["sin_reparar"]:
+            novedad = titulo = m["titulo"]
+        elif recordatorio:
+            novedad = titulo = "Tu equipo te espera"
+        else:
+            novedad, titulo = m["titulo"], "Tu equipo está listo para retirar"
+        _enviar_al_cliente(s, t, novedad, titulo, parrafos, _boton_seguimiento(s, base, t))
     programar(db, trabajo)
 
 
@@ -350,7 +358,7 @@ def cliente_presupuesto(db: Session, ticket: models.Ticket) -> None:
         adjuntos = _adjuntar(s, t, "presupuesto", base, idioma)
         if adjuntos:
             parrafos.append("Te adjuntamos el presupuesto en PDF.")
-        _enviar_al_cliente(s, t, f"{t.numero_rma}: presupuesto para aprobar", "Presupuesto listo para aprobar",
+        _enviar_al_cliente(s, t, "Presupuesto para aprobar", "Presupuesto listo para aprobar",
                            parrafos, boton, adjuntos)
     programar(db, trabajo)
 
@@ -369,8 +377,7 @@ def cliente_presupuesto_recordatorio(db: Session, ticket: models.Ticket) -> None
             return   # lo respondió justo antes de que saliera el mail
         from . import documentos
         pedido, boton = _como_responder(base, t)
-        _enviar_al_cliente(s, t, f"{t.numero_rma}: recordatorio, tu presupuesto espera respuesta",
-               "Tu presupuesto espera respuesta",
+        _enviar_al_cliente(s, t, "Tu presupuesto espera respuesta", "Tu presupuesto espera respuesta",
                [f"Te recordamos que el presupuesto para tu equipo {t.producto} (RMA {t.numero_rma}) sigue sin "
                 f"respuesta. El total es {documentos._pesos(importes.del_presupuesto(s, t.presupuesto).final)}.",
                 pedido], boton)

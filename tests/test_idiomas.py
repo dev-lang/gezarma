@@ -101,3 +101,17 @@ def test_documento_en_el_idioma_del_cliente(client, admin, make_ticket):
     # La etiqueta (interna) sale en el idioma de quien la pide
     etq = client.get(f"/tickets/{t['id']}/documentos/etiqueta?formato=html", headers=admin).text
     assert t["numero_rma"] in etq
+
+
+def test_el_admin_elige_el_idioma_de_un_usuario(client, admin, smtp, make_ticket):  # noqa: F811
+    h, mail = _cliente_en(client, None)
+    uid = next(u["id"] for u in client.get("/users/", headers=admin).json() if u["email"] == mail)
+    r = client.patch(f"/users/{uid}", headers=admin, json={"idioma": "en"})
+    assert r.status_code == 200 and r.json()["idioma"] == "en"
+    t = make_ticket(h)
+    client.put(f"/tickets/{t['id']}/status", headers=admin, json={"estado": "En reparación"})
+    email.esperar_envios()
+    assert "Hi Ann Client," in smtp.para(mail)[-1].get_body(("plain",)).get_content()
+    assert client.patch(f"/users/{uid}", headers=admin, json={"idioma": "klingon"}).status_code == 400
+    assert client.patch(f"/users/{uid}", headers=admin, json={"activo": True}).json()["idioma"] == "en"    # sin mandarlo, queda
+    assert client.patch(f"/users/{uid}", headers=admin, json={"idioma": ""}).json()["idioma"] is None      # vacío: el del taller

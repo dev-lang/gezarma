@@ -76,7 +76,7 @@ def test_cliente_recibe_cambio_de_estado(client, admin, smtp, cliente, make_tick
     client.put(f"/tickets/{t['id']}/status", headers=admin, json={"estado": "En reparación"})
     email.esperar_envios()
     m = smtp.para(mail)[0]
-    assert m["Subject"] == f"{t['numero_rma']}: En reparación"
+    assert m["Subject"] == f"En reparación: Notebook X ({t['numero_rma']})"
     cuerpo = m.get_body(("plain",)).get_content()
     assert "Ana Cliente" in cuerpo and "/seguimiento?rma=" in cuerpo and "serie=MAIL-1" in cuerpo
     assert m.get_body(("html",)) is not None and _adjuntos(m) == []
@@ -101,7 +101,7 @@ def test_presupuesto_listo_con_pdf(client, admin, smtp, cliente, make_ticket):
     client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=admin, json={"estado": "enviado"})
     email.esperar_envios()
     m = smtp.para(mail)[-1]
-    assert "presupuesto para aprobar" in m["Subject"]
+    assert m["Subject"].startswith("Presupuesto para aprobar: ")
     cuerpo = m.get_body(("plain",)).get_content()
     assert "150.000,00" in cuerpo and "777" not in cuerpo
     assert _adjuntos(m) == [(f"presupuesto-{t['numero_rma']}.pdf", "application/pdf")]

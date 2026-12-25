@@ -58,7 +58,7 @@ def _avisos(client, h, titulo, t):
 
 
 def _mails(smtp, mail):  # noqa: F811
-    return [m for m in smtp.para(mail) if "recordatorio" in m["Subject"]]
+    return [m for m in smtp.para(mail) if "espera respuesta" in m["Subject"]]
 
 
 ESPERA, SIN_RESPUESTA = "Tu presupuesto espera respuesta", "Presupuesto sin respuesta"

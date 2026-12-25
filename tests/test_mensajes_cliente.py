@@ -53,7 +53,7 @@ def test_el_que_rechazo_lee_en_todos_lados_que_no_se_reparo(client, admin, smtp,
     _presupuesto(client, admin, h, t, "rechazado")
     _estado(client, admin, t, "Reparado")
     m = smtp.para(mail)[-1]
-    assert m["Subject"] == f"{t['numero_rma']}: para pasar a buscar, sin reparar"
+    assert m["Subject"].startswith("Para pasar a buscar, sin reparar: ") and t["numero_rma"] in m["Subject"]
     assert FRASE in _texto(m) and "listo para retirar" not in _texto(m) and "Reparado" not in _texto(m)
     ns = _notifs(client, h, t)
     assert len(ns) == 1 and "sin reparar" in ns[0]["titulo"] and FRASE in ns[0]["mensaje"]
@@ -66,7 +66,8 @@ def test_el_que_rechazo_lee_en_todos_lados_que_no_se_reparo(client, admin, smtp,
     with database.SessionLocal() as db:
         retiro.revisar(db)
     email.esperar_envios()
-    assert "recordatorio" in smtp.para(mail)[-1]["Subject"] and FRASE in _texto(smtp.para(mail)[-1])
+    assert "Te recordamos" in _texto(smtp.para(mail)[-1]) and FRASE in _texto(smtp.para(mail)[-1])
+    assert smtp.para(mail)[-1]["Subject"].startswith("Para pasar a buscar, sin reparar: ")
     ns = [n for n in _notifs(client, h, t) if "te espera" in n["titulo"]]
     assert len(ns) == 1 and FRASE in ns[0]["mensaje"]
 
@@ -81,7 +82,7 @@ def test_con_el_aviso_de_retiro_apagado_el_mail_de_estado_tambien_lo_dice(client
     finally:
         client.put("/config/ajustes", headers=admin, json={"email_cliente_retiro": True})
     m = smtp.para(mail)[-1]
-    assert m["Subject"] == f"{t['numero_rma']}: para pasar a buscar, sin reparar"
+    assert m["Subject"].startswith("Para pasar a buscar, sin reparar: ") and t["numero_rma"] in m["Subject"]
     assert FRASE in _texto(m) and "cambió de estado" not in _texto(m) and "Reparado" not in _texto(m)
 
 
@@ -134,7 +135,7 @@ def test_si_falla_el_pdf_el_mail_sale_igual(client, admin, smtp, cliente, make_t
     _presupuesto(client, admin, h, t, "enviado")
     email.esperar_envios()
     m = smtp.para(mail)[-1]
-    assert "presupuesto para aprobar" in m["Subject"] and "1.000,00" in _texto(m)
+    assert m["Subject"].startswith("Presupuesto para aprobar: ") and "1.000,00" in _texto(m)
     assert "adjuntamos" not in _texto(m) and list(m.iter_attachments()) == []
     client.put(f"/tickets/{t['id']}/shipping", headers=admin, json={"empresa_transporte": "Andreani", "tracking_number": "AN1"})
     client.put(f"/tickets/{t['id']}/status", headers=admin, json={"estado": "Enviado al cliente"})

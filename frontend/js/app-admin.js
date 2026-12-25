@@ -190,7 +190,7 @@ Object.assign(app, {
             const nombre    = document.getElementById('user-edit-nombre')?.value.trim();
             const email     = document.getElementById('user-edit-email')?.value.trim();
             const telefono  = document.getElementById('user-edit-telefono')?.value.trim();
-            const data      = { rol, activo: ui._userEditActivo };
+            const data      = { rol, activo: ui._userEditActivo, idioma: document.getElementById('user-edit-idioma').value };
             try {
                 ui.setLoading('save-user-btn', true);
                 await api.updateUser(id, data);

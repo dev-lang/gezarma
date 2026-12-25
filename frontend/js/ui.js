@@ -986,6 +986,8 @@ const ui = {
         if (nombreInput)   nombreInput.value   = u.nombre   || '';
         if (emailInput)    emailInput.value    = u.email    || '';
         if (telefonoInput) telefonoInput.value = u.telefono || '';
+        document.getElementById('user-edit-idioma').innerHTML = `<option value="">${esc(I18N.t('El del taller'))}</option>`
+            + Object.entries(I18N.idiomas).map(([codigo, nombre]) => `<option value="${codigo}" translate="no" ${u.idioma === codigo ? 'selected' : ''}>${esc(nombre)}</option>`).join('');
         // Reset temp password display
         document.getElementById('temp-pw-display')?.classList.add('hidden');
         document.getElementById('temp-pw-value').textContent = '';

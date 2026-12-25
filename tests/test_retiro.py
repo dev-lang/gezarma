@@ -40,7 +40,7 @@ def test_al_quedar_listo_se_avisa_con_el_plazo(client, admin, smtp, cliente, mak
     _listo(client, admin, t)
     email.esperar_envios()
     m = smtp.para(mail)[-1]
-    assert "listo para retirar" in m["Subject"]
+    assert m["Subject"].startswith("Listo para retirar: ")
     cuerpo = m.get_body(("plain",)).get_content()
     assert "Podés retirarlo hasta el" in cuerpo and "90 días" in cuerpo
     # Solo ese mail (no además el genérico de cambio de estado)
@@ -63,7 +63,7 @@ def test_recordatorios_y_aviso_de_plazo_vencido(client, admin, smtp, cliente, ma
     assert len(smtp.para(mail)) == antes
     _mover_listo(t["id"], 8)                     # pasó más de una semana
     _revisar()
-    assert "recordatorio" in smtp.para(mail)[-1]["Subject"]
+    assert smtp.para(mail)[-1]["Subject"].startswith("Tu equipo te espera: ")
     _revisar()                                   # el recordatorio no se repite enseguida
     assert len(smtp.para(mail)) == antes + 1
     _mover_listo(t["id"], 91)                    # venció el plazo de guarda

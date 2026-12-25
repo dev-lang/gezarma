@@ -323,7 +323,7 @@ Ejemplo con Gmail: servidor `smtp.gmail.com`, puerto `587`, STARTTLS, y como con
 
 El sistema está escrito en español rioplatense y se traduce a **español (España)**, **inglés** y **portugués (Brasil)**:
 
-- **Interfaz**: cada usuario elige el idioma en su menú (arriba a la derecha) o en el login y el registro. Se guarda en su cuenta y, la primera vez, se toma el del navegador. El seguimiento público tiene su propio selector.
+- **Interfaz**: cada usuario elige el idioma en su menú (arriba a la derecha) o en el login y el registro. Se guarda en su cuenta y, la primera vez, se toma el del navegador. A un cliente que no entra al sistema se lo elige un administrador, en *Administración → Usuarios*. El seguimiento público tiene su propio selector.
 - **Mails, documentos y comprobantes**: los del cliente (orden de ingreso, remito, presupuesto, tickets de ticketera) salen en el idioma del cliente; la etiqueta, en el de quien la imprime; los pedidos a proveedor, en el idioma predeterminado del taller (*Ajustes → General*), que también se usa para quien no eligió idioma.
 - **Mensajes de error** de la API en el idioma del navegador (encabezado `Accept-Language`).
 - Fechas y precios con el formato de cada idioma (los montos siguen en pesos).

@@ -70,6 +70,7 @@ class UserUpdate(BaseModel):
     activo:       Optional[bool] = None
     tipo_cliente: Optional[str] = None
     telefono:     Optional[str] = None
+    idioma:       Optional[str] = None     # vacío = el del taller
     otra_persona: bool = False             # el teléfono ya es de otro cliente, y es otra persona
 
 class UserUpdateProfile(BaseModel):

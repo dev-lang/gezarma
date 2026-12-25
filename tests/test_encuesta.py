@@ -82,7 +82,7 @@ def test_mail_al_cerrar_con_link_a_la_encuesta(client, admin, smtp, cliente, mak
     _cerrar(client, admin, t)
     email.esperar_envios()
     m = smtp.para(mail)[-1]
-    assert "cómo te fue" in m["Subject"]
+    assert "¿Cómo te fue con la reparación? " in m["Subject"]
     assert "/seguimiento?" in m.get_body(("plain",)).get_content() and "#encuesta" in m.get_body(("plain",)).get_content()
 
 
@@ -141,7 +141,7 @@ def test_si_rechazo_el_presupuesto_no_se_le_pregunta_por_la_reparacion(client, a
     _cerrar(client, admin, t)
     email.esperar_envios()
     m = smtp.para(mail)[-1]
-    assert "cómo te fue" not in m["Subject"] and "Cerrado" in m["Subject"]
+    assert m["Subject"].startswith("Cerrado: ")
     assert publico(t) is None
     assert not [p for p in client.get("/portal/equipos", headers=h).json()["pendientes"] if p["tipo"] == "encuesta"]
     r = client.post(f"/tickets/{t['id']}/encuesta", headers=h, json={"puntaje": 1})

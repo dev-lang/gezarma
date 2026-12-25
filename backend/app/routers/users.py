@@ -42,6 +42,12 @@ def list_tecnicos(
         return [{"id": u.id, "nombre": u.nombre, "rol": u.rol} for u in tecnicos]
     return [schemas.User.model_validate(u) for u in tecnicos]
 
+def _idioma(pedido: str | None) -> str | None:
+    codigo = idiomas.normalizar(pedido)
+    if pedido and not codigo:
+        raise HTTPException(status_code=400, detail="Idioma no disponible")
+    return codigo
+
 def _con_telefono(db: Session, u: models.Usuario, quien: models.Usuario, data: dict) -> dict:
     """Los cambios con el teléfono ya controlado. De quién es uno repetido se le dice solo al taller."""
     otra = data.pop("otra_persona", False)
@@ -70,6 +76,8 @@ def update_user(
     if user_update.rol and user_update.rol not in valid_roles:
         raise HTTPException(status_code=400, detail=f"Rol inválido: {sorted(valid_roles)}")
     data = _con_telefono(db, db_user, current_user, user_update.model_dump(exclude_unset=True))
+    if "idioma" in data:
+        data["idioma"] = _idioma(data["idioma"])
     if "email" in data:
         data["email"] = (data["email"] or "").strip().lower() or None
         if data["email"] and email_en_uso(db, data["email"], excepto_id=user_id):
@@ -132,10 +140,7 @@ def cambiar_idioma(
     current_user: models.Usuario = Depends(auth.get_current_user)
 ):
     """El idioma de la interfaz, los mails y los documentos de este usuario (null = el del taller)."""
-    pedido = data.get("idioma")
-    codigo = idiomas.normalizar(pedido)
-    if pedido and not codigo:
-        raise HTTPException(status_code=400, detail="Idioma no disponible")
+    codigo = _idioma(data.get("idioma"))
     current_user.idioma = codigo
     db.commit()
     return {"idioma": codigo}
