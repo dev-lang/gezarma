@@ -1,10 +1,17 @@
 """Finanzas dice la verdad: qué suma, de cuándo, y lo mismo que Power BI."""
+import base64
 from datetime import date, datetime, time
 
 import pytest
 
 from backend.app import database, models
-from backend.app.services import horas
+from backend.app.config import ROOT_DIR
+from backend.app.services import horas, presupuestos
+from backend.app.timeutils import now_local, utc_to_local
+
+
+def hoy():
+    return now_local().date()
 
 
 @pytest.fixture
@@ -68,3 +75,108 @@ def test_dice_si_los_montos_llevan_iva(client, admin):
         assert _stats(client, admin)["con_iva"] is False
     finally:
         client.put("/config/ajustes", headers=admin, json={"precios_con_iva": "con"})
+
+
+# ── El período ───────────────────────────────────────────────────────────────
+
+def test_sin_periodo_responde_todo_y_sin_comparar(client, admin, aprobados):
+    aprobados(date(2024, 1, 31), 100, 10)
+    aprobados(hoy(), 900, 90)
+    s = _stats(client, admin)
+    assert s == _stats(client, admin, periodo="todo") and s["anterior"] is None and s["desde"] is None
+    assert s["ingreso_total"] == 1000 == sum(s["ingresos_por_mes"].values())
+    mes = _stats(client, admin, periodo="mes")
+    assert mes["ingreso_total"] == 900 and mes["tickets_con_presupuesto"] == 1 and mes["hasta"] == hoy().isoformat()
+    assert mes["ingresos_por_mes"] == s["ingresos_por_mes"]          # la tabla sigue mostrando todos los meses
+    assert client.get("/budget/stats/financiero?periodo=siempre", headers=admin).status_code == 422
+
+
+@pytest.mark.parametrize("dia, periodo, actual, anterior", [
+    (date(2026, 12, 22), "mes", ("2026-12-01", "2026-12-22"), ("2026-11-01", "2026-11-22")),
+    (date(2026, 3, 31), "mes", ("2026-03-01", "2026-03-31"), ("2026-02-01", "2026-02-28")),
+    (date(2026, 1, 5), "mes", ("2026-01-01", "2026-01-05"), ("2025-12-01", "2025-12-05")),
+    (date(2026, 3, 10), "mes_pasado", ("2026-02-01", "2026-02-28"), ("2026-01-01", "2026-01-31")),
+    (date(2026, 1, 31), "mes_pasado", ("2025-12-01", "2025-12-31"), ("2025-11-01", "2025-11-30")),
+])
+def test_contra_que_se_compara(dia, periodo, actual, anterior):
+    db = database.SessionLocal()
+    s = presupuestos.estadisticas_financieras(db, periodo=periodo, hoy=dia)
+    db.close()
+    assert (s["desde"], s["hasta"]) == actual and (s["anterior"]["desde"], s["anterior"]["hasta"]) == anterior
+
+
+def test_el_tramo_del_mes_anterior_va_por_dias_completos(aprobados):
+    aprobados(date(2026, 5, 1), 1000, 300, time(0, 10))       # cae en mayo, no en abril
+    aprobados(date(2026, 5, 22), 10, 0, time(23, 50))
+    aprobados(date(2026, 4, 22), 200, 50, time(23, 50))
+    aprobados(date(2026, 4, 23), 7000, 0, time(0, 5))         # fuera del tramo
+    db = database.SessionLocal()
+    s = presupuestos.estadisticas_financieras(db, periodo="mes", hoy=date(2026, 5, 22))
+    db.close()
+    assert (s["ingreso_total"], s["costo_total"]) == (1010, 300)
+    assert {k: s["anterior"][k] for k in ("ingreso", "costo", "ganancia", "cantidad")} == {
+        "ingreso": 200, "costo": 50, "ganancia": 150, "cantidad": 1}
+    assert s["ingresos_por_mes"] == {"2026-04": 7200, "2026-05": 1010}
+
+
+def test_los_avisos_son_del_periodo_elegido(client, admin, aprobados):
+    db = database.SessionLocal()
+    guardadas = [(c.fecha, c.valor, c.fuente) for c in db.query(models.Cotizacion).all()]
+    try:
+        db.query(models.Cotizacion).delete()
+        db.add(models.Cotizacion(fecha=date(2026, 5, 10), valor=1000, fuente="manual"))
+        db.commit()
+        aprobados(date(2026, 4, 3), 5000)          # sin cotización
+        aprobados(date(2026, 5, 12), 5000)
+        _estado(client, admin, aprobados(date(2026, 4, 4), 5000), "Cancelado")
+        mayo = presupuestos.estadisticas_financieras(db, "USD", "mes", date(2026, 5, 20))
+        todo = presupuestos.estadisticas_financieras(db, "USD")
+        assert (mayo["ingreso_total"], mayo["sin_cotizacion"], mayo["cancelados"]["cantidad"]) == (5, 0, 0)
+        assert (todo["ingreso_total"], todo["sin_cotizacion"], todo["cancelados"]["cantidad"]) == (5, 1, 1)
+    finally:
+        _restaurar(db, guardadas)
+
+
+def _restaurar(db, guardadas):
+    db.rollback()
+    db.query(models.Cotizacion).delete()
+    db.add_all([models.Cotizacion(fecha=f, valor=v, fuente=o) for f, v, o in guardadas])
+    db.commit()
+    db.close()
+
+
+def test_power_bi_da_el_mismo_numero_que_finanzas(client, admin, aprobados):
+    """La cuenta de las medidas de docs/powerbi.md: aprobado, ticket no cancelado, mes de la hora del taller."""
+    db = database.SessionLocal()
+    guardadas = [(c.fecha, c.valor, c.fuente) for c in db.query(models.Cotizacion).all()]
+    try:
+        db.query(models.Cotizacion).delete()
+        db.add_all([models.Cotizacion(fecha=date(2026, 5, 1), valor=1000, fuente="manual"),
+                    models.Cotizacion(fecha=date(2026, 6, 1), valor=2000, fuente="manual")])
+        db.commit()
+        aprobados(date(2026, 5, 31), 6000, 1000, time(22, 30))       # en UTC ya es junio
+        aprobados(date(2026, 6, 2), 8000, 3000)
+        _estado(client, admin, aprobados(date(2026, 6, 3), 99000, 1), "Cancelado")
+        token = client.post("/bi/tokens", headers=admin, json={"nombre": "finanzas"}).json()["token"]
+        h = {"Authorization": "Basic " + base64.b64encode(f"x:{token}".encode()).decode()}
+        feed = lambda tabla: client.get(f"/bi/v1/{tabla}", headers=h).json()["value"]
+        estados = {t["id"]: t["estado"] for t in feed("tickets")}
+        filas = [i for i in feed("presupuesto_items") if i["estado_presupuesto"] == "aprobado" and estados[i["ticket_id"]] != "Cancelado"]
+        for moneda, sufijo in (("ARS", ""), ("USD", "_usd")):
+            finanzas = _stats(client, admin, moneda=moneda)
+            for campo, columna in (("ingresos_por_mes", "precio"), ("costos_por_mes", "costo")):
+                meses = {}
+                for i in filas:
+                    mes = utc_to_local(datetime.fromisoformat(i["fecha_respuesta"])).strftime("%Y-%m")
+                    meses[mes] = meses.get(mes, 0) + i[columna + sufijo]
+                assert meses == finanzas[campo], (moneda, campo)
+        assert finanzas["ingresos_por_mes"] == {"2026-05": 6, "2026-06": 4}
+    finally:
+        _restaurar(db, guardadas)
+
+
+def test_la_guia_de_power_bi_usa_la_misma_definicion():
+    guia = (ROOT_DIR / "docs" / "powerbi.md").read_text(encoding="utf-8")
+    finanzas = guia.split("-- Finanzas")[1].split("Aprobación %")[0]
+    medidas = [m for m in finanzas.split("CALCULATE")[1:] if '"aprobado"' in m]
+    assert len(medidas) >= 6 and all('tickets[estado] <> "Cancelado"' in m or 'tickets[estado] = "Cancelado"' in m for m in medidas)

@@ -6,13 +6,14 @@ estadísticas financieras. Lo usa routers/budget.py. Ninguna función hace commi
 lo decide quien llama.
 """
 import re
+from datetime import date, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models
-from ..timeutils import iso_utc, utc_to_local
+from ..timeutils import iso_utc, now_local, utc_to_local
 from . import importes, stock_service
 from .cotizaciones import Conversor
 from .ticket_service import log_event
@@ -144,77 +145,98 @@ def descontar_repuestos(db: Session, ticket: models.Ticket, presupuesto: models.
 
 # ── Estadísticas financieras ──────────────────────────────────────────────────
 
-def estadisticas_financieras(db: Session, moneda: str = "ARS") -> dict:
-    """Totales y evolución mensual de los presupuestos aprobados (los campos de
-    schemas.FinancialStats). Aprobado no es cobrado: los de un ticket cancelado no suman y
-    van aparte, en `cancelados` (otros finales sí suman). En USD, cada uno se convierte con la cotización de su
-    fecha; los que no tienen cotización no suman y se cuentan en `sin_cotizacion`."""
-    # Totales por presupuesto aprobado sumados en la base (una consulta, sin cargar
-    # cada presupuesto con sus ítems). El agrupado por mes queda en Python porque
-    # el mes es el de la hora local del negocio.
-    P, I = models.Presupuesto, models.PresupuestoItem
-    filas = (db.query(models.Ticket.estado, P.fecha_actualizacion,
-                      func.coalesce(func.sum(I.cantidad * I.costo_interno), 0.0),
-                      func.coalesce(func.sum(I.cantidad * I.precio_cliente), 0.0))
-             .join(models.Ticket, P.ticket_id == models.Ticket.id)
-             .outerjoin(I, I.presupuesto_id == P.id)
-             .filter(P.estado == models.PresupuestoEstado.APROBADO)
-             .group_by(P.id, P.fecha_actualizacion, models.Ticket.estado).all())
+PERIODOS = ("mes", "mes_pasado", "todo")
 
-    total_ganancia = 0.0
-    total_costo = 0.0
-    total_ingreso = 0.0
-    ganancias_por_mes: dict = {}
-    ingresos_por_mes: dict = {}
-    costos_por_mes: dict = {}
 
-    conv = None
-    sin_cotizacion = 0
-    if moneda == "USD":
-        conv = Conversor(db)
-    contados = 0
+def _tramos(periodo: str, hoy: date) -> tuple | None:
+    """((desde, hasta), (desde, hasta) del anterior). «mes» se compara con los mismos días del mes
+    anterior, o con todo ese mes si es más corto; «mes_pasado», con el anterior entero."""
+    if periodo == "todo":
+        return None
+    uno = hoy.replace(day=1)
+    fin_ant = uno - timedelta(days=1)
+    ant = fin_ant.replace(day=1)
+    if periodo == "mes":
+        return (uno, hoy), (ant, fin_ant.replace(day=min(hoy.day, fin_ant.day)))
+    fin_trasant = ant - timedelta(days=1)
+    return (ant, fin_ant), (fin_trasant.replace(day=1), fin_trasant)
+
+
+def _sumar(filas, tramo=None) -> dict:
+    """Totales de las filas (día, costo, ingreso, cancelado) de ese tramo. Las que no tienen
+    cotización llegan con los importes en None."""
+    t = {"ingreso": 0.0, "costo": 0.0, "cantidad": 0, "sin_cotizacion": 0}
     cancelados = {"cantidad": 0, "ingreso": 0.0, "costo": 0.0}
-    for estado, fecha, c, i in filas:
-        cancelado = estado == models.TicketStatus.CANCELADO.value
-        cancelados["cantidad"] += cancelado
-        if conv is not None:
-            v = conv.valor(utc_to_local(fecha).date())
-            if not v:
-                sin_cotizacion += not cancelado
-                continue
-            c, i = c / v, i / v
-        if cancelado:
-            cancelados["ingreso"] += i
-            cancelados["costo"] += c
+    for dia, costo, ingreso, cancelado in filas:
+        if tramo and not tramo[0] <= dia <= tramo[1]:
             continue
-        contados += 1
-        g = i - c
-        total_ganancia += g
-        total_costo += c
-        total_ingreso += i
+        if costo is None and not cancelado:
+            t["sin_cotizacion"] += 1
+            continue
+        d = cancelados if cancelado else t
+        d["cantidad"] += 1
+        d["ingreso"] += ingreso or 0.0
+        d["costo"] += costo or 0.0
+    return {**t, "cancelados": cancelados}
 
-        mes_key = utc_to_local(fecha).strftime("%Y-%m")
-        ganancias_por_mes[mes_key] = ganancias_por_mes.get(mes_key, 0.0) + g
-        ingresos_por_mes[mes_key] = ingresos_por_mes.get(mes_key, 0.0) + i
-        costos_por_mes[mes_key] = costos_por_mes.get(mes_key, 0.0) + c
 
-    n = contados or 1
-    margen = (total_ganancia / total_ingreso * 100) if total_ingreso else 0.0
+def estadisticas_financieras(db: Session, moneda: str = "ARS", periodo: str = "todo", hoy: date | None = None) -> dict:
+    """Totales del período y evolución mensual de los presupuestos aprobados (los campos de
+    schemas.FinancialStats). Aprobado no es cobrado: los de un ticket cancelado no suman y
+    van aparte, en `cancelados` (otros finales sí suman). En USD, cada uno se convierte con
+    la cotización de su fecha; los que no tienen cotización no suman y se cuentan en
+    `sin_cotizacion`. Los `*_por_mes` traen siempre todos los meses."""
+    # Totales por presupuesto aprobado sumados en la base (una consulta, sin cargar
+    # cada presupuesto con sus ítems). El agrupado por día queda en Python porque
+    # el día es el de la hora local del negocio.
+    P, I = models.Presupuesto, models.PresupuestoItem
+    aprobados = (db.query(models.Ticket.estado, P.fecha_actualizacion,
+                          func.coalesce(func.sum(I.cantidad * I.costo_interno), 0.0),
+                          func.coalesce(func.sum(I.cantidad * I.precio_cliente), 0.0))
+                 .join(models.Ticket, P.ticket_id == models.Ticket.id)
+                 .outerjoin(I, I.presupuesto_id == P.id)
+                 .filter(P.estado == models.PresupuestoEstado.APROBADO)
+                 .group_by(P.id, P.fecha_actualizacion, models.Ticket.estado).all())
+    conv = Conversor(db) if moneda == "USD" else None
+    filas = []
+    for estado, fecha, costo, ingreso in aprobados:
+        dia = utc_to_local(fecha).date()
+        if conv is not None:
+            costo, ingreso = conv.a_dolares(costo, dia), conv.a_dolares(ingreso, dia)
+        filas.append((dia, costo, ingreso, estado == models.TicketStatus.CANCELADO.value))
 
+    por_mes: dict = {}
+    for dia, costo, ingreso, cancelado in filas:
+        if not cancelado and costo is not None:
+            m = por_mes.setdefault(dia.strftime("%Y-%m"), [0.0, 0.0])
+            m[0] += costo
+            m[1] += ingreso
+
+    tramos = _tramos(periodo, hoy or now_local().date())
+    actual, anterior = tramos or (None, None)
+    t = _sumar(filas, actual)
+    ganancia, n = t["ingreso"] - t["costo"], t["cantidad"] or 1
+    antes = _sumar(filas, anterior) if anterior else None
     return dict(
-        ganancia_total=round(total_ganancia, 2),
-        costo_total=round(total_costo, 2),
-        ingreso_total=round(total_ingreso, 2),
-        margen_promedio=round(margen, 2),
-        ganancia_promedio_ticket=round(total_ganancia / n, 2),
-        costo_promedio_ticket=round(total_costo / n, 2),
-        tickets_con_presupuesto=contados,
+        periodo=periodo,
+        desde=actual[0].isoformat() if actual else None,
+        hasta=actual[1].isoformat() if actual else None,
+        anterior=antes and dict(
+            desde=anterior[0].isoformat(), hasta=anterior[1].isoformat(), cantidad=antes["cantidad"],
+            ingreso=round(antes["ingreso"], 2), costo=round(antes["costo"], 2),
+            ganancia=round(antes["ingreso"] - antes["costo"], 2)),
+        ganancia_total=round(ganancia, 2),
+        costo_total=round(t["costo"], 2),
+        ingreso_total=round(t["ingreso"], 2),
+        margen_promedio=round(ganancia / t["ingreso"] * 100, 2) if t["ingreso"] else 0.0,
+        ganancia_promedio_ticket=round(ganancia / n, 2),
+        costo_promedio_ticket=round(t["costo"] / n, 2),
+        tickets_con_presupuesto=t["cantidad"],
         moneda=moneda,
-        sin_cotizacion=sin_cotizacion,
-        cancelados={"cantidad": cancelados["cantidad"], "ingreso": round(cancelados["ingreso"], 2),
-                    "costo": round(cancelados["costo"], 2)},
+        sin_cotizacion=t["sin_cotizacion"],
+        cancelados={k: round(v, 2) for k, v in t["cancelados"].items()},
         con_iva=importes.criterio(db)["precios"] == "con",
-        ganancias_por_mes={k: round(v, 2) for k, v in sorted(ganancias_por_mes.items())},
-        ingresos_por_mes={k: round(v, 2) for k, v in sorted(ingresos_por_mes.items())},
-        costos_por_mes={k: round(v, 2) for k, v in sorted(costos_por_mes.items())},
+        ganancias_por_mes={k: round(i - c, 2) for k, (c, i) in sorted(por_mes.items())},
+        ingresos_por_mes={k: round(i, 2) for k, (c, i) in sorted(por_mes.items())},
+        costos_por_mes={k: round(c, 2) for k, (c, i) in sorted(por_mes.items())},
     )

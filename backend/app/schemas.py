@@ -605,7 +605,19 @@ class FinanzasCancelados(BaseModel):
     ingreso:  float
     costo:    float
 
+class FinanzasAnterior(BaseModel):
+    desde:    str
+    hasta:    str
+    cantidad: int
+    ingreso:  float
+    costo:    float
+    ganancia: float
+
 class FinancialStats(BaseModel):
+    periodo:                 str = "todo"                      # de cuándo son los totales; los *_por_mes traen todo
+    desde:                   Optional[str] = None
+    hasta:                   Optional[str] = None
+    anterior:                Optional[FinanzasAnterior] = None # contra qué se compara; None con «todo»
     ganancia_total:          float
     costo_total:             float
     ingreso_total:           float

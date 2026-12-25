@@ -48,7 +48,7 @@ Desktop en la misma red no hace falta.
 | `pedido_items` | ítem de pedido | gasto por proveedor (`importe_recibido`), precio pedido vs. real, cumplimiento |
 | `movimientos_stock` | movimiento | consumo y reposición con el costo de ese momento |
 | `stock_diario` | repuesto por día | stock valorizado en cualquier fecha |
-| `presupuesto_items` | ítem de presupuesto | ingresos, costos y margen |
+| `presupuesto_items` | ítem de presupuesto | lo presupuestado y aprobado, su costo y su margen |
 | `mano_obra` | tramo de trabajo | minutos × tarifa de ese momento |
 | `tickets` | ticket | producto, garantía, técnico, fechas, reingresos |
 | `historial_estados` | estado por el que pasó un ticket | cuánto duró cada estado (`horas`) |
@@ -94,12 +94,27 @@ Stock valorizado USD =
 Consumo = - CALCULATE ( SUM ( movimientos_stock[importe] ),
                         movimientos_stock[tipo] = "consumo", movimientos_stock[anulado] = FALSE () )
 
--- Finanzas (presupuestos aprobados)
-Ingresos = CALCULATE ( SUM ( presupuesto_items[precio] ), presupuesto_items[estado_presupuesto] = "aprobado" )
-Costo = CALCULATE ( SUM ( presupuesto_items[costo] ), presupuesto_items[estado_presupuesto] = "aprobado" )
-Margen = [Ingresos] - [Costo]
-Margen % = DIVIDE ( [Margen], [Ingresos] )
-Ingresos USD = CALCULATE ( SUM ( presupuesto_items[precio_usd] ), presupuesto_items[estado_presupuesto] = "aprobado" )
+-- Finanzas (lo presupuestado y aprobado, sin los tickets cancelados: igual que en GEZARMA)
+Presupuestos aprobados =
+    CALCULATE ( SUM ( presupuesto_items[precio] ), presupuesto_items[estado_presupuesto] = "aprobado",
+                tickets[estado] <> "Cancelado" )
+Costo =
+    CALCULATE ( SUM ( presupuesto_items[costo] ), presupuesto_items[estado_presupuesto] = "aprobado",
+                tickets[estado] <> "Cancelado" )
+Margen = [Presupuestos aprobados] - [Costo]
+Margen % = DIVIDE ( [Margen], [Presupuestos aprobados] )
+Presupuestos aprobados USD =
+    CALCULATE ( SUM ( presupuesto_items[precio_usd] ), presupuesto_items[estado_presupuesto] = "aprobado",
+                tickets[estado] <> "Cancelado" )
+Costo USD =
+    CALCULATE ( SUM ( presupuesto_items[costo_usd] ), presupuesto_items[estado_presupuesto] = "aprobado",
+                tickets[estado] <> "Cancelado" )
+Aprobado en cancelados =
+    CALCULATE ( SUM ( presupuesto_items[precio] ), presupuesto_items[estado_presupuesto] = "aprobado",
+                tickets[estado] = "Cancelado" )
+Costo de aprobados en cancelados =
+    CALCULATE ( SUM ( presupuesto_items[costo] ), presupuesto_items[estado_presupuesto] = "aprobado",
+                tickets[estado] = "Cancelado" )
 Aprobación % =
     DIVIDE (
         CALCULATE ( DISTINCTCOUNT ( presupuesto_items[ticket_id] ), presupuesto_items[estado_presupuesto] = "aprobado" ),
@@ -131,6 +146,10 @@ Cómo leerlas:
 - **La mediana y el promedio no coinciden**, y está bien: un solo equipo olvidado dos
   meses sube el promedio y casi no mueve la mediana. Con menos de 5 casos queda vacía.
   Un equipo que pasó dos veces por un estado cuenta dos veces.
+- **Presupuestos aprobados no es plata cobrada**: es lo que el cliente aceptó. Para que dé lo
+  mismo que *Finanzas*, el mes es el de `fecha_respuesta` en la hora del taller (abajo) y no
+  suman los tickets cancelados, que tienen su medida aparte. Necesita la relación
+  `presupuesto_items[ticket_id] → tickets[id]`.
 - **Cerrados** son los finales menos Cancelado, igual que en GEZARMA. *Enviado al
   cliente* no es final.
 - Un estado propio que se borró antes de diciembre de 2026 sale como «(en blanco)».
@@ -187,6 +206,7 @@ de GEZARMA está probado; **en Power BI está sin comprobar**.
 | diciembre de 2026 | todas las `*_usd` | El dólar es el del día en la hora del taller, igual que en *Finanzas*. Antes, lo de después de las 21 tomaba el del día siguiente. Pueden moverse algunos números viejos. |
 | diciembre de 2026 | — | La guía ya no recomienda la actualización incremental en `movimientos_stock` ni en `historial_estados`: si tu informe la usa ahí, sacala. Medidas nuevas para copiar: *Horas sin tarifa*, *Siguen en ese estado* y *Mediana de horas por estado*. |
 | diciembre de 2026 | `estados` | Tabla nueva: qué estados hay y cuáles son finales. Antes había que escribirlos a mano en las medidas. |
+| diciembre de 2026 | — | El feed no cambia, las medidas de la guía sí: *Ingresos* pasa a *Presupuestos aprobados* y deja afuera los tickets cancelados, igual que *Finanzas*. En un informe ya armado hay que corregirlas a mano. |
 
 ## 7. Si algo falla
 

@@ -7,25 +7,31 @@ import { $, fmt } from './budget-comun.js';
 // Finanzas en pesos o en dólares (cotización de cada día; ver cotizaciones.js)
 const _usd = new Intl.NumberFormat(I18N.locale, { style: 'currency', currency: 'USD' });
 let _finMoneda = (() => { try { return localStorage.getItem('gezarma-fin-moneda') === 'USD' ? 'USD' : 'ARS'; } catch { return 'ARS'; } })();
+let _finPeriodo = 'mes';      // siempre abre en «este mes»: con inflación, el total histórico no dice cómo viene
 const fmtF = n => _finMoneda === 'USD' ? _usd.format(+n || 0) : fmt(n);
 
 /* ═══════════════════════════════════════════════════════════════════════════
    ADMIN — Financial Stats
    ═══════════════════════════════════════════════════════════════════════════ */
 
-function conectarMoneda() {
-    document.querySelectorAll('[data-fin-moneda]').forEach(b => {
-        const activo = b.dataset.finMoneda === _finMoneda;
+/** Un grupo de botones donde hay uno elegido (moneda, período). */
+function conectarGrupo(dato, elegido, alElegir) {
+    document.querySelectorAll(`[data-${dato}]`).forEach(b => {
+        const valor = b.getAttribute(`data-${dato}`), activo = valor === elegido;
         b.classList.toggle('bg-white', activo); b.classList.toggle('shadow', activo);
         b.classList.toggle('text-gray-800', activo); b.classList.toggle('text-gray-500', !activo);
         b.setAttribute('aria-pressed', activo ? 'true' : 'false');
         if (b.dataset.conectado) return;
         b.dataset.conectado = '1';
-        b.addEventListener('click', () => {
-            _finMoneda = b.dataset.finMoneda;
-            try { localStorage.setItem('gezarma-fin-moneda', _finMoneda); } catch { /* */ }
-            initFinancialStats();
-        });
+        b.addEventListener('click', () => { alElegir(valor); initFinancialStats(); });
+    });
+}
+
+function conectarBotones() {
+    conectarGrupo('fin-periodo', _finPeriodo, v => { _finPeriodo = v; });
+    conectarGrupo('fin-moneda', _finMoneda, v => {
+        _finMoneda = v;
+        try { localStorage.setItem('gezarma-fin-moneda', v); } catch { /* */ }
     });
     const btn = $('fin-cotizaciones-btn');
     if (btn && !btn.dataset.conectado) {
@@ -50,6 +56,20 @@ async function mostrarCotizacion(s) {
     el.classList.toggle('text-amber-700', !!s.sin_cotizacion || !(r && r.ultima_fecha));
 }
 
+let _ultimoPedido = null;
+const dia = iso => new Date(iso + 'T12:00').toLocaleDateString(I18N.locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+/** De cuándo son las tarjetas, y contra qué se comparan. */
+function titular(s) {
+    const a = s.anterior;
+    $("fin-titulo").textContent = !a ? I18N.t('Todo, desde el primer presupuesto aprobado')
+        : I18N.t(s.periodo === 'mes' ? 'Este mes: {0} al {1}' : 'Mes pasado: {0} al {1}', dia(s.desde), dia(s.hasta));
+    ["ingreso", "ganancia", "costo"].forEach(k => {
+        const el = $(`fin-${k}-antes`);
+        el.textContent = a ? I18N.t('{0} del {1} al {2}', fmtF(a[k]), dia(a.desde), dia(a.hasta)) : '';
+    });
+}
+
 /** Aprobado no es cobrado, si va con IVA, y qué quedó afuera por cancelado. */
 function aclarar(s) {
     const c = s.cancelados, partes = [I18N.t('Aprobado no es cobrado.'),
@@ -65,14 +85,18 @@ export async function initFinancialStats() {
     ids.forEach(id => { const el = $(id); if (el) el.textContent = "Cargando..."; });
 
     try {
-        conectarMoneda();
-        const s = await api.request(`budget/stats/financiero?moneda=${_finMoneda}`);
+        conectarBotones();
+        const pedido = `budget/stats/financiero?moneda=${_finMoneda}&periodo=${_finPeriodo}`;
+        _ultimoPedido = pedido;
+        const s = await api.request(pedido);
+        if (pedido !== _ultimoPedido) return;      // se eligió otra cosa mientras cargaba
+        titular(s);
         mostrarCotizacion(s);
         aclarar(s);
         $("fin-ingreso-total").textContent  = fmtF(s.ingreso_total);
         $("fin-ganancia-total").textContent = fmtF(s.ganancia_total);
         $("fin-costo-total").textContent    = fmtF(s.costo_total);
-        $("fin-margen").textContent         = `${numero(s.margen_promedio, 1)}%`;
+        $("fin-margen").textContent         = s.ingreso_total ? `${numero(s.margen_promedio, 1)}%` : I18N.t('Sin datos');
         $("fin-ganancia-prom").textContent  = fmtF(s.ganancia_promedio_ticket);
         $("fin-costo-prom").textContent     = fmtF(s.costo_promedio_ticket);
         $("fin-tickets-count").textContent  = I18N.t(s.tickets_con_presupuesto === 1 ? '1 presupuesto aprobado' : '{0} presupuestos aprobados', s.tickets_con_presupuesto);
@@ -91,15 +115,14 @@ export async function initFinancialStats() {
 function renderMonthlyChart(s) {
     const container = $("fin-chart");
     if (!container) return;
-    const meses = Object.keys(s.ganancias_por_mes);
+    const meses = Object.keys(s.ganancias_por_mes).slice(-12);     // los últimos 12; la tabla los trae todos
     if (!meses.length) {
         container.innerHTML = '<p class="text-gray-400 text-sm text-center py-8">Sin datos aún</p>';
         return;
     }
 
     const maxVal = Math.max(
-        ...Object.values(s.ingresos_por_mes),
-        ...Object.values(s.ganancias_por_mes), 1
+        ...meses.map(m => s.ingresos_por_mes[m]), ...meses.map(m => s.ganancias_por_mes[m]), 1
     );
 
     container.innerHTML = `
@@ -119,7 +142,7 @@ function renderMonthlyChart(s) {
                             <div class="w-4 bg-emerald-400 rounded-t" style="height:${hG}px" title="Ganancia: ${fmtF(ganancia)}"></div>
                             <div class="w-4 bg-rose-300 rounded-t" style="height:${hC}px" title="Costo: ${fmtF(costo)}"></div>
                         </div>
-                        <span class="text-[10px] text-gray-400 rotate-45 origin-left whitespace-nowrap">${label}</span>
+                        <span class="text-[10px] text-gray-500 whitespace-nowrap">${label}</span>
                     </div>`;
             }).join("")}
         </div>
@@ -128,12 +151,14 @@ function renderMonthlyChart(s) {
             <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-400 inline-block"></span>Ganancia</span>
             <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-rose-300 inline-block"></span>Costo</span>
         </div>`;
+    const barras = container.firstElementChild;
+    barras.scrollLeft = barras.scrollWidth;        // en el celular, que se vea el mes actual
 }
 
 function renderMonthlyTable(s) {
     const tbody = $("fin-monthly-table");
     if (!tbody) return;
-    const meses = Object.keys(s.ganancias_por_mes);
+    const meses = Object.keys(s.ganancias_por_mes).reverse();      // del más nuevo al más viejo
     if (!meses.length) {
         tbody.innerHTML = '<tr><td colspan="5" class="text-center text-gray-400 py-4 text-sm">Sin datos</td></tr>';
         return;

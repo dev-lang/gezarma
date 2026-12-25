@@ -7,7 +7,7 @@ budget.py — Presupuesto management for tickets.
 """
 from fastapi import Query, APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Literal
 
 from .. import database, models, schemas, auth
 from ..services.ticket_service import log_event, notify_ticket_actors
@@ -462,9 +462,10 @@ def delete_plantilla(
 @router.get("/stats/financiero", response_model=schemas.FinancialStats)
 def get_financial_stats(
     moneda: str = Query("ARS", pattern="^(ARS|USD)$"),
+    periodo: Literal["mes", "mes_pasado", "todo"] = "todo",
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(
         auth.check_role([models.UserRole.ADMINISTRADOR])
     ),
 ):
-    return schemas.FinancialStats(**presupuestos.estadisticas_financieras(db, moneda))
+    return schemas.FinancialStats(**presupuestos.estadisticas_financieras(db, moneda, periodo))
