@@ -13,7 +13,7 @@ html.dark { color-scheme: dark; }
 /* Etiquetas con el color que eligió el taller: el texto se aclara para que se lea sobre fondo oscuro */
 .dark .color-propio { color: color-mix(in srgb, var(--c) 55%, #fff) !important; }
 
-/* ── 229 clases de color usadas en el frontend ── */
+/* ── 230 clases de color usadas en el frontend ── */
 .dark .aria-\[current\=page\]\:ring-blue-300[aria-current=page] { --tw-ring-color: #1d4ed8 !important; }
 .dark .bg-amber-100 { background-color: #78350f66 !important; }
 .dark .bg-amber-50 { background-color: #2d1f07 !important; }
@@ -138,6 +138,7 @@ html.dark { color-scheme: dark; }
 .dark .hover\:bg-blue-50\/40:hover { background-color: #1e3a5f !important; }
 .dark .hover\:bg-cyan-100:hover { background-color: #164e63 !important; }
 .dark .hover\:bg-emerald-100:hover { background-color: #064e3b !important; }
+.dark .hover\:bg-emerald-50:hover { background-color: #0f2a22 !important; }
 .dark .hover\:bg-fuchsia-50:hover { background-color: #2c1840 !important; }
 .dark .hover\:bg-gray-100:hover { background-color: #334155 !important; }
 .dark .hover\:bg-gray-200:hover { background-color: #334155 !important; }

@@ -79,6 +79,26 @@ TRANSITIONS = {
     models.PresupuestoEstado.RECHAZADO: [models.PresupuestoEstado.BORRADOR],
 }
 
+CANCELADO = "El ticket está cancelado: hay que reabrirlo antes de enviar o responder el presupuesto"
+SIN_ITEMS = "El presupuesto no tiene ítems: agregá al menos uno antes de enviarlo"
+
+
+def _avisar(db: Session, ticket: models.Ticket, user: models.Usuario, nuevo: str) -> None:
+    estado_labels = {
+        "enviado":   "enviado al cliente para aprobación",
+        "aprobado":  "aprobado ✓",
+        "rechazado": "rechazado",
+        "borrador":  "devuelto a borrador",
+    }
+    notify_ticket_actors(
+        db, ticket,
+        tipo=models.TipoNotificacion.PRESUPUESTO,
+        titulo=f"Presupuesto {estado_labels.get(nuevo, nuevo)}: {ticket.numero_rma}",
+        mensaje=f"{user.nombre} cambió el presupuesto a «{nuevo}»",
+        origen_usuario_id=user.id,
+    )
+
+
 # ── Ticket Presupuesto CRUD ───────────────────────────────────────────────────
 
 @router.get("/tickets/{ticket_id}/presupuesto", response_model=schemas.PresupuestoOut)
@@ -243,7 +263,7 @@ def update_estado_presupuesto(
         raise HTTPException(409, "El presupuesto cambió: revisalo de nuevo")
 
     if ticket.estado == models.TicketStatus.CANCELADO.value:
-        raise HTTPException(400, "El ticket está cancelado: hay que reabrirlo antes de enviar o responder el presupuesto")
+        raise HTTPException(400, CANCELADO)
     if es_cliente and estados.es_final(db, ticket.estado):   # el taller sí: anota tarde algo ya aceptado
         raise HTTPException(400, "El ticket ya está cerrado: comunicate con el taller.")
 
@@ -259,7 +279,7 @@ def update_estado_presupuesto(
         raise HTTPException(403, "El cliente solo puede aprobar o rechazar el presupuesto")
 
     if nuevo == models.PresupuestoEstado.ENVIADO and not presupuesto.items:
-        raise HTTPException(400, "El presupuesto no tiene ítems: agregá al menos uno antes de enviarlo")
+        raise HTTPException(400, SIN_ITEMS)
 
     presupuestos.guardar_version(db, presupuesto, current_user.id)
     presupuesto.version += 1
@@ -275,19 +295,53 @@ def update_estado_presupuesto(
         presupuestos.descontar_repuestos(db, ticket, presupuesto, current_user.id)
     if nuevo == models.PresupuestoEstado.ENVIADO:
         email.cliente_presupuesto(db, ticket)   # se envía después del commit
-    estado_labels = {
-        "enviado":   "enviado al cliente para aprobación",
-        "aprobado":  "aprobado ✓",
-        "rechazado": "rechazado",
-        "borrador":  "devuelto a borrador",
-    }
-    notify_ticket_actors(
-        db, ticket,
-        tipo=models.TipoNotificacion.PRESUPUESTO,
-        titulo=f"Presupuesto {estado_labels.get(nuevo, nuevo)}: {ticket.numero_rma}",
-        mensaje=f"{current_user.nombre} cambió el presupuesto a «{nuevo}»",
-        origen_usuario_id=current_user.id,
-    )
+    _avisar(db, ticket, current_user, nuevo)
+    db.commit()
+    db.refresh(presupuesto)
+    return _presupuesto_out(db, presupuesto, current_user)
+
+
+@router.post("/tickets/{ticket_id}/presupuesto/mostrador", response_model=schemas.PresupuestoOut)
+def aceptado_en_el_mostrador(
+    ticket_id: int,
+    body: schemas.PresupuestoMostrador,
+    db: Session = Depends(database.get_db),
+    current_user: models.Usuario = Depends(
+        auth.check_role([models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO])
+    ),
+):
+    """El cliente lo vio y aceptó en persona: el borrador queda enviado y aprobado en un solo paso,
+    con los controles de enviar pero sin mandarle el mail para que apruebe lo que ya aprobó."""
+    ticket = db.query(models.Ticket).filter_by(id=ticket_id).first()
+    if not ticket:
+        raise HTTPException(404, "Ticket no encontrado")
+    database.bloquear(db, ticket)
+    presupuesto = ticket.presupuesto
+    if not presupuesto:
+        raise HTTPException(404, "No hay presupuesto para este ticket")
+    vista = presupuesto.version
+    if body.version != vista:
+        raise HTTPException(409, "El presupuesto cambió: revisalo de nuevo")
+    if ticket.estado == models.TicketStatus.CANCELADO.value:
+        raise HTTPException(400, CANCELADO)
+    borrador, aprobado = models.PresupuestoEstado.BORRADOR, models.PresupuestoEstado.APROBADO
+    if presupuesto.estado != borrador:
+        raise HTTPException(400, f"Transición no permitida: {presupuesto.estado} → {aprobado.value}")
+    if not presupuesto.items:
+        raise HTTPException(400, SIN_ITEMS)
+
+    # La versión que aceptó se guarda como «enviado», con la fecha y el IVA de hoy
+    presupuesto.estado = models.PresupuestoEstado.ENVIADO
+    importes.al_enviar(db, presupuesto)
+    presupuestos.guardar_version(db, presupuesto, current_user.id)
+    presupuesto.version += 1
+    presupuesto.estado = aprobado
+    presupuesto.actualizado_por = current_user.id
+    presupuesto.fecha_actualizacion = utcnow()
+    presupuestos.anotar_estado(db, presupuesto, current_user.id, borrador, aprobado, vista,
+                               del_taller=True, canal="en_persona", nota=body.nota)
+    presupuestos.descontar_repuestos(db, ticket, presupuesto, current_user.id)
+    _avisar(db, ticket, current_user, aprobado.value)
     db.commit()
     db.refresh(presupuesto)
     return _presupuesto_out(db, presupuesto, current_user)

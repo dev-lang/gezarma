@@ -284,6 +284,9 @@ const api = {
     updateEstadoPresupuesto(ticketId, estado, version, respuesta = {}) {
         return this.request(`budget/tickets/${ticketId}/presupuesto/estado`, { method: "PATCH", body: JSON.stringify({ estado, version, ...respuesta }) });
     },
+    aceptadoEnMostrador(ticketId, version, nota) {
+        return this.request(`budget/tickets/${ticketId}/presupuesto/mostrador`, { method: "POST", body: JSON.stringify({ version, nota }) });
+    },
     getVersionesPresupuesto(ticketId) { return this.request(`budget/tickets/${ticketId}/presupuesto/versiones`); },
 
     // ── Budget Templates ──────────────────────────────────────────────────────

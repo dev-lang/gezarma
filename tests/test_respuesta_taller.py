@@ -88,3 +88,71 @@ def test_la_fecha_es_la_de_la_respuesta(client, admin, enviado):
     # Corregirlo lo devuelve a borrador: ya no hay respuesta que mostrar
     client.patch(enviado.url, headers=admin, json={"notas": "nuevo precio"})
     assert enviado.publico()["presupuesto_respuesta"] is None
+
+
+# ── «Aceptó en el mostrador»: de borrador a aprobado en un solo paso ─────────
+
+@pytest.fixture
+def borrador(client, admin, make_user, make_ticket, make_part):
+    cli, u = make_user()
+    t, rep = make_ticket(cli, serie="MOST-1"), make_part(stock=5)
+    base = f"/budget/tickets/{t['id']}/presupuesto"
+    r = client.post(base, headers=admin, json={"items": [
+        {"descripcion": "Fuente", "cantidad": 2, "precio_cliente": 1000, "repuesto_id": rep["id"]}]})
+    assert r.status_code == 200, r.text
+
+    class P:
+        ticket, url, headers, usuario, repuesto, version = t, base, cli, u, rep["id"], r.json()["version"]
+
+        def mostrador(self, h, **extra):
+            return client.post(base + "/mostrador", headers=h, json={"version": self.version, **extra})
+
+        def historial(self, h):
+            return client.get(f"/tickets/{t['id']}/history", headers=h).json()
+    return P()
+
+
+def test_acepto_en_el_mostrador(client, admin, borrador, monkeypatch):
+    from backend.app.services import email
+    monkeypatch.setattr(email, "cliente_presupuesto", lambda *a: pytest.fail("no se le manda para aprobar algo que ya aprobó"))
+    r = borrador.mostrador(admin, nota="Lo firmó el hermano")
+    assert r.status_code == 200, r.text
+    p = r.json()
+    assert p["estado"] == "aprobado" and p["version"] == borrador.version + 1
+    h = borrador.historial(admin)
+    evs = [e for e in h if e["tipo_evento"] == "presupuesto_estado"]
+    assert len(evs) == 1 and (evs[0]["valor_anterior"], evs[0]["valor_nuevo"]) == ("borrador", "aprobado")
+    assert evs[0]["detalle"].startswith("Presupuesto aprobado en persona · ") and evs[0]["detalle"].endswith("$ 2.000,00")
+    assert "hermano" in str(h) and "hermano" not in str(borrador.historial(borrador.headers))
+    # Queda la versión «enviado» de hoy: el seguimiento tiene de dónde sacar la fecha
+    assert [v["estado"] for v in p["versiones"]] == ["enviado"]
+    d = client.get("/public/seguimiento", params={"rma": borrador.ticket["numero_rma"], "serie": "MOST-1"}).json()
+    assert d["presupuesto_respuesta"]["estado"] == "aprobado" and d["presupuesto_respuesta"]["fecha"]
+    papel = client.get(f"/tickets/{borrador.ticket['id']}/documentos/presupuesto?formato=html", headers=admin).text
+    assert f"enviado el {now_local():%d/%m/%Y}" in papel
+    # Un solo aviso al cliente, el de aprobado, y el stock descontado
+    avisos = [n["titulo"] for n in client.get("/notifications/", headers=borrador.headers).json() if "Presupuesto" in n["titulo"]]
+    assert len(avisos) == 1 and "aprobado" in avisos[0]
+    assert next(x for x in client.get("/parts/", headers=admin).json() if x["id"] == borrador.repuesto)["stock"] == 3
+    assert borrador.mostrador(admin, version=p["version"]).status_code == 400      # ya está aprobado
+
+
+def test_el_mostrador_tiene_los_mismos_controles_que_enviar(client, admin, borrador):
+    assert borrador.mostrador(borrador.headers).status_code == 403
+    assert borrador.mostrador(admin, version=borrador.version + 5).status_code == 409
+    assert client.post(borrador.url + "/mostrador", headers=admin, json={}).status_code == 422
+    r = client.patch(borrador.url, headers=admin, json={"items": []}).json()
+    assert "no tiene ítems" in borrador.mostrador(admin, version=r["version"]).json()["detail"]
+    client.put(f"/tickets/{borrador.ticket['id']}/status", headers=admin, json={"estado": "Cancelado"})
+    assert "cancelado" in borrador.mostrador(admin, version=r["version"]).json()["detail"]
+    # No se abre la transición: por la ruta de siempre, un borrador no se aprueba
+    assert client.patch(borrador.url + "/estado", headers=admin, json={"estado": "aprobado"}).status_code == 400
+
+
+def test_acepto_en_el_mostrador_guarda_el_iva(client, admin, borrador):
+    client.put("/config/ajustes", headers=admin, json={"precios_con_iva": "sin", "sumar_iva": True})
+    try:
+        assert borrador.mostrador(admin).json()["total_final"] == 2420
+    finally:
+        client.put("/config/ajustes", headers=admin, json={"precios_con_iva": "con", "sumar_iva": False})
+    assert client.get(borrador.url, headers=admin).json()["total_final"] == 2420

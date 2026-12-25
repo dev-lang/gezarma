@@ -537,6 +537,10 @@ class PresupuestoEstadoUpdate(BaseModel):
     canal: Optional[Literal["telefono", "whatsapp", "en_persona", "mail"]] = None
     nota: Optional[str] = Field(None, max_length=500)
 
+class PresupuestoMostrador(BaseModel):
+    version: int                    # la que mostraba la pantalla
+    nota: Optional[str] = Field(None, max_length=500)
+
 class PresupuestoVersionOut(BaseModel):
     id:             int
     version:        int

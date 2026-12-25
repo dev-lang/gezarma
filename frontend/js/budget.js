@@ -131,6 +131,8 @@ function renderPresupuestoCard(budget, userRole) {
         !isTechAdmin || budget.estado === "aprobado");
     $("send-presupuesto-btn").classList.toggle("hidden",
         !isTechAdmin || budget.estado !== "borrador");
+    $("mostrador-presupuesto-btn").classList.toggle("hidden",
+        !isTechAdmin || budget.estado !== "borrador");
     $("client-presupuesto-actions").classList.toggle("hidden",
         !(isClient || isTechAdmin) || budget.estado !== "enviado");
     $("view-versions-btn").classList.toggle("hidden",
@@ -139,12 +141,12 @@ function renderPresupuestoCard(budget, userRole) {
 
 /** Confirma la respuesta del cliente. Si la carga el taller, pregunta cómo contestó (sin nada elegido de
     antemano: nadie lo miraría). Devuelve null si cancela, o lo que va con el cambio de estado. */
-async function confirmarRespuesta(titulo, texto, boton, peligro) {
+async function confirmarRespuesta(titulo, texto, boton, peligro, enPersona = false) {
     if (!_esTaller) return await confirmDialog(titulo, texto, boton, { peligro }) ? {} : null;
     const extra = document.createElement("div");
     extra.className = "text-left text-sm mb-6 space-y-3";
     extra.innerHTML = `
-        <fieldset>
+        <fieldset ${enPersona ? "hidden" : ""}>
             <legend class="font-semibold text-gray-700 mb-2">${escHtml(I18N.t("¿Cómo respondió?"))}</legend>
             <div class="grid grid-cols-2 gap-2">${[["telefono", "Teléfono"], ["whatsapp", "WhatsApp"], ["en_persona", "En persona"], ["mail", "Mail"]].map(([v, t]) => `
                 <label class="flex items-center gap-2 border rounded-lg px-3 py-2 cursor-pointer text-gray-700">
@@ -154,7 +156,7 @@ async function confirmarRespuesta(titulo, texto, boton, peligro) {
             <input type="text" data-nota maxlength="500" class="mt-1 w-full px-3 py-2 border rounded-lg text-sm font-normal"></label>
         <p class="text-xs text-gray-500">${escHtml(I18N.t("La nota es interna: el cliente no la ve."))}</p>`;
     const canal = () => extra.querySelector("[name=presupuesto-canal]:checked")?.value;
-    if (!await confirmDialog(titulo, texto, boton, { peligro, extra, listo: () => !!canal() })) return null;
+    if (!await confirmDialog(titulo, texto, boton, { peligro, extra, listo: () => enPersona || !!canal() })) return null;
     return { canal: canal(), nota: extra.querySelector("[data-nota]").value.trim() || null };
 }
 
@@ -165,10 +167,11 @@ function pintarIva(id, { alicuota, iva, final }) {
     el.textContent = hay ? I18N.t("Neto {0} + IVA ({1} %) {2} = TOTAL FINAL {3}", fmt(final - iva), alicuota, fmt(iva), fmt(final)) : "";
 }
 
-/** Cambia el estado de la versión que se está viendo. Si ya no es la vigente, la recarga y avisa (devuelve false). */
+/** Cambia el estado de la versión que se está viendo («mostrador»: del borrador a aprobado de una vez). Si ya no es la vigente, la recarga y avisa (devuelve false). */
 async function cambiarEstado(estado, userRole, { ticket_id: id, version } = _currentBudget, respuesta = {}) {
     try {
-        const nuevo = await api.updateEstadoPresupuesto(id, estado, version, respuesta);
+        const nuevo = estado === "mostrador" ? await api.aceptadoEnMostrador(id, version, respuesta.nota)
+            : await api.updateEstadoPresupuesto(id, estado, version, respuesta);
         if (id === _currentTicketId) _currentBudget = nuevo;   // si se abrió otro ticket, su tarjeta no se toca
         return true;
     } catch (e) {
@@ -193,12 +196,8 @@ function bindCardEvents(userRole) {
     $("send-presupuesto-btn").onclick = async () => {
         const visto = _currentBudget;
         if (!visto.items.length) { showToast("El presupuesto no tiene ítems: agregá al menos uno antes de enviarlo", "warn"); return; }
-        const avisos = avisosAntesDeEnviar(visto);
-        const texto = I18N.t("El cliente va a ver un total de {0} y podrá aprobarlo o rechazarlo.", fmt(visto.total_final))
-            + (visto.va_sin_iva ? "\n" + I18N.t("Este total va sin IVA y el papel no lo aclara.") : "");
-        if (!await confirmDialog("¿Enviar el presupuesto al cliente?",
-            avisos.length ? texto + "\n\n" + I18N.t("Revisá estos ítems:") + avisos.join("") : texto,
-            avisos.length ? "Enviar igual" : "Enviar", { peligro: false })) return;
+        const { texto, avisos } = textoAntesDeEnviar(visto, I18N.t("El cliente va a ver un total de {0} y podrá aprobarlo o rechazarlo.", fmt(visto.total_final)));
+        if (!await confirmDialog("¿Enviar el presupuesto al cliente?", texto, avisos ? "Enviar igual" : "Enviar", { peligro: false })) return;
         try {
             if (!await cambiarEstado("enviado", userRole, visto)) return;
             if (visto.ticket_id === _currentTicketId) renderPresupuestoCard(_currentBudget, userRole);
@@ -206,18 +205,29 @@ function bindCardEvents(userRole) {
         } catch (e) { showToast(e.message || "Error", "error"); }
     };
 
-    /* Approve */
-    $("approve-presupuesto-btn").onclick = async () => {
+    /* Aceptó en el mostrador: los mismos avisos que al enviar, sin mandarle nada para aprobar */
+    $("mostrador-presupuesto-btn").onclick = async () => {
         const visto = _currentBudget;
-        const respuesta = await confirmarRespuesta("¿Aprobar el presupuesto?", I18N.t("Vas a aprobar {0}.", fmt(visto.total_final)), "Aprobar", false);
-        if (!respuesta) return;
+        if (!visto.items.length) { showToast("El presupuesto no tiene ítems: agregá al menos uno antes de enviarlo", "warn"); return; }
+        const { texto, avisos } = textoAntesDeEnviar(visto, I18N.t("Vas a aprobar {0}.", fmt(visto.total_final)));
+        const respuesta = await confirmarRespuesta("¿El cliente aceptó en el mostrador?", texto, avisos ? "Aprobar igual" : "Aprobar", false, true);
+        if (respuesta) await aprobar(visto, "mostrador", respuesta);
+    };
+
+    /* Approve */
+    const aprobar = async (visto, como, respuesta) => {
         try {
-            if (!await cambiarEstado("aprobado", userRole, visto, respuesta)) return;
+            if (!await cambiarEstado(como, userRole, visto, respuesta)) return;
             if (visto.ticket_id === _currentTicketId) renderPresupuestoCard(_currentBudget, userRole);
             showToast("Presupuesto aprobado.", "success");
             // Al aprobar se descuenta stock: el select de repuestos del detalle quedó viejo
             if (_esTaller && typeof ui !== "undefined") { ui.olvidarListas?.("repuestos"); ui.loadPartsSelect?.(); }
         } catch (e) { showToast(e.message || "Error", "error"); }
+    };
+    $("approve-presupuesto-btn").onclick = async () => {
+        const visto = _currentBudget;
+        const respuesta = await confirmarRespuesta("¿Aprobar el presupuesto?", I18N.t("Vas a aprobar {0}.", fmt(visto.total_final)), "Aprobar", false);
+        if (respuesta) await aprobar(visto, "aprobado", respuesta);
     };
 
     /* Reject */
@@ -570,6 +580,14 @@ function avisosAntesDeEnviar(budget) {
         }
         return motivos.length ? [`\n• ${i.descripcion}: ${motivos.join("; ")}`] : [];
     });
+}
+
+/** El cuerpo de la confirmación, al enviar y en el mostrador: el importe, si va sin IVA y los ítems a revisar. */
+function textoAntesDeEnviar(budget, importe) {
+    const avisos = avisosAntesDeEnviar(budget);
+    return { avisos: avisos.length, texto: importe
+        + (budget.va_sin_iva ? "\n" + I18N.t("Este total va sin IVA y el papel no lo aclara.") : "")
+        + (avisos.length ? "\n\n" + I18N.t("Revisá estos ítems:") + avisos.join("") : "") };
 }
 
 async function saveBudget(userRole) {
