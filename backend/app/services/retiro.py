@@ -3,8 +3,9 @@ retiro.py — Equipos listos para retirar.
 
 - Al pasar al estado configurado (Ajustes → Retiro, por defecto «Reparado») se
   registra desde cuándo está listo y se avisa al cliente con el plazo de guarda.
-- La tarea periódica (la misma de los SLA) manda recordatorios cada N días
-  mientras siga sin retirar y, al vencer el plazo, avisa una vez al taller.
+- La tarea periódica (la misma de los SLA) manda recordatorios cada N días, hasta un máximo, y uno
+  final una semana antes de vencer; si al cliente no se le puede escribir, le avisa al taller que lo
+  llame. Al vencer el plazo, avisa una vez al taller.
 - Quien ya firmó la entrega no recibe más recordatorios, aunque falte cerrar el ticket.
 - Deja de estar "para retirar" cuando cambia de estado (entregado, enviado…).
 """
@@ -14,7 +15,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 
 from .. import ajustes, models
-from ..timeutils import utcnow
+from ..timeutils import utc_to_local, utcnow
 from . import avisos
 
 
@@ -80,16 +81,56 @@ def info(db: Session, t: models.Ticket, ahora: datetime = None) -> dict:
             "recordatorios": t.retiro_recordatorios}
 
 
-def revisar(db: Session, ahora: datetime = None) -> int:
-    """Recordatorios al cliente y aviso de plazo vencido. Devuelve cuántos avisos mandó."""
-    ahora = ahora or utcnow()
-    cada = ajustes.get(db, "retiro_recordatorio_dias")
+def _recordar(db: Session, t: models.Ticket, ahora: datetime, ultimo: bool = False) -> None:
     from . import email
-    n = 0
+    if t.cliente:
+        dias, m = (ahora - t.fecha_listo).days, mensaje(db, t)
+        if ultimo:
+            texto = f"Último recordatorio: podés retirar tu {t.producto} hasta el {_dia(vence(db, t), '%d/%m/%Y')}."
+            if m["sin_reparar"]:
+                texto += " No se hizo la reparación."
+        elif m["sin_reparar"]:
+            texto = f"Tu {t.producto} te espera desde hace {dias} días. {m['texto']}"
+        else:
+            texto = f"Tu {t.producto} está listo para retirar desde hace {dias} días."
+        avisos.notificar(db, [t.cliente], models.TipoNotificacion.CAMBIO_ESTADO, f"Tu equipo te espera: {t.numero_rma}",
+                         texto, ticket_id=t.id)
+    email.cliente_retiro(db, t, recordatorio=True, ultimo=ultimo)
+    t.retiro_ultimo_aviso = ahora
+    t.retiro_recordatorios += 1
+
+
+def _llamalo(db: Session, equipos: list) -> None:
+    """Al cliente no se le puede escribir y se le vence el plazo: un aviso al taller por todos sus equipos."""
+    t, dia = equipos[0], _dia(vence(db, equipos[0]), "%d/%m")
+    cuales = " · ".join(f"{x.producto} ({x.numero_rma})" for x in equipos)
+    telefono = f" Teléfono: {t.cliente.telefono}." if t.cliente.telefono else ""
+    avisos.notificar(db, avisos.admins(db), models.TipoNotificacion.CAMBIO_ESTADO,
+                     f"Llamalo antes del {dia}: {t.cliente.nombre}",
+                     f"No le llega el mail y se le vence el plazo para retirar: {cuales}.{telefono}", ticket_id=t.id)
+
+
+def _dia(fecha: datetime, formato: str) -> str:
+    return utc_to_local(fecha).strftime(formato)
+
+
+ULTIMOS = timedelta(days=7)        # en la última semana del plazo sale solo el recordatorio final
+
+
+def revisar(db: Session, ahora: datetime = None) -> int:
+    """Recordatorios al cliente y aviso de plazo vencido. Devuelve cuántos avisos mandó.
+
+    Los comunes tienen tope por cantidad y por fecha: a quien no se le puede mandar el mail la cuenta
+    no le sube. En la última semana sale solo el final, si no hubo otro en esos días; o el «llamalo»
+    al taller, que no depende de que los recordatorios estén prendidos."""
+    ahora = ahora or utcnow()
+    cada, maximo = timedelta(days=ajustes.get(db, "retiro_recordatorio_dias")), ajustes.get(db, "retiro_recordatorio_max")
+    from . import email
+    n, llamar = 0, {}
     for t in pendientes(db):
         if firmado(t):       # ya se lo llevó: ni «tu equipo te espera» ni «sin retirar»
             continue
-        v = vence(db, t)
+        v, anterior = vence(db, t), t.retiro_ultimo_aviso or t.fecha_listo
         if ahora >= v:
             if not t.retiro_vencido_avisado:
                 avisos.notificar(db, avisos.admins(db), models.TipoNotificacion.CAMBIO_ESTADO,
@@ -99,18 +140,21 @@ def revisar(db: Session, ahora: datetime = None) -> int:
                                  ticket_id=t.id)
                 t.retiro_vencido_avisado = True
                 n += 1
-            continue
-        if cada and t.retiro_ultimo_aviso and ahora - t.retiro_ultimo_aviso >= timedelta(days=cada):
-            if t.cliente:
-                dias, m = (ahora - t.fecha_listo).days, mensaje(db, t)
-                avisos.notificar(db, [t.cliente], models.TipoNotificacion.CAMBIO_ESTADO,
-                                 f"Tu equipo te espera: {t.numero_rma}",
-                                 f"Tu {t.producto} te espera desde hace {dias} días. {m['texto']}" if m["sin_reparar"]
-                                 else f"Tu {t.producto} está listo para retirar desde hace {dias} días.",
-                                 ticket_id=t.id)
-            email.cliente_retiro(db, t, recordatorio=True)
-            t.retiro_ultimo_aviso = ahora
-            t.retiro_recordatorios += 1
+        elif ahora >= v - ULTIMOS:
+            if anterior >= v - ULTIMOS or ahora - anterior < timedelta(days=1):
+                continue
+            if t.cliente and t.cliente.rol == models.UserRole.CLIENTE and not email.le_llega(db, t.cliente, "email_cliente_retiro"):
+                llamar.setdefault(t.usuario_id, []).append(t)
+                t.retiro_ultimo_aviso = ahora
+            elif cada:
+                _recordar(db, t, ahora, ultimo=True)
+                n += 1
+        elif (cada and ahora - anterior >= cada and t.retiro_recordatorios < maximo
+              and ahora < t.fecha_listo + (maximo + 1) * cada):
+            _recordar(db, t, ahora)
             n += 1
+    for equipos in llamar.values():
+        _llamalo(db, equipos)
+        n += 1
     db.commit()
     return n

@@ -1,11 +1,12 @@
 """Equipos listos para retirar: aviso al cliente, recordatorios y plazo de guarda."""
+import uuid
 from datetime import timedelta
 
 import pytest
 
 from backend.app import database, models
 from backend.app.services import email, retiro
-from backend.app.timeutils import utcnow
+from backend.app.timeutils import utc_to_local, utcnow
 from test_email import cliente, smtp  # noqa: F401  (fixtures)
 
 
@@ -155,3 +156,115 @@ def test_quien_firmo_la_entrega_no_recibe_mas_recordatorios(client, admin, smtp,
     assert fila()["firmado"] is False
     _revisar()
     assert len(smtp.para(mail)) == antes + 1
+
+
+# ── Tope de recordatorios y «llamalo antes de que venza» ─────────────────────
+def _correr(tid, dias, cada_horas=6):
+    """Pasa el tiempo desde que quedó listo: una revisión cada tantas horas, como la tarea periódica."""
+    with database.SessionLocal() as db:
+        inicio = db.get(models.Ticket, tid).fecha_listo
+    for h in range(cada_horas, dias * 24, cada_horas):
+        with database.SessionLocal() as db:
+            retiro.revisar(db, ahora=inicio + timedelta(hours=h, minutes=1))
+    email.esperar_envios()
+    return inicio
+
+
+@pytest.fixture
+def solo_este(client, admin):
+    """Los listos de otras pruebas no reciben nada: el tiempo corre solo para los de esta."""
+    with database.SessionLocal() as db:
+        db.query(models.Ticket).filter(models.Ticket.fecha_listo.isnot(None)).update({"fecha_listo": None})
+        db.commit()
+    yield lambda **cambios: client.put("/config/ajustes", headers=admin, json=cambios)
+    client.put("/config/ajustes", headers=admin, json={"retiro_recordatorio_dias": 7, "retiro_recordatorio_max": 3,
+                                                       "retiro_dias_guarda": 90, "email_cliente_retiro": True})
+
+
+def _recordatorios(smtp, mail):  # noqa: F811
+    return [m for m in smtp.para(mail) if m["Subject"].startswith("Tu equipo te espera")]
+
+
+def _notif(client, h, texto):
+    return [n for n in client.get("/notifications/", headers=h, params={"limit": 200}).json() if texto in n["titulo"]]
+
+
+def test_en_noventa_dias_son_cuatro_recordatorios(client, admin, smtp, cliente, make_ticket, solo_este):  # noqa: F811
+    h, mail = cliente
+    t = make_ticket(h, serie="TOPE-1")
+    _listo(client, admin, t)
+    vence = _correr(t["id"], 90) + timedelta(days=90)
+    mails = _recordatorios(smtp, mail)
+    assert len(mails) == 4 and len(_notif(client, h, "te espera")) == 4
+    ultimo = mails[-1].get_body(("plain",)).get_content()
+    assert "último recordatorio" in ultimo.lower() and utc_to_local(vence).strftime("%d/%m/%Y") in ultimo
+    assert "último recordatorio" not in mails[-2].get_body(("plain",)).get_content().lower()
+    assert not _notif(client, admin, f"Llamalo antes del {utc_to_local(vence):%d/%m}")      # se le pudo escribir
+
+
+def test_quien_ya_recibio_varios_recibe_solo_el_final(client, admin, smtp, cliente, make_ticket, solo_este):  # noqa: F811
+    h, mail = cliente
+    t = make_ticket(h)
+    _listo(client, admin, t)
+    with database.SessionLocal() as db:
+        db.get(models.Ticket, t["id"]).retiro_recordatorios = 5
+        db.commit()
+    _correr(t["id"], 90)
+    assert len(_recordatorios(smtp, mail)) == 1
+
+
+@pytest.mark.parametrize("plazo, cuantos", [(10, 1), (5, 0), (7, 0)])
+def test_con_un_plazo_corto_no_se_amontonan(client, admin, smtp, cliente, make_ticket, solo_este, plazo, cuantos):  # noqa: F811
+    solo_este(retiro_dias_guarda=plazo)
+    h, mail = cliente
+    t = make_ticket(h)
+    _listo(client, admin, t)
+    _correr(t["id"], plazo)
+    assert len(_recordatorios(smtp, mail)) == cuantos
+
+
+def _sin_mail(client, admin, make_ticket, cuantos=1, nombre=None):
+    from test_recepcion import EQUIPO, _nuevo
+    datos, ts = _nuevo(nombre=nombre or f"Sin Mail {uuid.uuid4().hex[:5]}"), []
+    for i in range(cuantos):
+        quien = {"cliente_nuevo": datos} if not ts else {"cliente_id": ts[0]["usuario_id"]}
+        ts.append(client.post("/mostrador/ingreso", headers=admin, json={
+            **quien, "ticket": {**EQUIPO, "numero_serie": f"LLA-{uuid.uuid4().hex[:8]}"}}).json())
+        _listo(client, admin, ts[-1])
+    return datos, ts
+
+
+@pytest.mark.parametrize("dias", [7, 0])
+def test_a_quien_no_se_le_puede_escribir_lo_llama_el_taller(client, admin, smtp, make_ticket, solo_este, dias):  # noqa: F811
+    """También con los recordatorios apagados. Una vez por equipo, y una sola por cliente en cada revisión."""
+    solo_este(retiro_recordatorio_dias=dias)
+    datos, ts = _sin_mail(client, admin, make_ticket, cuantos=3)
+    vence = _correr(ts[0]["id"], 89) + timedelta(days=90)
+    [aviso] = _notif(client, admin, datos["nombre"])
+    assert aviso["titulo"] == f"Llamalo antes del {utc_to_local(vence):%d/%m}: {datos['nombre']}"
+    assert all(t["numero_rma"] in aviso["mensaje"] for t in ts) and ts[0]["usuario_telefono"] in aviso["mensaje"]
+
+
+def test_con_los_mails_apagados_tambien_y_el_cliente_no_recibe_mas_de_cuatro(client, admin, make_user, make_ticket, solo_este):
+    h, u = make_user()
+    t = make_ticket(h, serie="APAGADO")
+    _listo(client, admin, t)                                      # sin el SMTP de prueba, los mails están apagados
+    _correr(t["id"], 90)
+    assert len(_notif(client, h, "te espera")) == 3
+    assert len(_notif(client, admin, f": {u['nombre']}")) == 1
+
+
+def test_con_un_plazo_de_una_semana_o_menos_no_hay_llamalo(client, admin, smtp, make_ticket, solo_este):  # noqa: F811
+    solo_este(retiro_dias_guarda=7)
+    datos, ts = _sin_mail(client, admin, make_ticket)
+    _correr(ts[0]["id"], 7)
+    assert not _notif(client, admin, datos["nombre"])
+
+
+def test_en_cero_el_cliente_no_recibe_ninguno(client, admin, smtp, cliente, make_ticket, solo_este):  # noqa: F811
+    solo_este(retiro_recordatorio_dias=0)
+    h, mail = cliente
+    t = make_ticket(h)
+    _listo(client, admin, t)
+    _correr(t["id"], 90)
+    assert not _recordatorios(smtp, mail) and not _notif(client, h, "te espera")

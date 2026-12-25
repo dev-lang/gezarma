@@ -70,6 +70,15 @@ def test_el_que_rechazo_lee_en_todos_lados_que_no_se_reparo(client, admin, smtp,
     assert smtp.para(mail)[-1]["Subject"].startswith("Para pasar a buscar, sin reparar: ")
     ns = [n for n in _notifs(client, h, t) if "te espera" in n["titulo"]]
     assert len(ns) == 1 and FRASE in ns[0]["mensaje"]
+    _hace_dias(t["id"], 85)                                       # el último, también
+    with database.SessionLocal() as db:
+        db.query(models.Ticket).filter_by(id=t["id"]).update({"retiro_ultimo_aviso": utcnow() - timedelta(days=30)})
+        db.commit()
+        retiro.revisar(db)
+    email.esperar_envios()
+    assert FRASE in _texto(smtp.para(mail)[-1])
+    ns = [n for n in _notifs(client, h, t) if "Último recordatorio" in n["mensaje"]]
+    assert len(ns) == 1 and "no se hizo la reparación" in ns[0]["mensaje"].lower()
 
 
 def test_con_el_aviso_de_retiro_apagado_el_mail_de_estado_tambien_lo_dice(client, admin, smtp, cliente, make_ticket):  # noqa: F811

@@ -126,6 +126,11 @@ DEFS = {
                                      label="Recordarle al cliente cada (días)",
                                      ayuda="0 = sin recordatorios. Se mandan mientras el equipo siga sin retirar y "
                                            "dentro del plazo."),
+    "retiro_recordatorio_max": dict(grupo="retiro", tipo="int", default=3, minimo=1, maximo=10,
+                                    label="Cantidad máxima de recordatorios de retiro",
+                                    ayuda="Además sale uno final, 7 días antes de que venza el plazo (si el plazo es de 7 "
+                                          "días o menos, no). Si al cliente no se le puede escribir por mail, en lugar del "
+                                          "final se les avisa a los administradores para que lo llamen."),
     "retiro_politica": dict(grupo="retiro", tipo="text",
                             default="Retirá tu equipo dentro de los {dias} días desde que te avisamos que está listo. "
                                     "Pasado ese plazo se aplica la política de guarda del taller.",

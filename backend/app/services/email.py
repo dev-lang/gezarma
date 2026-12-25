@@ -200,6 +200,11 @@ def _mail_usuario(u) -> str:
     return u.email if u is not None and u.activo and u.email else ""
 
 
+def le_llega(db: Session, u: models.Usuario, evento: str) -> bool:
+    """¿Va a salir un mail para esa persona? Falso si no tiene, está deshabilitada o los mails están apagados o sin servidor."""
+    return bool(_mail_usuario(u) and evento_activo(db, evento) and smtp_config(db).get("host"))
+
+
 def _etiqueta_estado(db, valor) -> str:
     cfg = db.query(models.TicketStatusConfig).filter_by(valor=valor).first()
     return cfg.etiqueta if cfg else valor
@@ -301,8 +306,8 @@ def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
     programar(db, trabajo)
 
 
-def cliente_retiro(db: Session, ticket: models.Ticket, recordatorio: bool = False) -> None:
-    """Equipo listo para retirar (o recordatorio), con el plazo de guarda."""
+def cliente_retiro(db: Session, ticket: models.Ticket, recordatorio: bool = False, ultimo: bool = False) -> None:
+    """Equipo listo para retirar (o recordatorio, o el último), con el plazo de guarda."""
     if not evento_activo(db, "email_cliente_retiro"):
         return
     if not ticket.cliente or ticket.cliente.rol != models.UserRole.CLIENTE:
@@ -326,6 +331,8 @@ def cliente_retiro(db: Session, ticket: models.Ticket, recordatorio: bool = Fals
                             f"desde el {utc_to_local(t.fecha_listo).strftime('%d/%m/%Y')}.")
         else:
             parrafos.append(f"¡Tu equipo {t.producto} (RMA {t.numero_rma}) está listo para retirar!")
+        if ultimo:
+            parrafos.append("Es el último recordatorio que te mandamos.")
         if hasta:
             parrafos.append(f"Podés retirarlo hasta el {hasta}. {ajustes.politica_retiro(s)}")
         parrafos.append("Traé el comprobante de ingreso o tu N° de RMA.")
