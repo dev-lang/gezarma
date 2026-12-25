@@ -293,7 +293,15 @@ const Recepcion = (() => {
                 $('mostrador-form').requestSubmit();
             });
         }
-        $('ing-cli-telefono').addEventListener('input', () => telefonoRepetido([]));
+        // ¿Sirve para escribirle? No bloquea: puede ser un fijo. Si el número ya tiene un error, alcanza con ese
+        const avisarWhatsApp = () => {
+            const tel = $('ing-cli-telefono');
+            const avisar = tel && !reglas['ing-cli-telefono']() && WhatsApp.noSirve(tel.value);
+            $('ing-tel-aviso')?.classList.toggle('hidden', !avisar);
+        };
+        WhatsApp.preparar();
+        $('ing-cli-telefono').addEventListener('input', () => { telefonoRepetido([]); $('ing-tel-aviso').classList.add('hidden'); });
+        $('ing-cli-telefono').addEventListener('blur', () => setTimeout(avisarWhatsApp, 200));   // después del click, como los errores
         const elegir = c => {
             _estado.cliente = c;
             $('ing-cli-elegido-nombre').textContent = c.nombre;

@@ -37,7 +37,7 @@ from sqlalchemy.orm import Session
 
 from .. import ajustes, models
 from ..timeutils import now_local, to_utc_naive, utcnow
-from . import estados
+from . import estados, telefonos
 
 ARCHIVO_RAPIDOS = Path(__file__).resolve().parent.parent / "datos" / "filtros_rapidos.json"
 INGRESOS = ("hoy", "7d", "30d", "mes")
@@ -316,8 +316,10 @@ def condiciones(db: Session, f: Filtros, usuario: models.Usuario, cx: _Contexto 
         c.append(T.usuario_id == f.cliente_id)
     if f.cliente:
         U = models.Usuario
-        c.append(T.usuario_id.in_(select(U.id).where(or_(parecido(U.nombre, f.cliente), parecido(U.email, f.cliente),
-                                                          parecido(U.telefono, f.cliente)))))
+        por_telefono = telefonos.contiene(U.telefono, f.cliente)
+        c.append(T.usuario_id.in_(select(U.id).where(or_(
+            parecido(U.nombre, f.cliente), parecido(U.email, f.cliente), parecido(U.telefono, f.cliente),
+            *([] if por_telefono is None else [por_telefono])))))
     if f.categoria:
         P = models.Producto
         c.append(T.producto_id.in_(select(P.id).where(P.categoria.in_(f.categoria))))

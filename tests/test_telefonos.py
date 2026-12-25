@@ -21,17 +21,32 @@ def test_la_clave_de_cada_forma_de_escribirlo(caso):
     assert telefonos.clave(caso["telefono"], caso["prefijo"]) == caso["clave"]
 
 
-@pytest.mark.skipif(not shutil.which("node"), reason="sin Node no se prueba whatsapp.js con los mismos casos")
-def test_whatsapp_js_da_lo_mismo_que_el_servidor():
-    programa = """
-        const fs = require('fs'), [,, js, casos] = process.argv;
-        globalThis.window = {};
+def _whatsapp_js(expresion, activo=True):
+    """El valor de `expresion` en Node, con W = WhatsApp y los `casos` del JSON."""
+    if not shutil.which("node"):
+        pytest.skip("sin Node no se prueba whatsapp.js con los mismos casos")
+    programa = f"""
+        const fs = require('fs'), [,, js, archivo] = process.argv, casos = JSON.parse(fs.readFileSync(archivo, 'utf8'));
+        Object.assign(globalThis, {{ window: {{}}, esc: x => x, icono: () => '', I18N: {{ t: x => x }},
+            api: {{ request: async () => ({{ whatsapp_activo: {str(activo).lower()}, whatsapp_prefijo: '549' }}) }} }});
         const W = new Function(fs.readFileSync(js, 'utf8') + ';return WhatsApp;')();
-        console.log(JSON.stringify(JSON.parse(fs.readFileSync(casos, 'utf8')).map(c => W.numero(c.telefono, c.prefijo))));"""
+        W.preparar().then(() => console.log(JSON.stringify({expresion})));"""
     r = subprocess.run(["node", "-", str(RAIZ / "frontend/js/whatsapp.js"), str(RAIZ / "tests/datos/telefonos.json")],
                        input=programa, capture_output=True, text=True, timeout=30, encoding="utf-8")
     assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout) == [c["numero"] for c in CASOS]
+    return json.loads(r.stdout)
+
+
+def test_whatsapp_js_da_lo_mismo_que_el_servidor():
+    assert _whatsapp_js("casos.map(c => W.numero(c.telefono, c.prefijo))") == [c["numero"] for c in CASOS]
+
+
+def test_donde_iba_el_boton_dice_que_el_numero_no_sirve():
+    malos, buenos = ["5555-1234", "15 5555-1234", "11 5555-12345", "01140001234205"], ["11 5555-1234", "+598 99 123 456"]
+    for cual in ("noSirve(t)", "boton(t).includes('No sirve para WhatsApp')", "boton(t, '', { compacto: true }).includes('No sirve para WhatsApp')"):
+        assert _whatsapp_js(f"{json.dumps(malos + buenos)}.map(t => W.{cual})") == [True] * 4 + [False] * 2
+        assert _whatsapp_js(f"{json.dumps(malos)}.map(t => W.{cual})", activo=False) == [False] * 4      # sin el botón, no hay aviso
+        assert _whatsapp_js(f"['', null, '  '].map(t => W.{cual})") == [False] * 3
 
 
 def _numero():
@@ -139,3 +154,10 @@ def test_al_cliente_que_edita_el_suyo_no_se_le_dice_nada(client, admin, ficha, m
     h, u = make_user()
     r = client.patch(f"/users/{u['id']}/profile", headers=h, json={"telefono": formas[0]})
     assert r.status_code == 200 and "Ficha" not in r.text
+
+
+def test_el_filtro_cliente_encuentra_el_telefono_escrito_de_otra_forma(client, admin):
+    formas = _formas(_numero())
+    t = _ingresar(client, admin, telefono=formas[0]).json()
+    for q in (formas[3], formas[0][2:6] + " " + formas[0][6:]):
+        assert [x["id"] for x in client.get("/tickets/", headers=admin, params={"cliente": q}).json()] == [t["id"]]

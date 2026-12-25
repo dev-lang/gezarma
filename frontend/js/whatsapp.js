@@ -3,8 +3,9 @@
  * lo manda la persona (acá no se envía nada solo). Se activa y configura en Ajustes → Retiro y encuesta.
  *
  *   await WhatsApp.preparar();                              // lee los ajustes (con caché); antes de armar el HTML
- *   WhatsApp.boton(tel, WhatsApp.mensajes.retiro(t))        // '' si no hay teléfono útil o está desactivado
+ *   WhatsApp.boton(tel, WhatsApp.mensajes.retiro(t))        // '' si no hay teléfono o está desactivado; si no sirve, lo dice
  *   WhatsApp.boton(tel, texto, { compacto: true })          // solo el ícono
+ *   WhatsApp.noSirve(tel)                                   // está cargado, pero no alcanza para escribirle
  *
  * Los mensajes aceptan las filas de las alertas (cliente) y el ticket del detalle (usuario_nombre).
  */
@@ -58,12 +59,16 @@ const WhatsApp = (() => {
         return valido(prefijo + n);
     }
 
+    /** Hay un teléfono cargado, pero con él no se arma el link: falta el área, sobra un número, tiene un interno… */
+    const noSirve = telefono => !!_cfg?.activo && !!String(telefono ?? '').trim() && !numero(telefono);
+
     function link(telefono, texto = '') {
         const n = numero(telefono);
         return n ? `https://wa.me/${n}?text=${encodeURIComponent(texto)}` : '';
     }
 
     function boton(telefono, texto = '', { compacto = false } = {}) {
+        if (noSirve(telefono)) return `<span class="shrink-0 ${compacto ? 'w-28 text-right' : 'max-w-[11rem]'} text-xs text-amber-700 leading-tight inline-block">${esc(I18N.t('No sirve para WhatsApp: revisá el teléfono'))}</span>`;
         const url = _cfg?.activo ? link(telefono, texto) : '';
         if (!url) return '';
         const rotulo = esc(I18N.t('Escribir por WhatsApp al {0}', telefono));
@@ -87,6 +92,6 @@ const WhatsApp = (() => {
         saludo: t => armar('Hola {0}, te escribimos de {1} por tu equipo ({2}).', t),
     };
 
-    return { preparar, numero, link, boton, mensajes };
+    return { preparar, numero, noSirve, link, boton, mensajes };
 })();
 window.WhatsApp = WhatsApp;
