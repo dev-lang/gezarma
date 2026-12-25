@@ -243,7 +243,12 @@ class TicketBase(BaseModel):
         return _prioridad_valida(v)
 
 class TicketCreate(TicketBase):
-    pass
+    prioridad:    Optional[str] = None       # vacía = automática
+
+    @field_validator("prioridad", mode="before")
+    @classmethod
+    def _v_automatica(cls, v):
+        return v or None
 
 class TicketAlta(TicketCreate):
     """Lo que se carga a mano (el alta y el mostrador)."""

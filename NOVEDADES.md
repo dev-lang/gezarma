@@ -5,6 +5,8 @@ Qué cambió en cada versión. La versión es la fecha: se ve en *Administració
 ## 2026.12.25.2
 
 - **Encontrar el equipo:** la búsqueda de arriba también encuentra por nombre y teléfono del cliente, escrito de cualquier forma, y el RMA o la serie exactos salen primero. El lector abre el ticket al leer la serie de fábrica; con una ventana abierta avisa en vez de cambiar la pantalla.
+- **Mostrador más rápido:** «Otro equipo de este cliente» arranca el ingreso siguiente con el cliente ya elegido, y si el teléfono o el mail son de una cuenta deshabilitada, lo dice con el nombre. El papel ya no nombra el bloqueo si no se respondió.
+- **Prioridad:** un equipo de particular fuera de garantía entra como «Normal» (antes, «Baja»), y «Normal» se puede elegir a mano, también para una empresa. Lo que elige el taller se respeta, salvo un reingreso en garantía, que sube a «Alta». Los tickets que ya están no cambian.
 
 ## 2026.12.25
 

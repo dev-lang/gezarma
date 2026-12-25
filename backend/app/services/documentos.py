@@ -97,8 +97,9 @@ def checklist_lineas(t: models.Ticket) -> list:
         ("Accesorios", ", ".join(accesorios) or "Ninguno"),
         ("Estado físico", c.get("estado_fisico") or "Sin observaciones"),
         ("Enciende", si_no(c.get("enciende"), "No se probó")),
-        ("Bloqueo", "Sí (la clave se pide si hace falta)" if bloqueo is True else si_no(bloqueo, "No informado")),
     ]
+    if bloqueo is not None:           # un taladro no tiene bloqueo: si no se respondió, no se habla de eso
+        lineas.append(("Bloqueo", "Sí (la clave se pide si hace falta)" if bloqueo else "No"))
     # Las preguntas extra del taller: solo las que se respondieron
     for pregunta, valor in (c.get("controles") or {}).items():
         if valor is not None:

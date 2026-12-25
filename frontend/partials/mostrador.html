@@ -79,8 +79,9 @@
                 <div>
                     <label class="block text-sm font-semibold mb-1" for="ing-prioridad">Prioridad</label>
                     <select id="ing-prioridad" class="w-full px-4 py-2.5 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                        <option value="Normal" selected>Automática</option>
+                        <option value="" selected>Automática</option>
                         <option value="Baja">Baja</option>
+                        <option value="Normal">Normal</option>
                         <option value="Alta">Alta</option>
                         <option value="Urgente">Urgente</option>
                     </select>
@@ -140,6 +141,7 @@
         </div>
         <div class="flex flex-wrap justify-center gap-3 mt-4">
             <button type="button" id="mostrador-abrir" class="text-blue-600 hover:text-blue-800 font-semibold px-4 py-2">Abrir el ticket</button>
+            <button type="button" id="mostrador-otro-mismo" class="text-blue-600 hover:text-blue-800 font-semibold px-4 py-2">Otro equipo de este cliente</button>
             <button type="button" id="mostrador-otro" class="text-blue-600 hover:text-blue-800 font-semibold px-4 py-2">Nuevo ingreso</button>
         </div>
     </div>

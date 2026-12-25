@@ -183,11 +183,10 @@ def process_ticket_creation(db: Session, ticket: schemas.TicketCreate,
         raise HTTPException(status_code=400, detail="La fecha de compra no puede ser una fecha futura.")
 
     _, _, is_warranty = garantia_de_compra(db, ticket.producto_id, fecha_compra_naive)
-    if not is_warranty and priority != "Alta":
-        priority = "Baja"
 
-    # La prioridad elegida a mano solo vale si la carga el taller; la del cliente es automática
-    if current_user.rol != models.UserRole.CLIENTE and ticket.prioridad and ticket.prioridad != "Normal":
+    # La elegida a mano (también Normal) solo vale si la carga el taller; la del cliente es automática.
+    # Después, un reingreso en garantía sube igual (garantia.revisar_reingreso)
+    if current_user.rol != models.UserRole.CLIENTE and ticket.prioridad:
         priority = ticket.prioridad
 
     deadline = calculate_sla_deadline(models.TicketStatus.NUEVO, db)

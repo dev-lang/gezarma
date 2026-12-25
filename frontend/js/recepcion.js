@@ -214,7 +214,8 @@ const Recepcion = (() => {
         if (_estado?.ticket) ui.refrescar();
     }
 
-    async function abrirMostrador() {
+    /** Con `cliente` (el del ingreso anterior) queda elegido, y todo lo demás vacío. */
+    async function abrirMostrador({ cliente = null } = {}) {
         // Modal sobre la pantalla actual (como "Nuevo ticket"): al cerrarlo se vuelve a donde estaba
         document.getElementById('mostrador-modal')?.remove();
         let html;
@@ -322,6 +323,7 @@ const Recepcion = (() => {
         $('ing-cli-buscar-btn').addEventListener('click', () => modo('buscar'));
         $('ing-cli-cambiar').addEventListener('click', () => { $('ing-cli-buscar').value = ''; modo('buscar'); });
         modo('buscar');
+        if (cliente) elegir(cliente);
 
         // Fotos
         const pintarFotos = () => {
@@ -349,7 +351,7 @@ const Recepcion = (() => {
 
         // Volver / cancelar
         const salir = async () => {
-            const hayDatos = _estado.cliente || _estado.fotos.length || !pad.vacia() || comoEsta() !== alAbrir;
+            const hayDatos = _estado.cliente !== cliente || _estado.fotos.length || !pad.vacia() || comoEsta() !== alAbrir;
             if (!_estado.ticket && hayDatos && !(await confirmDialog('¿Descartar el ingreso?', 'Se pierden los datos cargados.', 'Sí, descartar',
                                                                      { cancelLabel: 'Seguir cargando' }))) return;
             cerrarMostrador();
@@ -505,7 +507,7 @@ const Recepcion = (() => {
                 aviso.className = `text-xs mt-1 font-semibold ${_serieAbiertos.length ? 'text-amber-700' : 'text-blue-700'}`;
                 aviso.textContent = _serieAbiertos.length
                     ? I18N.t('Este equipo ya tiene un ticket abierto: {0} ({1}, de {2}).', t.numero_rma, I18N.t(t.estado), t.cliente || '—')
-                    : I18N.t('Ya pasó por el taller: {0} ({1}). Si vuelve por la misma falla, se marca como reingreso.', t.numero_rma, I18N.t(t.estado));
+                    : I18N.t('Ya pasó por el taller: {0} ({1}), de {2}.', t.numero_rma, I18N.t(t.estado), t.cliente || '—');
                 if (_serieAbiertos.length) aviso.insertAdjacentHTML('afterbegin', icono('alerta', 'w-3.5 h-3.5 mr-1'));
                 aviso.classList.remove('hidden');
             } catch { /* el aviso es una ayuda: si falla, se sigue igual */ }
@@ -642,6 +644,13 @@ const Recepcion = (() => {
             ui.showTicketDetail(t);
         });
         $('mostrador-otro').addEventListener('click', () => { cerrarMostrador(); abrirMostrador(); });
+        $('mostrador-otro-mismo').addEventListener('click', () => {
+            const t = _estado.ticket;
+            const mismo = _estado.cliente || { id: t.usuario_id, nombre: t.usuario_nombre, telefono: t.usuario_telefono,
+                                               email: t.usuario_email, tipo_cliente: $('ing-cli-tipo').value };   // era nuevo
+            cerrarMostrador();
+            abrirMostrador({ cliente: mismo });
+        });
     }
 
     // ── Modal simple ─────────────────────────────────────────────────────────

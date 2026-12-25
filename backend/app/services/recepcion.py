@@ -17,6 +17,7 @@ import secrets
 import unicodedata
 
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -155,15 +156,22 @@ def crear_cliente(db: Session, nombre: str, telefono: str, email: str, tipo_clie
             _error("Teléfono inválido: usá solo números, opcionalmente con + al inicio.")
         if not 8 <= len(telefono.lstrip("+")) <= 15:
             _error("Teléfono inválido: tiene que tener entre 8 y 15 números (con código de área).")
-        otro = (db.query(models.Usuario.id).filter(models.Usuario.rol == models.UserRole.CLIENTE.value,
-                                                   models.Usuario.telefono == telefono).first())
-        if otro:
+        otro = (db.query(models.Usuario).filter(models.Usuario.rol == models.UserRole.CLIENTE.value,
+                                                models.Usuario.telefono == telefono)
+                .order_by(models.Usuario.activo.desc()).first())      # si hay una activa, es la que sirve
+        if otro and otro.activo:
             _error("Ya hay un cliente con ese teléfono: buscalo y elegilo de la lista.")
+        if otro:
+            _error(f"Ese teléfono es de {otro.nombre}, que tiene la cuenta deshabilitada: pedile a un administrador que la habilite.")
     if email and (len(email) > 254 or not re.match(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$", email)):
         _error("Email inválido.")
-    from ..routers.auth import email_en_uso
-    if email and email_en_uso(db, email):
+    otro = db.query(models.Usuario).filter(func.lower(models.Usuario.email) == email).first() if email else None
+    if otro and otro.rol != models.UserRole.CLIENTE.value:
+        _error("Ese email ya está en uso.")                            # del taller: no está en la lista de clientes
+    if otro and otro.activo:
         _error("Ya hay un cliente con ese email: buscalo y elegilo de la lista.")
+    if otro:
+        _error(f"Ese email es de {otro.nombre}, que tiene la cuenta deshabilitada: pedile a un administrador que la habilite.")
     if tipo_cliente not in {t.value for t in models.UserType}:
         _error("Tipo de cliente inválido.")
     u = models.Usuario(username=username_para(db, nombre), password_hash=None, nombre=nombre,

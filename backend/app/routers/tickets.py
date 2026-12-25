@@ -570,7 +570,7 @@ def clone_ticket(
     datos = schemas.TicketCreate(
         producto_id=orig.producto_id, producto=orig.producto, numero_serie=orig.numero_serie or "",
         fecha_compra=orig.fecha_compra, descripcion=orig.descripcion or "",
-        prioridad=orig.prioridad if orig.prioridad in schemas.PRIORIDADES else "Normal")
+        prioridad=orig.prioridad if orig.prioridad in ("Baja", "Alta", "Urgente") else None)
     clone = process_ticket_creation(db, datos, current_user, ip_address=request.client.host if request.client else None,
                                     cliente=orig.cliente,
                                     detalle_alta=f"Ticket creado como clon de {orig.numero_rma} por {current_user.nombre}")

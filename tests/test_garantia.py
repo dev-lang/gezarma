@@ -153,9 +153,9 @@ def test_corregir_la_fecha_de_compra(client, admin, make_user):
     vieja, nueva = _compra(20), _compra(3)
     t = _alta(client, h, vieja)
     url = f"/tickets/{t['id']}"
-    assert t["en_garantia"] is False and t["prioridad"] == "Baja"
+    assert t["en_garantia"] is False and t["prioridad"] == "Normal"
     d = client.patch(f"{url}/fields", headers=admin, json={"fecha_compra": nueva.date().isoformat()}).json()
-    assert d["en_garantia"] is True and d["prioridad"] == "Baja"      # la prioridad no se recalcula
+    assert d["en_garantia"] is True and d["prioridad"] == "Normal"      # la prioridad no se recalcula
     assert d["fecha_compra"] == nueva.isoformat()
     assert d["garantia_vence"] == ticket_service.sumar_meses(nueva, 12).date().isoformat()
     eventos = lambda: {x["campo"]: (x["valor_anterior"], x["valor_nuevo"])  # noqa: E731
