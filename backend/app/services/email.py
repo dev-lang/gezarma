@@ -318,7 +318,10 @@ def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
             return _enviar_al_cliente(s, t, m["titulo"], m["titulo"],
                    [f"Es por tu equipo {t.producto} (RMA {t.numero_rma}).", m["texto"]],
                    _boton_seguimiento(s, base, t))
-        parrafos = [f"Tu equipo {t.producto} (RMA {t.numero_rma}) cambió de estado: ahora está «{etiqueta}»."]
+        from . import frases_estado
+        frase = frases_estado.frase(s, t)
+        parrafos = [f"Es por tu equipo {t.producto} (RMA {t.numero_rma}).", frase[0]] if frase else \
+            [f"Tu equipo {t.producto} (RMA {t.numero_rma}) cambió de estado: ahora está «{etiqueta}»."]
         adjuntos = []
         if t.estado == models.TicketStatus.ENVIADO:
             if t.empresa_transporte and t.tracking_number:
@@ -330,6 +333,7 @@ def cliente_cambio_estado(db: Session, ticket: models.Ticket) -> None:
             adjuntos = _adjuntar(s, t, "remito", base, idioma)
             if adjuntos:
                 parrafos.append("Te adjuntamos el remito de entrega.")
+        parrafos += (frase or [])[1:]
         return _enviar_al_cliente(s, t, etiqueta, f"Tu equipo está «{etiqueta}»",
                                   parrafos, _boton_seguimiento(s, base, t), adjuntos)
     if ticket.estado == retiro.estado_retiro(db):       # con el de retiro apagado, este es el que le avisa
@@ -366,7 +370,7 @@ def cliente_retiro(db: Session, ticket: models.Ticket, recordatorio: bool = Fals
         if ultimo:
             parrafos.append("Es el último recordatorio que te mandamos.")
         if hasta:
-            parrafos.append(f"Podés retirarlo hasta el {hasta}. {ajustes.politica_retiro(s)}")
+            parrafos.append(f"Podés retirarlo hasta el {hasta}. {ajustes.politica_con_fecha(s)}")
         parrafos.append("Traé el comprobante de ingreso o tu N° de RMA.")
         if m["sin_reparar"]:
             novedad = titulo = m["titulo"]

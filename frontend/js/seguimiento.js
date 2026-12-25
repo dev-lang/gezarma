@@ -74,6 +74,7 @@
                     <span class="px-3 py-1 rounded-full text-sm font-bold" style="${estiloEstado(d.estado.color)}">${esc(d.estado.etiqueta)}</span>
                     <span class="px-2 py-0.5 rounded text-xs font-semibold ${d.en_garantia ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}">${d.en_garantia ? 'En garantía' : 'Fuera de garantía'}</span>
                 </div>
+                ${d.estado.frase ? `<p class="text-sm text-gray-700 mt-3">${d.estado.frase.map(x => `<span>${esc(x)}</span>`).join(' ')}</p>` : ''}
                 <p class="text-xs text-gray-400 mt-2">Ingresó el ${fecha(d.fecha_ingreso)} · última novedad ${fecha(d.ultima_actualizacion)}</p>
             </div>
             ${retiro}

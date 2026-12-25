@@ -43,13 +43,13 @@ def test_al_quedar_listo_se_avisa_con_el_plazo(client, admin, smtp, cliente, mak
     m = smtp.para(mail)[-1]
     assert m["Subject"].startswith("Listo para retirar: ")
     cuerpo = m.get_body(("plain",)).get_content()
-    assert "Podés retirarlo hasta el" in cuerpo and "90 días" in cuerpo
+    assert "Podés retirarlo hasta el" in cuerpo and "Pasado ese plazo" in cuerpo and "90 días" not in cuerpo
     # Solo ese mail (no además el genérico de cambio de estado)
     assert sum(1 for x in smtp.para(mail) if t["numero_rma"] in x["Subject"]) == 1
     # Notificación dentro del sistema, seguimiento público y panel del taller
     assert any("Listo para retirar" in n["titulo"] for n in client.get("/notifications/", headers=h).json())
     pub = client.get("/public/seguimiento", params={"rma": t["numero_rma"], "serie": "RET-1"}).json()
-    assert pub["retiro"] and "90 días" in pub["retiro"]["politica"]
+    assert pub["retiro"] and pub["retiro"]["politica"].startswith("Pasado ese plazo")
     pend = [p for p in client.get("/tickets/retiro/pendientes", headers=admin).json() if p["id"] == t["id"]]
     assert pend and pend[0]["vencido"] is False and pend[0]["dias_restantes"] in (89, 90)
 

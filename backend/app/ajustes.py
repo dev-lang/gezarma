@@ -301,6 +301,14 @@ def _validate(clave: str, value) -> str:
 
 
 # ── API para el resto del código ─────────────────────────────────────────────
+def politica_con_fecha(db: Session) -> str:
+    """La política de retiro donde ya se lee «hasta el dd/mm»: la de fábrica diría el plazo dos veces.
+    La que escribió el taller va entera."""
+    if (get(db, "retiro_politica") or "") == DEFS["retiro_politica"]["default"]:
+        return "Pasado ese plazo se aplica la política de guarda del taller."
+    return politica_retiro(db)
+
+
 def politica_retiro(db: Session) -> str:
     texto = get(db, "retiro_politica") or ""
     return texto.replace("{dias}", str(get(db, "retiro_dias_guarda")))

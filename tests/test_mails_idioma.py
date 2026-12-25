@@ -17,7 +17,8 @@ DATOS = {"xaqueta", "zurk", "wolram", "quiz", "truvex", "gezarma", "taller", "rm
 # Palabras que se escriben igual en los dos idiomas
 IGUALES = {"en": {"total", "ticket"},
            "pt-BR": {"para", "por", "está", "que", "total", "sistema", "ver", "nos", "desde", "espera", "minuto", "diagnóstico",
-                     "oficial", "cliente", "entrega", "enviado", "cancelado", "reparado", "guarda", "política", "aplica", "retirá", "último"}}   # retirá-lo
+                     "oficial", "cliente", "entrega", "enviado", "cancelado", "reparado", "guarda", "política", "aplica", "retirá", "último", "pedido",
+                     "registramos", "estamos", "nada", "gasto", "este"}}   # retirá-lo
 # En España no se dice así («ingreso» sí: «Comprobante de ingreso»), y el voseo tampoco va
 NO_EN_ESPANIA = re.compile(r"\b(retir\w*|mails?|ingresá|podés|traé|tenés|querés|contestale|comunicate|contás|vos)\b", re.I)
 

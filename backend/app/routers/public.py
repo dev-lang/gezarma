@@ -81,7 +81,7 @@ def _retiro(db: Session, ticket: models.Ticket):
     i = retiro.info(db, ticket)
     return {"listo_desde": iso_utc(i["listo_desde"]), "vence": iso_utc(i["vence"]),
             "vencido": i["vencido"], "sin_reparar": i["sin_reparar"],
-            "politica": ajustes.politica_retiro(db)}
+            "politica": ajustes.politica_con_fecha(db)}
 
 
 def _encuesta(db: Session, ticket: models.Ticket):
@@ -160,8 +160,8 @@ def seguimiento(
             linea.append({"estado": estado_info(h.estado_nuevo), "fecha": iso_utc(h.fecha)})
 
     from ..services import estados as estados_service
-    from ..services import presupuestos, retiro
-    estado, retiro_info = estado_info(ticket.estado), _retiro(db, ticket)
+    from ..services import frases_estado, presupuestos, retiro
+    estado, retiro_info = {**estado_info(ticket.estado), "frase": frases_estado.frase(db, ticket)}, _retiro(db, ticket)
     if retiro.sin_reparar(db, ticket):
         # Rechazó el presupuesto: «Reparado» acá sería mentira. Solo cambia lo que lee el cliente.
         estado["etiqueta"] = "Listo para retirar"
