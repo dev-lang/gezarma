@@ -419,6 +419,7 @@ const Recepcion = (() => {
             },
             'ing-producto': () => $('ing-producto').value ? '' : 'Elegí el producto.',
             'ing-serie': () => {
+                if ($('ing-sin-serie').checked) return '';
                 const v = $('ing-serie').value.trim().replace(/\s+/g, ' ');
                 if (!v) return 'Falta el N° de serie.';
                 if (v.length < 3) return 'El N° de serie es muy corto (mínimo 3 caracteres).';
@@ -486,6 +487,14 @@ const Recepcion = (() => {
         $('ing-firma').addEventListener('firma-borrada', () => marcar('ing-firma-aclaracion', ''));
         $('ing-serie').addEventListener('blur', () => { $('ing-serie').value = $('ing-serie').value.trim().replace(/\s+/g, ' ').toUpperCase(); });
 
+        // Sin serie: el código lo pone el sistema al registrar
+        $('ing-sin-serie').addEventListener('change', e => {
+            const serie = $('ing-serie');
+            serie.disabled = e.target.checked;
+            serie.placeholder = e.target.checked ? I18N.t('Se le pone un código al registrar') : '';
+            if (e.target.checked) { serie.value = ''; marcar('ing-serie', ''); consultarSerie(); $('ing-compra').focus(); } else serie.focus();
+        });
+
         // ¿El equipo ya está en el taller? (mismo N° de serie)
         let _serieAbiertos = [], _serieConsultada = '';
         async function consultarSerie() {
@@ -497,7 +506,7 @@ const Recepcion = (() => {
             if (v === _serieConsultada) return;
             _serieConsultada = v; _serieAbiertos = [];
             aviso.classList.add('hidden');
-            if (reglas['ing-serie']()) return;
+            if (!v || reglas['ing-serie']()) return;
             try {
                 const lista = await api.request(`mostrador/serie?numero=${encodeURIComponent(v)}`);
                 if (v !== $('ing-serie').value.trim()) return;
@@ -548,8 +557,7 @@ const Recepcion = (() => {
             if (e.key !== 'Enter' || !e.target.matches('input')) return;
             e.preventDefault();
             if (e.target.id !== 'ing-serie') return;
-            const campos = [...$('mostrador-form').querySelectorAll('input,select,textarea')].filter(x => x.offsetParent !== null);
-            campos[campos.indexOf(e.target) + 1]?.focus();
+            $('ing-compra').focus();
         });
 
         // Registrar
@@ -588,6 +596,7 @@ const Recepcion = (() => {
                     numero_serie: $('ing-serie').value.trim().replace(/\s+/g, ' '), fecha_compra: $('ing-compra').value + 'T00:00:00',
                     descripcion: $('ing-descripcion').value.trim(), prioridad: $('ing-prioridad').value,
                 },
+                sin_serie: $('ing-sin-serie').checked,
                 checklist: leerChecklist(),
                 firma: pad.vacia() ? null : pad.datos(),
             };
@@ -603,7 +612,8 @@ const Recepcion = (() => {
                     catch (err) { toast.warning(I18N.t('No se pudo guardar la ubicación: {0}', err.message)); }
                 }
                 // Antes de subir las fotos: el permiso del click para abrir pestañas dura pocos segundos
-                const avisos = [], impresion = imprimirAutomatico(t.id);   // sin esperar: las pestañas ya se pidieron
+                const avisos = cuerpo.sin_serie ? [I18N.t('Quedó con el código {0}: pegale la etiqueta, así se lo reconoce si vuelve.', t.numero_serie)] : [];
+                const impresion = imprimirAutomatico(t.id);   // sin esperar: las pestañas ya se pidieron
                 for (const f of _estado.fotos) {
                     try { await subirFoto(t.id, f.file); } catch (err) { fallidas.push(err.message); }
                 }

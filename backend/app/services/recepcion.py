@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..timeutils import utcnow
+from . import series
 
 MOMENTOS = ("ingreso", "entrega")
 FIRMA_MAX_BYTES = 400 * 1024          # PNG que manda el navegador
@@ -121,6 +122,8 @@ SERIE_VALIDA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._/\-#]{1,48}[A-Za-z0-9]$")
 def validar_equipo(ticket) -> None:
     """Reglas del ingreso en mostrador (el taller carga el equipo a mano)."""
     serie = " ".join((ticket.numero_serie or "").split())
+    if series.es_comodin(serie):
+        _error("Eso no sirve como N° de serie. Si el equipo no tiene o no se lee, marcá «No tiene / no se lee».")
     if not SERIE_VALIDA.match(serie):
         _error("N° de serie inválido: entre 3 y 50 caracteres, con letras, números, espacios, puntos, guiones o barras.")
     ticket.numero_serie = serie

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from .. import auth, database, models
-from ..services import encuestas, estados as estados_service, retiro
+from ..services import encuestas, estados as estados_service, retiro, series
 from ..timeutils import iso_utc
 
 router = APIRouter(prefix="/portal", tags=["portal"])
@@ -54,7 +54,7 @@ def mis_equipos(db: Session = Depends(database.get_db),
             "descripcion": t.descripcion, "documentos": _documentos(t), "acciones": acciones,
             "encuesta": t.encuesta.puntaje if t.encuesta else None,
         }
-        clave = (t.numero_serie or "").strip().upper() or f"sin-serie-{t.id}"
+        clave = f"sin-serie-{t.id}" if series.es_comodin(t.numero_serie) else t.numero_serie.strip().upper()
         eq = equipos.setdefault(clave, {"numero_serie": t.numero_serie, "producto": t.producto, "reparaciones": []})
         eq["reparaciones"].append(rep)
         pendientes += [{**a, "ticket_id": t.id, "numero_rma": t.numero_rma, "producto": t.producto} for a in acciones]

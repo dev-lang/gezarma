@@ -17,6 +17,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import ajustes, database, models
+from ..services import series
 from ..timeutils import iso_utc
 
 router = APIRouter(prefix="/public", tags=["público"])
@@ -91,6 +92,14 @@ def _encuesta(db: Session, ticket: models.Ticket):
             "puntaje": ticket.encuesta.puntaje if ticket.encuesta else None}
 
 
+def _serie_anterior(db: Session, ticket: models.Ticket, pedida: str) -> bool:
+    """¿Fue la serie de este ticket? El papel que tiene el cliente es de antes de corregirla o de que el
+    fabricante cambiara el equipo. Una que no era una serie («S/N») no sirve de credencial."""
+    H = models.HistorialEstado
+    return not series.es_comodin(pedida) and db.query(H.id).filter(
+        H.ticket_id == ticket.id, H.campo == "numero_serie", func.upper(func.trim(H.valor_anterior)) == pedida).first() is not None
+
+
 def _ticket_publico(db: Session, request: Request, rma: str, serie: str) -> models.Ticket:
     """El ticket de ese RMA + serie, con el mismo límite de intentos fallidos."""
     if not ajustes.get(db, "seguimiento_publico"):
@@ -103,7 +112,7 @@ def _ticket_publico(db: Session, request: Request, rma: str, serie: str) -> mode
               .first())
     # RMA + serie es la credencial: sin serie (de cualquiera de los dos lados) no hay nada que comparar
     pedida, guardada = serie.strip().upper(), ((ticket.numero_serie if ticket else None) or "").strip().upper()
-    if not pedida or not guardada or pedida != guardada:
+    if not pedida or not guardada or (pedida != guardada and not _serie_anterior(db, ticket, pedida)):
         _registrar_fallo(ip)
         raise HTTPException(404, NO_ENCONTRADO)
     return ticket

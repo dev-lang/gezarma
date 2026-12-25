@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..timeutils import utcnow, now_local
-from . import catalogo
+from . import catalogo, series
 
 # ── Role prefix map ──────────────────────────────────────────────────────────
 ROLE_PREFIX = {
@@ -150,13 +150,9 @@ def log_event(db: Session, ticket_id: int, usuario_id: int,
     db.add(entry)
 
 # ── Ticket creation ───────────────────────────────────────────────────────────
-_SIN_SERIE = {"", "S/N", "SN", "S.N.", "SIN SERIE", "NO TIENE", "N/A", "-"}
-
-
 def serie_para_mostrar(t: models.Ticket) -> str:
     """El N° de serie, o "" si el equipo no tiene: «N° de serie: S/N» no le sirve a nadie."""
-    serie = (t.numero_serie or "").strip()
-    return "" if serie.upper() in _SIN_SERIE else serie
+    return "" if series.es_comodin(t.numero_serie) else t.numero_serie.strip()
 
 
 def process_ticket_creation(db: Session, ticket: schemas.TicketCreate,

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..timeutils import iso_utc, utcnow
-from . import estados, ubicaciones
+from . import estados, series, ubicaciones
 from .ticket_service import log_event
 
 RESULTADOS = {"reparado": "Reparado por el fabricante", "reemplazado": "Reemplazado por uno nuevo",
@@ -100,6 +100,8 @@ def recibir(db: Session, e: models.EnvioExterno, usuario: models.Usuario, datos:
     if resultado == "reemplazado" and not serie:
         _error("Si lo reemplazaron, anotá el número de serie del equipo nuevo.")
     t = e.ticket
+    if resultado == "reemplazado" and serie != t.numero_serie and series.es_comodin(serie):
+        _error(series.NO_ES_UNA_SERIE)
     e.estado, e.fecha_recepcion, e.resultado = "recibido", fecha, resultado
     db.flush()      # estados.cambiar mira en la base si queda un envío abierto
     e.serie_nueva = serie if resultado == "reemplazado" else None

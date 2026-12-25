@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from .. import ajustes, models
 from ..timeutils import utc_to_local, utcnow
-from . import avisos
+from . import avisos, series
 
 PRIORIDADES_ALTAS = {"Alta", "Urgente"}
 
@@ -23,7 +23,7 @@ def reparacion_anterior(db: Session, t: models.Ticket):
     from . import estados
     dias = ajustes.get(db, "garantia_reparacion_dias")
     serie = (t.numero_serie or "").strip().upper()
-    if not dias or not serie:
+    if not dias or series.es_comodin(serie):
         return None
     desde = utcnow() - timedelta(days=dias)
     entregado = func.coalesce(models.Ticket.fecha_cierre, models.Ticket.fecha_envio)

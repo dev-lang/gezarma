@@ -8,7 +8,7 @@ from typing import List
 
 from .. import database, models, schemas, auth
 from ..timeutils import now_local, utcnow, to_utc_naive, iso_utc, utc_to_local
-from ..services import avisos, email, filtros, importes, reportes, stock_service, telefonos
+from ..services import avisos, email, filtros, importes, reportes, series, stock_service, telefonos
 from ..services import estados as estados_service, sla as sla_service
 from ..services import retiro as retiro_service
 from ._tickets_comun import con_relaciones, ticket_o_404
@@ -369,6 +369,8 @@ def edit_ticket_fields(
     data = fields.model_dump(exclude_unset=True)
     if "numero_serie" in data and (data["numero_serie"] or "").strip() != (ticket.numero_serie or "").strip():
         _exigir_serie(data["numero_serie"])      # solo si se la cambia: un ticket viejo sin serie edita lo demás
+        if series.es_comodin(data["numero_serie"]):
+            raise HTTPException(status_code=400, detail=series.NO_ES_UNA_SERIE)
     for campo, tope, que in (("descripcion", schemas.MAX_TEXTO, "La descripción"), ("numero_serie", schemas.MAX_SERIE, "El N° de serie")):
         nuevo = data.get(campo) or ""
         if len(nuevo) > tope and nuevo != getattr(ticket, campo):     # la que ya estaba, aunque sea más larga, pasa

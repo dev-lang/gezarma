@@ -17,6 +17,7 @@ const Envios = (() => {
         ['reparado', 'Reparado'], ['reemplazado', 'Reemplazado por otro equipo'],
         ['rechazado', 'Rechazado (sin garantía)'], ['sin_falla', 'Sin falla'],
     ];
+    const CODIGO_PROPIO = /^GZ-[A-Z\d]{8}$/;      // services/series.py
     const COLOR_RES = { reparado: 'bg-emerald-100 text-emerald-700', reemplazado: 'bg-blue-100 text-blue-700',
                         rechazado: 'bg-red-100 text-red-700', sin_falla: 'bg-gray-100 text-gray-700' };
     const st = { estado: 'enviado', destino: '', atrasados: false };
@@ -95,7 +96,7 @@ const Envios = (() => {
             ${anteriores.length ? `<div class="${abierto || puedeEnviar ? 'mt-4 pt-3 border-t' : ''}">
                 <p class="text-xs font-semibold text-gray-500">${esc(I18N.t('Envíos anteriores'))}</p>
                 <ul class="divide-y">${anteriores.map(filaAnterior).join('')}</ul></div>` : ''}`;
-        card.querySelector('[data-env-enviar]')?.addEventListener('click', () => formEnvio(t.id));
+        card.querySelector('[data-env-enviar]')?.addEventListener('click', () => formEnvio(t.id, null, t.numero_serie));
         card.querySelector('[data-env-editar]')?.addEventListener('click', () => formEnvio(t.id, abierto));
         card.querySelector('[data-env-vuelta]')?.addEventListener('click', () => formVuelta(abierto));
     }
@@ -134,12 +135,13 @@ const Envios = (() => {
     const input = (id, valor = '', extra = '') => `<input id="${id}" value="${esc(valor || '')}" ${extra}
         class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-fuchsia-500">`;
 
-    async function formEnvio(ticketId, envio = null) {
+    async function formEnvio(ticketId, envio = null, serie = '') {
         let destinos = [];
         try { destinos = await api.request('envios/destinos'); } catch { /* sin sugerencias */ }
         const e = envio || {};
         const { div, form, error } = modal(I18N.t(envio ? 'Datos del envío' : 'Enviar al fabricante'), `
             ${envio ? '' : `<p class="text-sm text-gray-500 -mt-1">${esc(I18N.t('El ticket pasa a "En servicio técnico oficial" y el equipo queda "Fuera del taller" hasta que registres la vuelta. El cliente solo ve el estado.'))}</p>`}
+            ${CODIGO_PROPIO.test(serie) ? `<p class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">${esc(I18N.t('{0} es un código de GEZARMA, no el N° de serie del fabricante: para el reclamo va a hacer falta otro dato.', serie))}</p>` : ''}
             ${campo('env-destino', 'Fabricante o servicio oficial *', input('env-destino', e.destino, `maxlength="120" list="env-destinos" placeholder="${esc(I18N.t('Ej.: Lenovo — servicio oficial'))}" autocomplete="off"`)
                 + `<datalist id="env-destinos">${destinos.map(d => `<option value="${esc(d)}">`).join('')}</datalist>`)}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

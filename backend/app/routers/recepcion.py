@@ -16,7 +16,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .. import auth, database, models, schemas
-from ..services import estados, recepcion, telefonos, ubicaciones
+from ..services import estados, recepcion, series, telefonos, ubicaciones
 from ..services.ticket_service import log_event, process_ticket_creation
 from ..timeutils import es_de_hoy
 
@@ -41,6 +41,7 @@ class IngresoIn(BaseModel):
     cliente_id:    Optional[int] = None
     cliente_nuevo: Optional[ClienteNuevo] = None
     ticket:        schemas.TicketAlta
+    sin_serie:     bool = False            # no tiene o no se lee: se le pone un código propio
     checklist:     schemas.ChecklistIngreso = schemas.ChecklistIngreso()
     firma:         Optional[FirmaIn] = None
 
@@ -80,6 +81,8 @@ def ingreso(data: IngresoIn, request: Request, db: Session = Depends(database.ge
     checklist y, si el cliente firmó, su firma de conformidad."""
     if (data.cliente_id is None) == (data.cliente_nuevo is None):
         raise HTTPException(status_code=400, detail="Elegí un cliente de la lista o cargá uno nuevo.")
+    if data.sin_serie:
+        data.ticket.numero_serie = series.generar(db)
     recepcion.validar_equipo(data.ticket)   # antes de crear nada
     # La firma se valida antes de crear nada: si es inválida no queda un ticket a medias
     firma = recepcion.procesar_firma(data.firma.imagen) if data.firma else None
@@ -111,7 +114,9 @@ def tickets_de_la_serie(numero: str = Query(..., min_length=1, max_length=60), d
                         _: models.Usuario = Depends(TALLER)):
     """Tickets con ese N° de serie (sin distinguir mayúsculas ni espacios): primero los abiertos
     y, dentro de cada grupo, del más nuevo al más viejo. Para avisar en el mostrador si el
-    equipo ya está en el taller, y para el lector de códigos."""
+    equipo ya está en el taller, y para el lector de códigos. «S/N» no es una serie: no encuentra nada."""
+    if series.es_comodin(numero):
+        return []
     serie = numero.strip().upper()
     finales = estados.finales(db)
     T = models.Ticket
