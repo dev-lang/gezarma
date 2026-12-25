@@ -148,6 +148,28 @@ def editar_checklist(ticket_id: int, checklist: schemas.ChecklistIngreso, db: Se
     return schemas.Ticket.for_viewer(t, current_user)
 
 
+class TelefonoIn(BaseModel):
+    telefono:     str = ""
+    otra_persona: bool = False
+
+
+@router.put("/tickets/{ticket_id}/cliente/telefono")
+def corregir_telefono(ticket_id: int, data: TelefonoIn, db: Session = Depends(database.get_db),
+                      current_user: models.Usuario = Depends(TALLER)):
+    """El teléfono del cliente del ticket, y nada más: lo corrige también un técnico, que es quien
+    se entera de que está mal. En el historial queda quién lo cambió, sin los números."""
+    cliente = _ticket(db, ticket_id).cliente
+    if not cliente or cliente.rol != models.UserRole.CLIENTE:
+        raise HTTPException(status_code=403, detail="Desde el ticket solo se corrige el teléfono de un cliente.")
+    telefono = telefonos.para_guardar(db, data.telefono, cliente, otra_persona=data.otra_persona)
+    if telefono != cliente.telefono:
+        recepcion.exigir_contacto(cliente, telefono, cliente.email)
+        cliente.telefono = telefono
+        log_event(db, ticket_id, current_user.id, models.EventoHistorial.TELEFONO_CORREGIDO, detalle="Teléfono del cliente corregido")
+        db.commit()
+    return {"telefono": cliente.telefono}
+
+
 @router.put("/tickets/{ticket_id}/firmas/{momento}", response_model=schemas.Ticket)
 def firmar(ticket_id: int, momento: Literal["ingreso", "entrega"], data: FirmaIn,
            db: Session = Depends(database.get_db), current_user: models.Usuario = Depends(TALLER)):

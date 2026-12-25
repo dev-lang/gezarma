@@ -404,6 +404,7 @@ const components = (() => {
         checklist_ingreso:{ icon: "checklist", color: "emerald" },
         firma_registrada: { icon: "firma", color: "emerald" },
         tiempo_editado:   { icon: "reloj", color: "emerald" },
+        telefono_corregido:{ icon: "telefono", color: "amber" },
     };
 
     function historyEntry(h) {

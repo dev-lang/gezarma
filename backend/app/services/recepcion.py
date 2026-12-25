@@ -138,6 +138,12 @@ def validar_equipo(ticket) -> None:
         _error("La fecha de compra es demasiado vieja: revisala.")
 
 
+def exigir_contacto(u: models.Usuario, telefono: str | None, email: str | None) -> None:
+    """Un cliente sin clave no entra al sistema: sin teléfono ni mail no hay forma de avisarle."""
+    if u.rol == models.UserRole.CLIENTE and not u.password_hash and not telefono and not email and (u.telefono or u.email):
+        _error("Cargá al menos un teléfono o un email del cliente.")
+
+
 def crear_cliente(db: Session, nombre: str, telefono: str, email: str, tipo_cliente: str,
                   otra_persona: bool = False) -> models.Usuario:
     """Cliente sin clave: no puede iniciar sesión hasta que un admin le genere una

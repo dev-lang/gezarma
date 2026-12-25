@@ -68,6 +68,7 @@ class EventoHistorial(str, enum.Enum):
     PRESUPUESTO_MODIFICADO = "presupuesto_modificado"
     PRESUPUESTO_ESTADO = "presupuesto_estado"   # enviado, aprobado, rechazado…
     PRESUPUESTO_NOTA = "presupuesto_nota"       # lo que anotó el taller al cargar la respuesta (quién contestó)
+    TELEFONO_CORREGIDO = "telefono_corregido"   # el del cliente, desde el ticket: quién y cuándo, sin los números
 
 # Lo que el cliente ve en el historial de su ticket. Lo que no está acá es interno: un tipo
 # nuevo nace oculto, y tests/test_visible_cliente.py pide decidir en qué lista va.

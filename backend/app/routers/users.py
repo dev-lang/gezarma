@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import List
 from .. import database, models, schemas, auth, idiomas
-from ..services import telefonos
+from ..services import recepcion, telefonos
 from .auth import email_en_uso
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -74,6 +74,7 @@ def update_user(
         data["email"] = (data["email"] or "").strip().lower() or None
         if data["email"] and email_en_uso(db, data["email"], excepto_id=user_id):
             raise HTTPException(status_code=400, detail="El email ya está en uso por otro usuario")
+    recepcion.exigir_contacto(db_user, data.get("telefono", db_user.telefono), data.get("email", db_user.email))
     for k, v in data.items():
         setattr(db_user, k, v)
     db.commit()
@@ -99,6 +100,7 @@ def update_user_profile(
         data["email"] = (data["email"] or "").strip().lower() or None
     if data.get("email") and email_en_uso(db, data["email"], excepto_id=user_id):
         raise HTTPException(status_code=400, detail="El email ya está en uso por otro usuario")
+    recepcion.exigir_contacto(db_user, data.get("telefono", db_user.telefono), data.get("email", db_user.email))
     for k, v in data.items():
         setattr(db_user, k, v)
     db.commit()

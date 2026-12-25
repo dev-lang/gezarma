@@ -161,3 +161,60 @@ def test_el_filtro_cliente_encuentra_el_telefono_escrito_de_otra_forma(client, a
     t = _ingresar(client, admin, telefono=formas[0]).json()
     for q in (formas[3], formas[0][2:6] + " " + formas[0][6:]):
         assert [x["id"] for x in client.get("/tickets/", headers=admin, params={"cliente": q}).json()] == [t["id"]]
+
+
+# ── Corregirlo desde el ticket ───────────────────────────────────────────────
+def _corregir(client, h, tid, telefono, **extra):
+    return client.put(f"/tickets/{tid}/cliente/telefono", headers=h, json={"telefono": telefono, **extra})
+
+
+def test_el_tecnico_corrige_el_telefono_desde_el_ticket(client, admin, ficha, make_user):
+    tec, u_tec = make_user(rol="tecnico")
+    h_cli, _ = make_user()
+    formas, nuevo = _formas(_numero()), _formas(_numero())[1]
+    t = _ingresar(client, admin, telefono=formas[0]).json()
+    assert _corregir(client, h_cli, t["id"], nuevo).status_code == 403
+    assert _corregir(client, tec, t["id"], "11 5555-ABCD").status_code == 400
+    ana, nombre = ficha(nuevo)
+    r = _corregir(client, tec, t["id"], nuevo)
+    assert r.status_code == 409 and r.json()["detail"]["clientes"] == [{"id": ana, "nombre": nombre, "activo": True}]
+    avisos = len(client.get("/notifications/", headers=admin).json())
+    r = _corregir(client, tec, t["id"], nuevo, otra_persona=True)
+    assert r.status_code == 200, r.text
+    actual = client.get(f"/tickets/{t['id']}", headers=admin).json()
+    assert actual["usuario_telefono"] == r.json()["telefono"] != formas[0]
+    assert (actual["usuario_id"], actual["usuario_nombre"]) == (t["usuario_id"], t["usuario_nombre"])
+    # Queda anotado quién y cuándo, sin los números, y no avisa a nadie
+    ev = [e for e in client.get(f"/tickets/{t['id']}/history", headers=admin).json() if e["tipo_evento"] == "telefono_corregido"]
+    assert len(ev) == 1 and ev[0]["usuario_nombre"] == u_tec["nombre"]
+    assert not any(ch.isdigit() for ch in str([ev[0][k] for k in ("detalle", "valor_anterior", "valor_nuevo", "campo")]))
+    assert len(client.get("/notifications/", headers=admin).json()) == avisos
+    # Sin cambios, no se anota otra vez
+    assert _corregir(client, tec, t["id"], nuevo).status_code == 200
+    assert sum(e["tipo_evento"] == "telefono_corregido" for e in client.get(f"/tickets/{t['id']}/history", headers=admin).json()) == 1
+
+
+def test_el_cliente_no_ve_que_le_corrigieron_el_telefono(client, admin, make_user, make_ticket):
+    h, _ = make_user()
+    t = make_ticket(h)
+    assert _corregir(client, admin, t["id"], _formas(_numero())[0]).status_code == 200
+    assert "telefono_corregido" not in client.get(f"/tickets/{t['id']}/history", headers=h).text
+
+
+def test_desde_el_ticket_solo_se_toca_el_telefono_de_un_cliente(client, admin, make_user, make_ticket):
+    h, _ = make_user(rol="tecnico")
+    propio = make_ticket(h)                                       # un ticket cargado por el técnico a su nombre
+    assert _corregir(client, admin, propio["id"], _formas(_numero())[0]).status_code == 403
+    r = _corregir(client, admin, make_ticket(make_user()[0])["id"], _formas(_numero())[0], email="x@x.com", nombre="Otro")
+    assert r.status_code == 200 and set(r.json()) == {"telefono"}
+
+
+def test_sin_clave_no_puede_quedar_sin_telefono_ni_mail(client, admin):
+    t = _ingresar(client, admin, telefono=_formas(_numero())[0]).json()
+    uid = t["usuario_id"]
+    for r in (_corregir(client, admin, t["id"], ""), client.patch(f"/users/{uid}", headers=admin, json={"telefono": ""}),
+              client.patch(f"/users/{uid}/profile", headers=admin, json={"telefono": None, "email": ""})):
+        assert r.status_code == 400 and "teléfono o un email" in r.json()["detail"]
+    assert client.patch(f"/users/{uid}/profile", headers=admin,
+                        json={"telefono": "", "email": f"q{uuid.uuid4().hex[:6]}@test.com"}).status_code == 200
+    assert _corregir(client, admin, t["id"], "").status_code == 200

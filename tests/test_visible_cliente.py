@@ -12,7 +12,7 @@ from backend.app.main import app
 # models.EVENTOS_VISIBLES_CLIENTE: así nadie lo publica (ni lo esconde) sin decidirlo.
 INTERNOS = {"nota_interna", "tag_agregado", "tag_eliminado", "tag_editado", "campo_editado", "ticket_clonado",
             "ticket_relacionado", "ticket_desasociado", "tiempo_editado", "ubicacion_cambiada", "envio_externo",
-            "presupuesto_creado", "presupuesto_modificado", "presupuesto_nota"}
+            "presupuesto_creado", "presupuesto_modificado", "presupuesto_nota", "telefono_corregido"}
 
 
 def test_cada_tipo_de_evento_esta_clasificado():

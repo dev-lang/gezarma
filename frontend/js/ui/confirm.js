@@ -85,5 +85,15 @@ const promptDialog = (title, valor = '', { okLabel = 'Guardar', multilinea = fal
         campo.focus(); campo.select();
     });
 };
+/** Guarda un teléfono con `enviar(otraPersona)`. Si ya es de otro cliente, pregunta y lo manda de nuevo; null si cancela. */
+const telefonoRepetido = async enviar => {
+    try { return await enviar(false); } catch (err) {
+        if (!err.detail?.clientes) throw err;
+        const seguir = await confirmDialog(err.message, 'Si comparten el número, guardalo igual.', 'Es otra persona',
+            { peligro: false, cancelLabel: 'Cancelar' });
+        return seguir ? enviar(true) : null;
+    }
+};
+window.telefonoRepetido = telefonoRepetido;
 window.confirmDialog = confirmDialog;
 window.promptDialog = promptDialog;

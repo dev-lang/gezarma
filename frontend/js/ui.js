@@ -536,6 +536,27 @@ const ui = {
         link?.addEventListener('click', () => { link.href = WhatsApp.link(ticket.usuario_telefono, texto()); });
     },
 
+    /** Solo el teléfono, y solo el de un cliente: el resto de sus datos se edita en Administración. */
+    async _corregirTelefono(id) {
+        const actual = () => this._ticketCache[id]?.usuario_telefono || '';
+        let escrito = actual();
+        while (true) {
+            escrito = await promptDialog('Corregir teléfono', escrito);
+            if (escrito === null || escrito.trim() === actual()) return;
+            try {
+                const guardado = await telefonoRepetido(otra => api.request(`tickets/${id}/cliente/telefono`,
+                    { method: 'PUT', body: JSON.stringify({ telefono: escrito, otra_persona: otra }) }));
+                if (!guardado) return;
+                break;
+            } catch (err) { toast.error(err.message); }       // se vuelve a abrir con lo que se escribió
+        }
+        toast.success('Teléfono corregido.');
+        const t = await Gestion.refrescar(id);
+        if (this.currentTicketId !== id) return;
+        document.getElementById('client-telefono').innerText = t.usuario_telefono || I18N.t('Sin registrar');
+        this._botonWhatsApp(t);
+    },
+
     /** Pestañas: la activa queda marcada y es la única a la que llega Tab; a la otra se va con las flechas. */
     _marcarPestana(btn, activa) {
         btn.setAttribute('aria-selected', String(activa));
@@ -638,6 +659,9 @@ const ui = {
         document.getElementById('client-telefono').innerText  = ticket.usuario_telefono || 'Sin registrar';
         document.getElementById('client-rol').innerText       = rolLabels[ticket.usuario_rol] || ticket.usuario_rol || '—';
         this._botonWhatsApp(ticket);
+        const corregir = document.getElementById('client-telefono-corregir');
+        corregir?.classList.toggle('hidden', !this._esTaller() || ticket.usuario_rol !== 'cliente');
+        corregir?.addEventListener('click', () => this._corregirTelefono(ticket.id));
 
         // Tags
         const tagsEl = document.getElementById('detail-tags');
