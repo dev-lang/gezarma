@@ -179,3 +179,9 @@ def test_no_nombran_algo_que_ya_no_esta(archivo):
     titulos = {re.sub(r"[^\w\- ]", "", t.lower()).strip().replace(" ", "-") for t in re.findall(r"^#+ (.+)$", texto, re.M)}
     assert set(re.findall(r"\]\(#([^)]+)\)", texto)) <= titulos
     assert all((raiz / r).exists() for r in re.findall(r"\]\((?!https?:|#)([^)#]+)\)", texto))
+
+
+def test_cada_forma_de_instalar_dice_si_se_probo():
+    texto = (FRONTEND.parent / "README.md").read_text(encoding="utf-8")
+    formas = re.split(r"^### ", texto[texto.index("\n## Instalación\n"):texto.index("\n### Primer ingreso\n")], flags=re.M)[1:]
+    assert len(formas) == 2 and all(re.search(r"^\*(Probado el \d\d/\d\d/\d{4}|Sin probar todavía)", f, re.M) for f in formas)

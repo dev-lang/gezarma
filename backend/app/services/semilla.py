@@ -44,7 +44,8 @@ def sembrar(db: Session) -> bool:
     db.commit()
     if nueva or clave:
         url = db.get_bind().url
-        ventana.primer_ingreso(clave, (url.database or str(url)) if nueva else None)
+        donde = Path(url.database).resolve() if url.database else url
+        ventana.primer_ingreso(clave, str(donde) if nueva else None)
     return nueva
 
 

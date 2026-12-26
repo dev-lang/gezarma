@@ -2,7 +2,7 @@
 
 Sistema de gestión de **RMA** (devoluciones, garantías y reparaciones) para un servicio técnico: los clientes cargan sus reclamos y siguen el estado del equipo, y el taller diagnostica, repara, presupuesta y despacha, con historial completo de cada caso.
 
-Backend en **FastAPI** + SQLAlchemy (SQLite por defecto) y frontend en HTML/JS sin build, servido por la misma app: funciona sin internet.
+Backend en **FastAPI** + SQLAlchemy (SQLite) y frontend en HTML/JS sin build, servido por la misma app: funciona sin internet.
 
 ![Panel de control](docs/capturas/01-panel.png)
 
@@ -130,7 +130,7 @@ Personalizar el panel: cada bloque se arrastra, cambia de ancho o se oculta; se 
 
 | Acción | Cliente | Técnico | Administrador |
 |---|:---:|:---:|:---:|
-| Registrarse por su cuenta | ✅ | — | — |
+| Registrarse por su cuenta | si el taller lo habilita | — | — |
 | Crear tickets | ✅ | ✅ | ✅ |
 | Ver tickets | solo los suyos | todos | todos |
 | Comentar | ✅ | ✅ | ✅ |
@@ -157,84 +157,50 @@ Personalizar el panel: cada bloque se arrastra, cambia de ancho o se oculta; se 
 
 El **seguimiento público** (`/seguimiento`) no requiere usuario: lo puede consultar cualquiera que tenga el N° de RMA **y** el N° de serie del equipo, y muestra solo el estado, la línea de tiempo y los datos de envío.
 
-El registro público siempre crea usuarios **cliente**. Los técnicos y administradores los crea un administrador desde *Administración → Usuarios → Nuevo usuario*.
+El registro público, que nace apagado, siempre crea usuarios **cliente**. Los técnicos y administradores los crea un administrador desde *Administración → Usuarios → Nuevo usuario*.
 
 ## Instalación
 
-### Con Docker (recomendado)
+- **¿Es la PC del taller?** Con Windows se instala con doble clic: [En la PC del taller](#en-la-pc-del-taller-windows).
+- **¿Es un servidor o un NAS?** [Con Docker](#en-un-servidor-o-un-nas-docker).
+
+El navegador no necesita internet: los estilos, la letra y los gráficos los sirve la propia app. Para cambiar el programa, o correrlo a mano en Linux o Mac, ver [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+### En la PC del taller (Windows)
+
+1. Instalá [Python](https://www.python.org/downloads/) 3.12 a 3.15, marcando **Add python.exe to PATH**.
+2. Bajá GEZARMA con el botón *Code → Download ZIP* de esta página y descomprimilo en una carpeta fija, por ejemplo `C:\gezarma`. Ahí van a quedar tus datos.
+3. Doble clic en **`GEZARMA.bat`**. La primera vez arma el entorno solo (hace falta internet), y cuando el servidor está listo abre el navegador.
+
+La ventana del servidor tiene que quedar abierta mientras se usa. Ahí se lee:
+
+- la dirección para entrar desde el celular u otra PC de la misma red;
+- la primera vez, el usuario y la contraseña (ver [Primer ingreso](#primer-ingreso)). Si aparece «Se creó una base nueva» y ya usabas GEZARMA, esa no es la carpeta donde están tus datos: no cargues nada ahí;
+- si no arranca, qué hacer.
+
+Si el servidor ya estaba andando, el doble clic solo abre el navegador. Para frenarlo, `Ctrl + C` o cerrar la ventana. Para tenerlo a mano: clic derecho sobre `GEZARMA.bat` → *Enviar a* → *Escritorio (crear acceso directo)*.
+
+Problemas comunes:
+
+- **«No se encontró Python»**: falta instalarlo, o no se marcó *Add python.exe to PATH*. Volvé a correr el instalador.
+- **«El puerto 8000 lo está usando otro programa»**: en las propiedades del acceso directo, agregá otro al final de *Destino*: `…\GEZARMA.bat 8080`.
+- **Desde el celular no abre**: puede ser el firewall. La primera vez, Windows pregunta si se permite el acceso: hay que aceptar en redes privadas.
+
+*Probado el 22/12/2026 en una PC con Windows. Lo que cambió después en `GEZARMA.bat` (la dirección para el celular y qué hacer si no arranca), sin probar todavía en Windows.*
+
+### En un servidor o un NAS (Docker)
 
 ```bash
 git clone https://github.com/dev-lang/gezarma.git
 cd gezarma
-cp .env.example .env          # completá al menos SECRET_KEY y ADMIN_PASSWORD
+cp .env.example .env          # todo es opcional
 docker compose up -d --build
+docker compose logs gezarma   # la primera vez, acá está la contraseña de admin
 ```
 
-La app queda en <http://localhost:8000> (el puerto se cambia con `PORT` en `.env`). La base de datos y los adjuntos se guardan en el volumen `gezarma-data`, así que sobreviven a reconstruir o borrar el contenedor.
+La app queda en <http://localhost:8000> (el puerto se cambia con `PORT` en `.env`). La base de datos y los adjuntos se guardan en el volumen `gezarma-data`, así que sobreviven a reconstruir o borrar el contenedor. Para publicarla en internet, ver [Deploy](#deploy).
 
-Para pasar a una versión nueva, ver [Actualizar](#actualizar).
-
-> **Al actualizar una instalación anterior a noviembre 2026:** una migración pasa a UTC las fechas que se guardaban en hora local, usando `TIMEZONE`. Si el servidor viejo no estaba en hora argentina, definí `TIMEZONE` con su zona **antes** de actualizar.
-
-### Local (sin Docker)
-
-Requiere Python 3.12 o más nuevo (hay paquetes listos para Windows y Linux hasta la 3.15).
-
-```bash
-python -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r backend/requirements.txt
-cp .env.example .env           # opcional
-uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-Se ejecuta desde la raíz del repo. Por defecto la base (`rma_system.db`) y los adjuntos (`uploads/`) quedan en esa misma carpeta.
-
-> El navegador no necesita internet: los estilos, la letra y los gráficos los sirve la propia app.
-
-#### En Windows, con doble clic
-
-Doble clic en **`GEZARMA.bat`**: arranca el servidor y abre el navegador cuando está listo. La primera vez arma el entorno solo (hace falta Python 3.12 a 3.15, e internet). Si el servidor ya estaba andando, solo abre el navegador. Para frenarlo, `Ctrl + C` o cerrar la ventana.
-
-La ventana del servidor tiene que quedar abierta mientras se usa. Ahí se lee:
-
-- la dirección para entrar desde el celular u otra PC de la misma red. Si no abre, puede ser el firewall: la primera vez, Windows pregunta si se permite el acceso, y hay que aceptar en redes privadas;
-- la primera vez, el usuario y la contraseña (ver [Primer ingreso](#primer-ingreso)). Si aparece «Se creó una base nueva» y ya usabas GEZARMA, esa no es la carpeta donde están tus datos: no cargues nada ahí;
-- si no arranca, qué hacer.
-
-Para tenerlo a mano: clic derecho sobre `GEZARMA.bat` → *Enviar a* → *Escritorio (crear acceso directo)*. Para usar otro puerto: `GEZARMA.bat 8080`.
-
-#### En Windows, a mano (PowerShell)
-
-La primera vez, **parado en la carpeta del repo** (la que tiene `backend`, `frontend` y este README):
-
-```powershell
-cd C:\ruta\a\gezarma
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r backend\requirements.txt
-copy .env.example .env         # opcional
-uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
-```
-
-Abrí <http://localhost:8000>. Para frenarlo: `Ctrl + C`.
-
-Los días siguientes alcanza con entrar a la carpeta, activar el entorno y arrancar:
-
-```powershell
-cd C:\ruta\a\gezarma
-.venv\Scripts\Activate.ps1
-uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
-```
-
-Para pasar a una versión nueva, ver [Actualizar](#actualizar).
-
-Problemas comunes:
-
-- **"la ejecución de scripts está deshabilitada en este sistema"** al activar el entorno: es la política de PowerShell. Habilitala solo para tu usuario (una vez) con `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, o usá `cmd` y activá con `.venv\Scripts\activate.bat`.
-- **`ModuleNotFoundError: No module named 'backend'`**: `uvicorn` se ejecutó desde otra carpeta (por ejemplo, dentro de `.venv` o de `backend`). Volvé a la raíz del repo y ejecutalo de nuevo.
-- **El prompt no muestra `(.venv)` adelante**: el entorno no está activo y `uvicorn` o los paquetes no se encuentran. Activalo de nuevo.
-- **El puerto 8000 está ocupado**: usá otro, por ejemplo `--port 8080`.
+*Sin probar todavía en una máquina real.*
 
 ### Primer ingreso
 
@@ -244,7 +210,7 @@ Usuario **`admin`**. La primera vez, la contraseña aparece en la ventana del se
 docker compose logs gezarma
 ```
 
-En el mismo recuadro dice dónde se creó la base. La contraseña es temporal: al entrar se pide cambiarla. Si reiniciás GEZARMA antes de entrar, aparece otra y vale la última. No queda guardada en ningún archivo.
+En el mismo recuadro dice dónde se creó la base. La contraseña es temporal: al entrar se pide cambiarla. Si reiniciás GEZARMA antes de entrar, aparece otra y vale la última.
 
 Si preferís elegirla, definí `ADMIN_PASSWORD` en el `.env` antes de abrir por primera vez. Después del primer ingreso, cambiar `ADMIN_PASSWORD` no modifica la clave de `admin`: si se perdió, seguí *No puedo entrar*.
 
@@ -301,7 +267,7 @@ Todo se configura con variables de entorno o con un archivo `.env` en la raíz (
 | `ADMIN_PASSWORD` | una al azar | Contraseña del `admin` inicial (solo al crear la base). Sin definir, se muestra en la ventana del servidor. |
 | `ADMIN_EMAIL` | `admin@gezarma.local` | Email del `admin` inicial. |
 | `TIMEZONE` | `America/Argentina/Buenos_Aires` | Zona horaria del negocio (nombre IANA). Las fechas se guardan en UTC y cada navegador las muestra en su hora local; esta zona se usa para las exportaciones a CSV/Excel. |
-| `DATABASE_URL` | `sqlite:///./rma_system.db` | Base de datos (cualquier URL de SQLAlchemy). En Docker está fija a `/data`. |
+| `DATABASE_URL` | `sqlite:///./rma_system.db` | Ruta de la base SQLite: es lo único probado. En Docker está fija a `/data`. |
 | `UPLOAD_DIR` | `uploads` | Carpeta de adjuntos. En Docker está fija a `/data/uploads`. |
 | `BACKUP_DIR` | `backups` junto a la base | Carpeta de las copias de seguridad (solo SQLite). Cambiarla las muda, no las duplica: para tenerlas también en otro disco, ver *Backups*. |
 | `BACKUP_AUTOMATICO` | `1` | Copia automática una vez por día. `0` la apaga (se pueden seguir haciendo a mano). |
@@ -475,6 +441,8 @@ Si en lugar del volumen usás una carpeta del host (por ejemplo en un NAS: `./da
 ### Actualizar
 
 Qué cambió está en [`NOVEDADES.md`](NOVEDADES.md); la versión instalada se ve en *Administración → Ajustes → General*. La base se actualiza sola al abrir, y antes queda una copia en `antes-de-actualizar/`.
+
+> **Si venís de una versión anterior a noviembre de 2026:** una migración pasa a UTC las fechas que se guardaban en hora local, usando `TIMEZONE`. Si el servidor viejo no estaba en hora argentina, definí `TIMEZONE` con su zona **antes** de actualizar.
 
 **Con Docker:** `git pull && docker compose up -d --build`.
 

@@ -33,6 +33,14 @@ def test_la_primera_vez_explica_como_entrar_y_que_la_base_es_nueva(tmp_path):
     assert clave not in (tmp_path / "registros" / "gezarma.log").read_text(encoding="utf-8")
 
 
+def test_dice_la_ruta_entera_aunque_en_el_env_sea_relativa(tmp_path):
+    (tmp_path / "gezarma").mkdir()
+    env = {**os.environ, "DATABASE_URL": "sqlite:///./datos.db", "UPLOAD_DIR": "up", "PYTHONPATH": str(config.ROOT_DIR), "PYTHONIOENCODING": "utf-8"}
+    programa = "from backend.app.services import semilla\nfrom backend.app import database\ndatabase.run_migrations()\nsemilla.sembrar(database.SessionLocal())"
+    r = subprocess.run([sys.executable, "-c", programa], cwd=tmp_path / "gezarma", env=env, capture_output=True, timeout=30, encoding="utf-8")
+    assert f"Se creó una base nueva en {tmp_path / 'gezarma' / 'datos.db'}" in r.stdout, r.stderr[-500:]
+
+
 def test_con_ADMIN_PASSWORD_dice_donde_esta_y_no_cual_es(arrancar, capsys, monkeypatch):  # noqa: F811
     monkeypatch.setattr(config, "ADMIN_PASSWORD", "La-elegida-1")
     vistos = []
