@@ -79,6 +79,8 @@ def _literal(nodo):
         return ["".join(partes)]
     if isinstance(nodo, ast.IfExp):
         return _literal(nodo.body) + _literal(nodo.orelse)
+    if isinstance(nodo, ast.Dict):           # {"mensaje": "…", "clientes": […]}
+        return [t for v in nodo.values for t in _literal(v)]
     return []
 
 

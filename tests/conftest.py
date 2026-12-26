@@ -35,6 +35,7 @@ os.environ.update(ENTORNO)
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from backend.app import ajustes, database  # noqa: E402
 from backend.app.main import app  # noqa: E402
 
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
@@ -44,6 +45,10 @@ DB_PATH = os.path.join(_TMP, "test.db")
 @pytest.fixture(scope="session")
 def client():
     with TestClient(app) as c:
+        with database.SessionLocal() as db:         # una instalación nueva nace con el registro cerrado
+            ajustes.set(db, "registro_publico", True)
+            db.commit()
+        ajustes.invalidar_cache()
         yield c
 
 

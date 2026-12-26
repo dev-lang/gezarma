@@ -16,6 +16,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from .. import ajustes, auth, config, models
+from . import ventana
 from .rubros import SEMILLA_PLANTILLAS
 
 ARCHIVO = Path(__file__).resolve().parent.parent / "datos" / "semilla.json"
@@ -29,31 +30,41 @@ def sembrar(db: Session) -> bool:
     datos = json.loads(ARCHIVO.read_text(encoding="utf-8"))
 
     nueva = not db.query(models.Usuario.id).first()      # antes de crear al admin
-    _admin(db)
+    clave = _admin(db)
     _si_esta_vacia(db, models.Producto, datos["productos"])
     _si_esta_vacia(db, models.Repuesto, datos["repuestos"])
     if nueva:
         db.add_all(models.Tag(**fila) for fila in datos["etiquetas"])
         db.add_all(models.PlantillaPresupuesto(**fila, activo=True) for fila in datos["plantillas_presupuesto"])
+        # Las cuentas las crea el taller hasta que decida otra cosa. El valor por defecto del ajuste
+        # sigue siendo que sí: una base en uso que nunca lo tocó no cambia.
+        ajustes.set(db, "registro_publico", False)
     _plantillas_diagnostico(db)
     _estados(db, datos["estados"])
     db.commit()
+    if clave:
+        ventana.primer_ingreso(clave)
     return nueva
 
 
-def _admin(db: Session) -> None:
-    if db.query(models.Usuario).filter_by(username="admin").first():
-        return
-    db.add(models.Usuario(
-        username="admin",
-        password_hash=auth.get_password_hash(config.ADMIN_PASSWORD),
-        nombre="Administrador GEZARMA",
-        email=config.ADMIN_EMAIL,
-        rol=models.UserRole.ADMINISTRADOR,
-        tipo_cliente=models.UserType.EMPRESA,
-        # Con la clave por defecto del repo, se obliga a cambiarla en el primer login
-        must_change_password=config.USING_DEFAULT_ADMIN_PASSWORD,
-    ))
+def _admin(db: Session) -> str | None:
+    """Crea al admin con ADMIN_PASSWORD o, si no está definida, con una clave temporal al azar, que
+    devuelve para mostrarla. Mientras nadie haya entrado con ella, cada arranque pone otra: la
+    ventana donde salió la anterior se pudo cerrar."""
+    admin = db.query(models.Usuario).filter_by(username="admin").first()
+    if admin and not ajustes.get(db, "admin_clave_generada"):
+        return None
+    if not admin:
+        admin = models.Usuario(username="admin", nombre="Administrador GEZARMA", email=config.ADMIN_EMAIL,
+                               rol=models.UserRole.ADMINISTRADOR, tipo_cliente=models.UserType.EMPRESA)
+        db.add(admin)
+    elegida = config.ADMIN_PASSWORD
+    ajustes.set(db, "admin_clave_generada", not elegida)
+    if not elegida:
+        return auth.clave_temporal(admin)
+    admin.password_hash = auth.get_password_hash(elegida)
+    admin.must_change_password = elegida == config.CLAVE_PUBLICADA
+    return None
 
 
 def _si_esta_vacia(db: Session, modelo, filas: list) -> None:

@@ -5,6 +5,8 @@ Qué cambió en cada versión. La versión es la fecha: se ve en *Administració
 ## 2026.12.26
 
 - **Saber que no hay copia:** si la copia automática falla y hace tres días que no sale ninguna, llega un aviso a la campana. Cada copia revisa la base: si está dañada avisa en el momento y no borra las copias anteriores. *Copias de seguridad* dice de cuándo es la última, por qué falló y cuántos adjuntos le faltan.
+- **Una instalación nueva nace cerrada:** la contraseña de `admin` ya no es una publicada: es temporal, distinta en cada instalación, y aparece en la ventana del servidor. El registro de clientes arranca apagado. Una instalación en uso no cambia.
+- **El mostrador confirma de quién es la cuenta:** al elegir un cliente que tiene clave y todavía no terminó ninguna reparación, recuerda confirmar nombre y teléfono, porque la pudo crear cualquiera por internet. Si el mail ya es de otro, se lo puede cargar sin el mail.
 
 ## 2026.12.25.2
 

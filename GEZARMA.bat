@@ -55,7 +55,8 @@ echo   Dejar esta ventana abierta. Para frenarlo: Ctrl+C
 echo.
 rem Abre el navegador cuando el servidor ya responde
 start "" /b powershell -NoProfile -Command "for($i=0;$i -lt 90;$i++){try{$c=New-Object Net.Sockets.TcpClient('127.0.0.1',%PUERTO%);$c.Close();Start-Process '%URL%';break}catch{Start-Sleep 1}}"
-"%PY%" -m uvicorn backend.app.main:app --host 0.0.0.0 --port %PUERTO%
+rem Sin la lista de pedidos: taparia lo que el servidor dice al arrancar, como la clave de la primera vez
+"%PY%" -m uvicorn backend.app.main:app --host 0.0.0.0 --port %PUERTO% --no-access-log
 echo.
 echo El servidor se detuvo.
 pause

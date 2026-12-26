@@ -261,7 +261,7 @@ const Recepcion = (() => {
             $('ing-cli-elegido').classList.toggle('hidden', m !== 'elegido');
             $('ing-cli-elegido').classList.toggle('flex', m === 'elegido');
             $('ing-cli-nuevo').classList.toggle('hidden', m !== 'nuevo');
-            telefonoRepetido([]);
+            repetido('');
             // Al cambiar de modo, los errores del modo anterior ya no aplican
             ['ing-cli-buscar', 'ing-cli-nombre', 'ing-cli-telefono', 'ing-cli-email'].forEach(id => { marcar(id, ''); delete delServidor[id]; });
             // Foco inmediato (con demora, lo que se empieza a tipear podía ir al campo equivocado)
@@ -269,29 +269,46 @@ const Recepcion = (() => {
             if (m === 'nuevo') { _estado.cliente = null; $('ing-cli-nombre').focus(); }
             _estado.modoCliente = m;
         };
+        /** Qué hacer si el teléfono o el mail ya son de otra cuenta. Vacío: no se ve. */
+        function repetido(html) {
+            const caja = $('ing-cli-repetido');
+            caja.innerHTML = html;
+            caja.classList.toggle('hidden', !html);
+            return caja;
+        }
         /** El teléfono ya es de otra ficha: se elige esa, o se sigue con la nueva (una familia comparte teléfono). */
         function telefonoRepetido(fichas) {
-            const caja = $('ing-tel-repetido'), tel = $('ing-cli-telefono').value.trim();
-            const activas = fichas.filter(c => c.activo);
+            const tel = $('ing-cli-telefono').value.trim(), activas = fichas.filter(c => c.activo);
             const deshabilitadas = fichas.filter(c => !c.activo).slice(activas.length ? 0 : 1);   // la primera ya está en el error del campo
-            caja.classList.toggle('hidden', !fichas.length);
-            caja.innerHTML = fichas.length ? `
+            const caja = repetido(`
                 ${deshabilitadas.map(c => `<p class="text-amber-800">${esc(I18N.t(
                     'Ese teléfono es de {0}, que tiene la cuenta deshabilitada: pedile a un administrador que la habilite.', c.nombre))}</p>`).join('')}
                 <div class="flex flex-wrap items-center gap-x-5 gap-y-2 font-semibold">
                     ${activas.map(c => `<button type="button" data-elegir="${c.id}" class="text-blue-600 hover:text-blue-800">${esc(I18N.t('Elegir a {0}', c.nombre))}</button>`).join('')}
                     <button type="button" data-otra class="text-blue-600 hover:text-blue-800">${esc(I18N.t('Es otra persona'))}</button>
-                </div>` : '';
-            caja.querySelectorAll('[data-elegir]').forEach(b => b.addEventListener('click', () => {
-                elegir({ ...fichas.find(c => c.id === +b.dataset.elegir), telefono: tel });
-                $('mostrador-submit').focus();
+                </div>`);
+            caja.querySelectorAll('[data-elegir]').forEach(b => b.addEventListener('click', async () => {
+                try {
+                    elegir(await api.request(`mostrador/clientes/${b.dataset.elegir}`));     // se ve lo mismo que al buscarlo
+                    $('mostrador-submit').focus();
+                } catch (err) { toast.error(err.message); }
             }));
-            caja.querySelector('[data-otra]')?.addEventListener('click', () => {
+            caja.querySelector('[data-otra]').addEventListener('click', () => {
                 _estado.otraPersona = tel;
-                telefonoRepetido([]);
+                repetido('');
                 delete delServidor['ing-cli-telefono'];
                 $('mostrador-form').requestSubmit();
             });
+        }
+        /** El mail es único: si es otra persona se la carga sin él, y tiene que quedar el teléfono. */
+        function emailRepetido() {
+            repetido(`<button type="button" data-sin-email class="text-left font-semibold text-blue-600 hover:text-blue-800">${esc(I18N.t('No es la misma persona: cargarla sin el email'))}</button>`)
+                .querySelector('[data-sin-email]').addEventListener('click', () => {
+                    $('ing-cli-email').value = '';
+                    delete delServidor['ing-cli-email'];
+                    repetido('');
+                    $('mostrador-form').requestSubmit();
+                });
         }
         // ¿Sirve para escribirle? No bloquea: puede ser un fijo. Si el número ya tiene un error, alcanza con ese
         const avisarWhatsApp = () => {
@@ -300,13 +317,15 @@ const Recepcion = (() => {
             $('ing-tel-aviso')?.classList.toggle('hidden', !avisar);
         };
         WhatsApp.preparar();
-        $('ing-cli-telefono').addEventListener('input', () => { telefonoRepetido([]); $('ing-tel-aviso').classList.add('hidden'); });
+        $('ing-cli-telefono').addEventListener('input', () => { repetido(''); $('ing-tel-aviso').classList.add('hidden'); });
+        $('ing-cli-email').addEventListener('input', () => repetido(''));
         $('ing-cli-telefono').addEventListener('blur', () => setTimeout(avisarWhatsApp, 200));   // después del click, como los errores
         const elegir = c => {
             _estado.cliente = c;
             $('ing-cli-elegido-nombre').textContent = c.nombre;
             $('ing-cli-elegido-datos').textContent = [c.telefono, c.email, c.tipo_cliente === 'empresa' ? 'Empresa' : null]
                 .filter(Boolean).join(' · ') || 'Sin datos de contacto';
+            $('ing-cli-confirmar').classList.toggle('hidden', !c.confirmar);
             clientes.cerrar();
             modo('elegido');
             $('ing-producto').focus();
@@ -676,6 +695,7 @@ const Recepcion = (() => {
                     $(campo).scrollIntoView({ behavior: 'smooth', block: 'center' });
                     $(campo).focus({ preventScroll: true });
                     if (err.detail?.clientes) telefonoRepetido(err.detail.clientes);
+                    if (err.detail?.email_repetido) emailRepetido();
                 }
                 toast.error(err.message);
             } finally {
@@ -697,7 +717,7 @@ const Recepcion = (() => {
             const mismo = _estado.cliente || { id: t.usuario_id, nombre: t.usuario_nombre, telefono: t.usuario_telefono,
                                                email: t.usuario_email, tipo_cliente: $('ing-cli-tipo').value };   // era nuevo
             cerrarMostrador();
-            abrirMostrador({ cliente: mismo });
+            abrirMostrador({ cliente: { ...mismo, confirmar: false } });      // ya se confirmó con el equipo anterior
         });
     }
 

@@ -1,3 +1,5 @@
+import secrets
+import string
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 import bcrypt
@@ -36,6 +38,19 @@ def get_password_hash(password: str) -> str:
     if password_too_long(password):
         raise ValueError(f"La contraseña no puede superar los {BCRYPT_MAX_BYTES} bytes")
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+# Se leen en la ventana y se copian a mano: sin los que se confunden (0 O, 1 l I)
+_LEGIBLES = "".join(c for c in string.ascii_letters + string.digits if c not in "0O1lI")
+
+
+def clave_temporal(u: models.Usuario) -> str:
+    """Le pone una clave que tiene que cambiar al entrar y cierra sus sesiones. No se guarda en claro."""
+    clave = "".join(secrets.choice(_LEGIBLES) for _ in range(10))
+    u.password_hash = get_password_hash(clave)
+    u.must_change_password = True
+    u.token_version = (u.token_version or 0) + 1
+    return clave
+
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()

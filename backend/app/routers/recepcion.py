@@ -47,10 +47,16 @@ class IngresoIn(BaseModel):
     firma:         Optional[FirmaIn] = None
 
 
-def _cliente_out(u: models.Usuario) -> dict:
-    return {"id": u.id, "nombre": u.nombre, "email": u.email, "telefono": u.telefono,
-            "tipo_cliente": u.tipo_cliente, "username": u.username,
-            "tiene_clave": bool(u.password_hash), "activo": u.activo}
+def _fichas(db: Session, clientes: list) -> list:
+    """`confirmar`: tiene clave, así que la cuenta la pudo crear cualquiera por internet con el nombre de
+    otro, y todavía no se le terminó ninguna reparación."""
+    T = models.Ticket
+    con_clave = [u.id for u in clientes if u.password_hash]
+    conocidos = {i for (i,) in db.query(T.usuario_id).filter(
+        T.usuario_id.in_(con_clave), T.estado.in_(estados.terminados(db))).distinct()} if con_clave else set()
+    return [{"id": u.id, "nombre": u.nombre, "email": u.email, "telefono": u.telefono,
+             "tipo_cliente": u.tipo_cliente, "username": u.username, "tiene_clave": bool(u.password_hash),
+             "activo": u.activo, "confirmar": bool(u.password_hash) and u.id not in conocidos} for u in clientes]
 
 
 @router.get("/mostrador/clientes")
@@ -72,7 +78,16 @@ def buscar_clientes(q: str = Query("", max_length=100), db: Session = Depends(da
                 .filter(models.Usuario.rol == models.UserRole.CLIENTE, models.Usuario.activo.is_(True),
                         or_(*condiciones))
                 .order_by(models.Usuario.nombre).limit(10).all())
-    return [_cliente_out(u) for u in clientes]
+    return _fichas(db, clientes)
+
+
+@router.get("/mostrador/clientes/{cliente_id}")
+def ficha_de_cliente(cliente_id: int, db: Session = Depends(database.get_db), _: models.Usuario = Depends(TALLER)):
+    """Lo mismo que da la búsqueda, de uno solo: para el que se elige desde el aviso de teléfono repetido."""
+    u = db.query(models.Usuario).filter_by(id=cliente_id, rol=models.UserRole.CLIENTE.value).first()
+    if not u:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    return _fichas(db, [u])[0]
 
 
 @router.post("/mostrador/ingreso", response_model=schemas.Ticket)

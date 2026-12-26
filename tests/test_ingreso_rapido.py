@@ -48,7 +48,7 @@ def test_si_hay_una_activa_gana_su_mensaje(client, admin, cuenta):
 def test_el_mail_de_alguien_del_taller_no_manda_a_buscarlo_entre_los_clientes(client, admin, cuenta):
     u, _, mail = cuenta(rol="tecnico")
     r = _ingresar(client, admin, {"cliente_nuevo": _nuevo(email=mail)})
-    assert r.status_code == 400 and r.json()["detail"] == "Ese email ya está en uso."
+    assert r.status_code == 409 and r.json()["detail"]["mensaje"] == "Ese email ya está en uso."
 
 
 # ── Prioridad ────────────────────────────────────────────────────────────────

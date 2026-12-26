@@ -164,12 +164,11 @@ def crear_cliente(db: Session, nombre: str, telefono: str, email: str, tipo_clie
     if email and (len(email) > 254 or not re.match(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$", email)):
         _error("Email inválido.")
     otro = db.query(models.Usuario).filter(func.lower(models.Usuario.email) == email).first() if email else None
-    if otro and otro.rol != models.UserRole.CLIENTE.value:
-        _error("Ese email ya está en uso.")                            # del taller: no está en la lista de clientes
-    if otro and otro.activo:
-        _error("Ya hay un cliente con ese email: buscalo y elegilo de la lista.")
-    if otro:
-        _error(f"Ese email es de {otro.nombre}, que tiene la cuenta deshabilitada: pedile a un administrador que la habilite.")
+    if otro:           # es único: si es otra persona, se la carga sin el mail (la pantalla lo ofrece)
+        raise HTTPException(status_code=409, detail={"email_repetido": True, "mensaje":
+            "Ese email ya está en uso." if otro.rol != models.UserRole.CLIENTE.value else     # del taller: no está en la lista
+            "Ya hay un cliente con ese email: buscalo y elegilo de la lista." if otro.activo else
+            f"Ese email es de {otro.nombre}, que tiene la cuenta deshabilitada: pedile a un administrador que la habilite."})
     if tipo_cliente not in {t.value for t in models.UserType}:
         _error("Tipo de cliente inválido.")
     u = models.Usuario(username=username_para(db, nombre), password_hash=None, nombre=nombre,

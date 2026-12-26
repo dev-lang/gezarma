@@ -109,7 +109,7 @@ def test_email_repetido_pide_elegir_de_la_lista(client, tecnico, admin):
                                                    "password": "secret1", "rol": "cliente"})
     r = client.post("/mostrador/ingreso", headers=tecnico, json={
         "cliente_nuevo": {"nombre": "Otro", "email": f"{nombre.upper()}@test.com"}, "ticket": EQUIPO})
-    assert r.status_code == 400 and "elegilo de la lista" in r.json()["detail"]
+    assert r.status_code == 409 and "elegilo de la lista" in r.json()["detail"]["mensaje"]
 
 
 def test_mostrador_es_solo_para_el_taller(client, make_user, make_ticket):

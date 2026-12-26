@@ -91,7 +91,7 @@ const Barra = (() => {
     }
 
     // ── Marca del taller: nombre y logo (Ajustes → General) ───────────────
-    let _marca = { nombre: 'GEZARMA', logo: null, registro_publico: true };
+    let _marca = { nombre: 'GEZARMA', logo: null, registro_publico: false };   // «Registrate» recién cuando se sabe que se puede
     async function marca() {
         try {
             const r = await fetch('/config/marca');

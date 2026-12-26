@@ -9,9 +9,8 @@ correr esto ya tiene la base en la mano, así que no abre nada nuevo.
 """
 import sys
 
-from . import database, models
+from . import ajustes, auth, database, models
 from .database import SessionLocal
-from .routers.users import clave_temporal
 from .services import backups, candado
 
 
@@ -34,7 +33,9 @@ def recuperar(db, username: str) -> str:
         raise NoSePuede(f"«{username}» es un cliente. Su clave se cambia desde Administración → Usuarios.")
     if not u.activo:
         raise NoSePuede(f"La cuenta «{username}» está deshabilitada y así queda. Entrá con otro administrador para habilitarla.")
-    clave = clave_temporal(u)
+    clave = auth.clave_temporal(u)
+    if username == "admin":
+        ajustes.set(db, "admin_clave_generada", False)      # si no, al abrir se generaría otra
     db.query(models.LoginAttempt).filter_by(username=username, exitoso=False).delete()
     db.add(models.Auditoria(accion="RECUPERAR_ACCESO", ip_address="",
                             detalle=f"Clave temporal para «{username}» generada desde la PC del servidor"))

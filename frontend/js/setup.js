@@ -386,7 +386,7 @@ const Setup = (() => {
                     </div>
                 </div>`) + tarjeta(`<div class="space-y-3">
                     ${interruptor('su-seguimiento', 'Seguimiento público de reparaciones', aj('seguimiento_publico'), 'El cliente consulta el estado con el N° de RMA y el de serie, sin cuenta (el QR del comprobante lleva ahí).')}
-                    ${interruptor('su-registro', 'Los clientes pueden crearse una cuenta', aj('registro_publico'), 'Si lo desactivás, las cuentas las crea el taller (por ejemplo, en el ingreso en mostrador).')}
+                    ${interruptor('su-registro', 'Los clientes pueden crearse una cuenta', aj('registro_publico'), 'Apagado, las cuentas las crea el taller (por ejemplo, en el ingreso en mostrador). Prendido, se registra cualquiera que llegue a la página.')}
                 </div>`);
             $('su-mail-on').addEventListener('change', e => $('su-mail-datos').classList.toggle('hidden', !e.target.checked));
             $('su-smtp-origen').addEventListener('change', e => $('su-smtp').classList.toggle('hidden', e.target.value !== 'panel'));

@@ -20,7 +20,7 @@ load_dotenv(ROOT_DIR / ".env", override=False)
 log = logging.getLogger("uvicorn.error")  # sale junto con los logs de uvicorn
 
 _DEFAULT_SECRET_KEY = "gezatek_super_secret_key_123"  # clave histórica publicada en el repo: nunca se usa
-_DEFAULT_ADMIN_PASSWORD = "admin123"
+CLAVE_PUBLICADA = "admin123"  # la que traía el README: si alguien la define, se cambia al entrar
 
 
 def _list(value: str) -> list:
@@ -78,7 +78,8 @@ CORS_ORIGINS = _list(os.getenv("CORS_ORIGINS", ""))
 API_DOCS = (os.getenv("API_DOCS") or "0").strip().lower() in ("1", "true", "si", "sí", "yes")   # /docs, /redoc
 
 # ── Admin inicial (usuario "admin"; solo se usa al crear una base nueva) ─────
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD") or _DEFAULT_ADMIN_PASSWORD
+# Vacía: services/semilla.py genera una y se muestra en la ventana del servidor
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD") or ""
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@gezarma.local")
 
 # ── Zona horaria ─────────────────────────────────────────────────────────────
@@ -116,9 +117,6 @@ BACKUP_AUTOMATICO = (os.getenv("BACKUP_AUTOMATICO") or "1").strip().lower() not 
 
 # ── Registro de errores ──────────────────────────────────────────────────────
 REGISTROS_DIR = _carpeta_de_datos() / "registros"
-
-USING_DEFAULT_ADMIN_PASSWORD = ADMIN_PASSWORD == _DEFAULT_ADMIN_PASSWORD
-
 
 def warn_insecure_defaults() -> None:
     if SECRET_KEY_LEGADA:

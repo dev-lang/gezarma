@@ -91,12 +91,13 @@ def test_base_nueva_igual_a_la_foto(sesion):
     admin = sesion.query(models.Usuario).one()
     assert (admin.username, admin.nombre, admin.email) == ("admin", "Administrador GEZARMA", config.ADMIN_EMAIL)
     assert (admin.rol, admin.tipo_cliente) == (models.UserRole.ADMINISTRADOR, models.UserType.EMPRESA)
-    assert auth.verify_password(config.ADMIN_PASSWORD, admin.password_hash)
-    assert admin.must_change_password == config.USING_DEFAULT_ADMIN_PASSWORD
+    assert auth.verify_password(config.ADMIN_PASSWORD, admin.password_hash) and not admin.must_change_password
+    # sin ADMIN_PASSWORD: tests/test_instalacion_nueva.py
+    assert {f.clave: f.valor for f in sesion.query(models.ConfigSistema)} == {"registro_publico": "0", "admin_clave_generada": "0"}
 
     # Y nada más: ninguna otra tabla recibe datos
     con_datos = {t for t, filas in _todo(sesion).items() if filas}
-    assert con_datos == set(FOTO) | {"usuarios", "diagnostica_plantillas"}
+    assert con_datos == set(FOTO) | {"usuarios", "diagnostica_plantillas", "config_sistema"}
 
 
 def test_segunda_corrida_no_agrega_ni_cambia_nada(sesion):

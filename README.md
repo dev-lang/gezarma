@@ -232,7 +232,17 @@ Problemas comunes:
 
 ### Primer ingreso
 
-Usuario **`admin`** con la contraseña de `ADMIN_PASSWORD`. Si no la definiste, la contraseña es `admin123` y el sistema pide cambiarla en el primer login. Ese usuario solo se crea si la base está vacía; cambiar `ADMIN_PASSWORD` después no modifica la clave de un admin existente.
+Usuario **`admin`**. La primera vez, la contraseña aparece en la ventana del servidor, en un recuadro que dice «PRIMER INGRESO». Con Docker:
+
+```bash
+docker compose logs gezarma
+```
+
+Es temporal: al entrar se pide cambiarla. Si reiniciás GEZARMA antes de entrar, aparece otra y vale la última. No queda guardada en ningún archivo.
+
+Si preferís elegirla, definí `ADMIN_PASSWORD` en el `.env` antes de abrir por primera vez. Después del primer ingreso, cambiar `ADMIN_PASSWORD` no modifica la clave de `admin`: si se perdió, seguí *No puedo entrar*.
+
+El registro de clientes nace cerrado: las cuentas las crea el taller. Se abre en la configuración inicial o en *Ajustes → General*.
 
 ### No puedo entrar
 
@@ -282,7 +292,7 @@ Todo se configura con variables de entorno o con un archivo `.env` en la raíz (
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` (1 día) | Duración de la sesión. |
 | `CORS_ORIGINS` | *(vacía)* | Orígenes externos que pueden llamar a la API, separados por coma. El frontend se sirve desde la misma app, así que normalmente queda vacía. |
 | `API_DOCS` | `0` | Con `1`, la documentación interactiva de la API queda en `/docs`. Pide archivos a internet. |
-| `ADMIN_PASSWORD` | `admin123` | Contraseña del `admin` inicial (solo al crear la base). |
+| `ADMIN_PASSWORD` | una al azar | Contraseña del `admin` inicial (solo al crear la base). Sin definir, se muestra en la ventana del servidor. |
 | `ADMIN_EMAIL` | `admin@gezarma.local` | Email del `admin` inicial. |
 | `TIMEZONE` | `America/Argentina/Buenos_Aires` | Zona horaria del negocio (nombre IANA). Las fechas se guardan en UTC y cada navegador las muestra en su hora local; esta zona se usa para las exportaciones a CSV/Excel. |
 | `DATABASE_URL` | `sqlite:///./rma_system.db` | Base de datos (cualquier URL de SQLAlchemy). En Docker está fija a `/data`. |
@@ -479,7 +489,7 @@ Los adjuntos no se tocan en ningún paso.
 
 ### Registro de errores
 
-Lo que sale por la ventana del servidor queda también en `registros/gezarma.log`, al lado de la base (en Docker, `/data/registros`): cinco archivos de 1 MB como mucho. Cada arranque anota la versión de GEZARMA y la de la base, de Python y del sistema, el espacio libre y la última copia de seguridad. Cuando la pantalla dice «Algo falló en el servidor», muestra un código de seis caracteres: con ese código se encuentra la línea en el archivo.
+Lo que sale por la ventana del servidor, menos la contraseña inicial, queda también en `registros/gezarma.log`, al lado de la base (en Docker, `/data/registros`): cinco archivos de 1 MB como mucho. Cada arranque anota la versión de GEZARMA y la de la base, de Python y del sistema, el espacio libre y la última copia de seguridad. Cuando la pantalla dice «Algo falló en el servidor», muestra un código de seis caracteres: con ese código se encuentra la línea en el archivo.
 
 No lleva los pedidos ni los valores que fallaron, para que no queden datos de clientes. Igual conviene mirarlo antes de mandarlo. No viaja en las copias de seguridad.
 

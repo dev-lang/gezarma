@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from typing import Optional
-from .. import database, models, schemas, idiomas, auth as auth_module
+from .. import ajustes, database, models, schemas, idiomas, auth as auth_module
 from ..services import ingresos
 
 router = APIRouter(tags=["auth"])
@@ -87,6 +87,8 @@ def login(
             detail="Cuenta deshabilitada. Contactá al administrador.",
         )
 
+    if user.username == "admin" and ajustes.get(db, "admin_clave_generada"):
+        ajustes.set(db, "admin_clave_generada", False)      # ya entró: al reiniciar no se genera otra
     ingresos.anotar(db, ip, clave, exitoso=True)
 
     token = auth_module.token_para(user)
@@ -123,8 +125,7 @@ def register(
 
     es_admin = current_user is not None and current_user.rol == models.UserRole.ADMINISTRADOR
     if not es_admin:
-        from .. import ajustes as ajustes_mod
-        if not ajustes_mod.get(db, "registro_publico"):
+        if not ajustes.get(db, "registro_publico"):
             raise HTTPException(status_code=403, detail="El registro de clientes está desactivado: pedile al taller que te cree la cuenta.")
         _check_registro(request.client.host if request.client else "desconocida")
     user_data.email = (user_data.email or "").strip().lower()
