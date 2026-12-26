@@ -54,6 +54,15 @@ const Barra = (() => {
         $('user-menu-btn')?.addEventListener('click', e => { e.stopPropagation(); crear(false); menu(); });
         $('menu-dark')?.addEventListener('click', () => { ui.toggleDark(); menu(false); });
         $('menu-logout')?.addEventListener('click', () => auth.logout({ aMano: true }));
+        $('menu-cerrar-todas')?.addEventListener('click', async () => {
+            menu(false);
+            if (!await confirmDialog(I18N.t('¿Cerrar tu sesión en todos los dispositivos?'),
+                I18N.t('También se cierra en este. Sirve si perdiste el celular o dejaste la sesión abierta en otra PC. Si alguien puede saber tu contraseña, cambiala.'),
+                I18N.t('Cerrar todas'), { peligro: false })) return;
+            try { await api.request('users/me/cerrar-sesiones', { method: 'POST' }); }
+            catch (err) { toast.error(err.message); return; }
+            auth.logout({ aMano: true });
+        });
         $('menu-horas')?.addEventListener('click', () => { menu(false); window.Horas?.abrir(); });
         $('menu-admin')?.addEventListener('click', () => { menu(false); ui.loadAdminPanel(); });
         $('menu-ir')?.addEventListener('click', () => { menu(false); window.Nav?.paleta(); });

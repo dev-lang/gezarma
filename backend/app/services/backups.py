@@ -196,6 +196,9 @@ y los adjuntos en {Path(config.UPLOAD_DIR).resolve()}
 A mano, los números de RMA siguen desde los de la copia y pueden repetir etiquetas ya pegadas.
 
 DESPUÉS DE RESTAURAR
+- Antes de que entren los demás, revisá Administración → Usuarios y Power BI: vuelven a estar activos
+  los que diste de baja y los accesos que revocaste después de esta copia. También vuelven como
+  estaban los datos de clientes que corregiste después.
 - En otra máquina (o sin la secret_key original) hay que volver a iniciar sesión.
 - Si la contraseña SMTP estaba cargada en el panel, hay que volver a cargarla en Ajustes.
 

@@ -31,7 +31,7 @@ DE_CLIENTE = {
     "POST /tickets/{ticket_id}/encuesta",
     "GET /budget/tickets/{ticket_id}/presupuesto", "PATCH /budget/tickets/{ticket_id}/presupuesto/estado",
     "GET /notifications/", "GET /notifications/unread-count", "POST /notifications/mark-read", "DELETE /notifications/{nid}",
-    "GET /users/tecnicos", "PATCH /users/{user_id}/profile", "PUT /users/me/idioma", "POST /users/change-password",
+    "GET /users/tecnicos", "PATCH /users/{user_id}/profile", "PUT /users/me/idioma", "POST /users/change-password", "POST /users/me/cerrar-sesiones",
     "GET /users/me/panel", "PUT /users/me/panel", "DELETE /users/me/panel",
     "GET /products/", "GET /config/estados", "GET /config/ajustes/publicos", "GET /portal/equipos",
 }
@@ -48,13 +48,13 @@ def _rutas(router=app):
 
 
 def _pedidos() -> list:
-    """[("GET /tickets/{ticket_id}", "GET", "/tickets/999999999")]"""
+    """[("GET /tickets/{ticket_id}", "GET", "/tickets/999999999")]. Al final, la que cierra la sesión del que la pide."""
     lista = []
     for r in _rutas():
         if isinstance(r, APIRoute):
             for metodo in sorted(r.methods):
                 lista.append((f"{metodo} {r.path}", metodo, re.sub(r"\{[^}]+\}", "999999999", r.path)))
-    return lista
+    return sorted(lista, key=lambda p: p[0] == "POST /users/me/cerrar-sesiones")
 
 
 def test_las_rutas_que_no_son_de_la_api():

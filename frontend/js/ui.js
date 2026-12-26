@@ -132,8 +132,10 @@ const ui = {
         // Administración está en el menú de usuario (barra.js)
         document.getElementById('menu-admin-wrap')?.classList.toggle('hidden', !isAdmin);
         document.getElementById('crear-wrap')?.classList.add('listo');   // "+" del celular (barra.js; solo < 640 px)
-        document.getElementById('menu-horas')?.classList.toggle('hidden', !isTechOrAdmin);
-        document.getElementById('menu-horas')?.classList.toggle('flex', isTechOrAdmin);
+        for (const id of ['menu-horas', 'menu-cerrar-todas']) {
+            document.getElementById(id)?.classList.toggle('hidden', !isTechOrAdmin);
+            document.getElementById(id)?.classList.toggle('flex', isTechOrAdmin);
+        }
         // Los dos botones de crear: el cliente ve uno solo, "Nuevo Ticket", lleno; en el taller el
         // principal es el ingreso en mostrador y "Nuevo ticket" queda al lado, con borde.
         const mostradorBtn = document.getElementById('mostrador-btn');
@@ -992,6 +994,34 @@ const ui = {
     },
 
     _userEditActivo: true,
+
+    /**
+     * Antes de deshabilitar a alguien del taller, o de sacarle el rol a un administrador: qué queda a su
+     * nombre y qué más hay que cerrar. Informa, no frena: con cualquier otro cambio da true sin preguntar.
+     */
+    async confirmarBaja(u, { rol, activo }) {
+        const seVa = u.activo && !activo, bajaDeRol = u.rol === 'administrador' && rol !== 'administrador';
+        if (u.rol === 'cliente' || !(seVa || bajaDeRol)) return true;
+        const quien = u.nombre || u.username, puntos = [];
+        const queda = await api.request(`users/${u.id}/baja`).catch(() => null);
+        if (!queda) puntos.push(I18N.t('No se pudo consultar qué tickets y accesos de Power BI tiene a su nombre: revisalos.'));
+        if (queda?.tickets_abiertos) {
+            puntos.push(queda.tickets_abiertos === 1 ? I18N.t('Tiene 1 ticket abierto a su nombre: asignáselo a otro.')
+                : I18N.t('Tiene {0} tickets abiertos a su nombre: asignáselos a otro.', queda.tickets_abiertos));
+        }
+        const accesos = queda?.accesos_bi || [];
+        if (accesos.length) puntos.push(I18N.t('Creó accesos de Power BI que siguen andando: {0}. Si se llevó alguno, revocalo.', accesos.map(a => a.nombre).join(', ')));
+        puntos.push(I18N.t('Si conocía la clave de admin, cambiala.'));
+        let extra = null;
+        if (accesos.length) {
+            extra = document.createElement('p');
+            extra.className = 'mb-5 text-sm';
+            extra.innerHTML = `<a href="/#admin=bi" target="_blank" class="font-semibold text-blue-600 hover:text-blue-800">${esc(I18N.t('Ver los accesos de Power BI'))}</a>`;
+        }
+        return confirmDialog(I18N.t(seVa ? '¿Deshabilitar a {0}?' : '¿Sacarle a {0} el rol de administrador?', quien),
+            [I18N.t(seVa ? 'Deja de poder entrar y se cierran sus sesiones.' : 'Sigue entrando, con menos permisos.'), ...puntos.map(p => `• ${p}`)].join('\n'),
+            I18N.t(seVa ? 'Deshabilitar' : 'Cambiar el rol'), { extra });
+    },
 
     _updateActivoToggle() {
         const btn   = document.getElementById('toggle-activo-btn');

@@ -630,7 +630,8 @@ const components = (() => {
             <td class="px-5 py-3"><span class="text-xs text-gray-400 capitalize">${esc(u.tipo_cliente || 'persona')}</span></td>
             <td class="px-5 py-3">${rolBadge(u.rol)}</td>
             <td class="px-5 py-3 text-center">${activoBadge(u.activo)}</td>
-            <td class="px-5 py-3 text-right space-x-3">
+            <td class="px-5 py-3 text-gray-500 text-xs whitespace-nowrap">${u.ultimo_ingreso ? esc(new Date(u.ultimo_ingreso).toLocaleDateString(I18N.locale)) : '—'}</td>
+            <td class="px-5 py-3 text-right space-x-1 whitespace-nowrap">
                 ${!isProtected ? `<button onclick="ui.openUserEditModalById(${Number(u.id)})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition" aria-label="Editar" title="Editar">${icono('lapiz', 'w-4 h-4')}</button>` : ''}
                 ${!isProtected ? `<button onclick="app.deleteUser(${u.id})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition" aria-label="Eliminar" title="Eliminar">${icono('papelera', 'w-4 h-4')}</button>` : '<span class="text-xs text-gray-300">Principal</span>'}
             </td>

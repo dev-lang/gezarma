@@ -8,6 +8,7 @@ Qué cambió en cada versión. La versión es la fecha: se ve en *Administració
 - **Una instalación nueva nace cerrada:** la contraseña de `admin` ya no es una publicada: es temporal, distinta en cada instalación, y aparece en la ventana del servidor. El registro de clientes arranca apagado. Una instalación en uso no cambia.
 - **La ventana de GEZARMA dice qué pasa:** avisa si se creó una base nueva (y dónde están los datos si ya lo usabas), muestra la dirección para entrar desde el celular y, si no arranca, dice qué hacer. Con Docker, el contenedor figura «unhealthy» si la base no se puede leer, el log tiene tope, y `ESCUCHA=127.0.0.1` deja entrar solo al proxy.
 - **El mostrador confirma de quién es la cuenta:** al elegir un cliente que tiene clave y todavía no terminó ninguna reparación, recuerda confirmar nombre y teléfono, porque la pudo crear cualquiera por internet. Si el mail ya es de otro, se lo puede cargar sin el mail.
+- **Se fue alguien del taller:** al deshabilitar a alguien, o sacarle el rol de administrador, dice cuántos tickets abiertos tiene a su nombre y qué accesos de Power BI creó. Si después se lo vuelve a habilitar, ya no reviven sus sesiones viejas. *Usuarios* muestra el último ingreso, y el menú de cada uno tiene «Cerrar sesión en todos los dispositivos».
 
 ## 2026.12.25.2
 

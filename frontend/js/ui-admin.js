@@ -24,7 +24,7 @@ Object.assign(ui, {
 
     // Cómo se trae cada dato y dónde se pinta (columnas: es una tabla). Devolver false = no se pudo.
     _adminDatos: {
-        users: { lista: 'admin-user-list-body', columnas: 7, async traer() {
+        users: { lista: 'admin-user-list-body', columnas: 8, async traer() {
             ui._adminUsersCache = await api.getUsers();
             ui._adminContador('admin-user-count', ui._adminUsersCache);
             ui.adminRenderUsers();
@@ -143,7 +143,7 @@ Object.assign(ui, {
         if (!tbody) return;
         tbody.innerHTML = users.length
             ? users.map(u => components.adminUserRow(u)).join('')
-            : components.vacioFila(7, { icono: 'buscar', titulo: 'No hay usuarios con esos filtros.', acciones: [{ texto: 'Limpiar filtros', limpiar: true }] });
+            : components.vacioFila(8, { icono: 'buscar', titulo: 'No hay usuarios con esos filtros.', acciones: [{ texto: 'Limpiar filtros', limpiar: true }] });
     },
 
     // ── Admin: Products ───────────────────────────────────────────────────────

@@ -1,19 +1,40 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import List
 from .. import database, models, schemas, auth, idiomas
-from ..services import recepcion, telefonos
+from ..services import estados, recepcion, telefonos
 from .auth import email_en_uso
 
 router = APIRouter(prefix="/users", tags=["users"])
 
-@router.get("/", response_model=List[schemas.User])
+@router.get("/", response_model=List[schemas.UserDeLaLista])
 def list_users(
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
 ):
-    return db.query(models.Usuario).all()
+    A = models.LoginAttempt
+    ultimos = dict(db.query(A.username, func.max(A.fecha)).filter(A.exitoso.is_(True)).group_by(A.username).all())
+    usuarios = db.query(models.Usuario).all()
+    for u in usuarios:
+        u.ultimo_ingreso = ultimos.get(u.username)
+    return usuarios
+
+@router.get("/{user_id}/baja")
+def lo_que_queda(
+    user_id: int,
+    db: Session = Depends(database.get_db),
+    current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
+):
+    """Lo que sigue andando si esta persona se va, para decirlo en la confirmación. No corta nada:
+    un acceso de Power BI que creó puede ser el tablero del dueño."""
+    if not db.get(models.Usuario, user_id):
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    T, B = models.Ticket, models.BiToken
+    accesos = db.query(B).filter(B.creado_por == user_id, B.revocado_en.is_(None)).order_by(B.id)
+    return {"tickets_abiertos": db.query(T.id).filter(T.tecnico_asignado == user_id, T.estado.notin_(estados.finales(db))).count(),
+            "accesos_bi": [{"id": b.id, "nombre": b.nombre, "incluir_clientes": b.incluir_clientes} for b in accesos]}
 
 @router.get("/tecnicos")
 def list_tecnicos(
@@ -70,6 +91,8 @@ def update_user(
         if data["email"] and email_en_uso(db, data["email"], excepto_id=user_id):
             raise HTTPException(status_code=400, detail="El email ya está en uso por otro usuario")
     recepcion.exigir_contacto(db_user, data.get("telefono", db_user.telefono), data.get("email", db_user.email))
+    if data.get("activo") is False and db_user.activo:
+        db_user.token_version = (db_user.token_version or 0) + 1       # al rehabilitarlo no reviven sus sesiones
     for k, v in data.items():
         setattr(db_user, k, v)
     db.commit()
@@ -131,6 +154,13 @@ def cambiar_idioma(
     current_user.idioma = codigo
     db.commit()
     return {"idioma": codigo}
+
+@router.post("/me/cerrar-sesiones", status_code=status.HTTP_204_NO_CONTENT)
+def cerrar_sesiones(db: Session = Depends(database.get_db), current_user: models.Usuario = Depends(auth.get_current_user)):
+    """Cierra todas las sesiones de quien lo pide, también esta."""
+    current_user.token_version = (current_user.token_version or 0) + 1
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 @router.post("/change-password")
 def change_password(

@@ -239,6 +239,16 @@ Pide el usuario y muestra una clave temporal en la ventana; al entrar hay que ca
 
 **«Demasiados intentos fallidos»:** se destraba solo a los minutos que dice el mensaje. El comando de arriba también borra los intentos de esa cuenta.
 
+### Se fue alguien
+
+1. **Deshabilitalo, no lo borres:** *Administración → Usuarios → Editar → Estado de la cuenta*. Se corta en el momento, también en su celular, y su trabajo queda en el historial. Antes de confirmar, dice cuántos tickets abiertos tiene a su nombre y qué accesos de Power BI creó.
+2. **Power BI:** un acceso sigue andando aunque quien lo creó ya no esté. Si se llevó alguno, revocalo en *Administración → Power BI*; el informe que lo usaba va a necesitar uno nuevo.
+3. **La clave de `admin`**, si la conocía: *Ajustes → General → Abrir la configuración inicial → Tu cuenta*.
+4. **La contraseña del correo del taller**, si la sabía: se cambia en el proveedor y después en *Ajustes → Email*.
+5. **Quién entra a la PC del servidor y a las copias de seguridad**, también a la segunda (el pendrive o el NAS). Esto no lo arregla ningún control del sistema: quien tiene una copia tiene los datos de los clientes.
+
+Si alguien perdió el celular o dejó la sesión abierta en otra PC, la cierra desde su menú: *Cerrar sesión en todos los dispositivos*.
+
 ### Configuración inicial
 
 En un sistema nuevo se abre la **configuración inicial**, un asistente de 8 pasos. Cada paso guarda al avanzar y se puede saltear:
@@ -427,7 +437,7 @@ Además, cuando una versión nueva cambia la base, antes de tocarla queda una co
 
   El zip lo tiene que poder leer el usuario 10001: `chmod a+r RUTA_DEL_ZIP`.
 
-Revisa la copia antes de tocar nada y pide confirmación. Lo que había no se borra: queda en `antes-de-restaurar-FECHA/`, al lado de la base. Al terminar dice qué falta revisar. El `LEEME.txt` del zip explica lo mismo, cómo hacerlo en una PC nueva y los pasos a mano. También acepta las copias `.db` de `antes-de-actualizar/`.
+Revisa la copia antes de tocar nada y pide confirmación. Lo que había no se borra: queda en `antes-de-restaurar-FECHA/`, al lado de la base. Al terminar dice qué falta revisar. Antes de que entren los demás, mirá *Usuarios* y *Power BI*: vuelven a estar activos los que diste de baja y los accesos que revocaste después de la copia, y los datos de clientes como estaban ese día. El `LEEME.txt` del zip explica lo mismo, cómo hacerlo en una PC nueva y los pasos a mano. También acepta las copias `.db` de `antes-de-actualizar/`.
 
 También se puede respaldar a mano. Con Docker (frená la app para que la copia de SQLite sea consistente):
 

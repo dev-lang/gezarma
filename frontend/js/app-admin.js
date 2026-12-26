@@ -191,6 +191,8 @@ Object.assign(app, {
             const email     = document.getElementById('user-edit-email')?.value.trim();
             const telefono  = document.getElementById('user-edit-telefono')?.value.trim();
             const data      = { rol, activo: ui._userEditActivo, idioma: document.getElementById('user-edit-idioma').value };
+            const antes     = (ui._adminUsersCache || []).find(u => u.id === Number(id));
+            if (antes && !await ui.confirmarBaja(antes, data)) return;
             try {
                 ui.setLoading('save-user-btn', true);
                 await api.updateUser(id, data);

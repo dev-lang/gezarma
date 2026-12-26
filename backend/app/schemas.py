@@ -90,6 +90,9 @@ class User(UserBase):
     idioma:               Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
 
+class UserDeLaLista(User):
+    ultimo_ingreso: Optional[UTCDateTime] = None
+
 # ── Spare Parts ───────────────────────────────────────────────────────────────
 class SparePart(BaseModel):
     id:        int
