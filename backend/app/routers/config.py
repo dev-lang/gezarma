@@ -332,6 +332,7 @@ def marca(db: Session = Depends(database.get_db)):
     return {"nombre": ajustes_mod.get(db, "empresa_nombre") or "GEZARMA",
             "logo": int(os.path.getmtime(ruta)) if os.path.exists(ruta) else None,
             "registro_publico": ajustes_mod.get(db, "registro_publico"),
+            "aviso_datos": ajustes_mod.get(db, "aviso_datos_personales"),        # se lee antes de tener cuenta
             "seguimiento_publico": ajustes_mod.get(db, "seguimiento_publico")}
 
 

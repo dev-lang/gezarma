@@ -129,6 +129,8 @@ const Barra = (() => {
         document.querySelectorAll('[data-marca-nombre]').forEach(el => { el.textContent = m.nombre; });
         $('login-registro')?.classList.toggle('hidden', !m.registro_publico);
         $('login-seguimiento')?.classList.toggle('hidden', m.seguimiento_publico === false);
+        const aviso = $('registro-aviso');              // datos personales: el texto lo escribe el taller en Ajustes
+        if (aviso) { aviso.textContent = m.aviso_datos || ''; aviso.classList.toggle('hidden', !m.aviso_datos); }
         document.title = `${m.nombre} - ${I18N.t('Gestión de RMA')}`;
         const fav = $('favicon');
         if (fav) { fav.type = src ? 'image/png' : 'image/svg+xml'; fav.href = src || '/favicon.svg'; }

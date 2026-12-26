@@ -213,7 +213,8 @@ def process_ticket_creation(db: Session, ticket: schemas.TicketCreate,
     log_event(db, new_ticket.id, current_user.id,
               models.EventoHistorial.CAMBIO_ESTADO,
               detalle=detalle_alta or ("Ticket creado con estado Nuevo" if duenio is current_user
-                       else f"Ingreso en mostrador para {duenio.nombre}, cargado por {current_user.nombre}"),
+                       # sin el nombre del cliente: si después se corrige en su ficha, acá quedaría el viejo
+                       else f"Ingreso en mostrador, cargado por {current_user.nombre}"),
               estado_ant=None, estado_nuevo=models.TicketStatus.NUEVO)
 
     # Auditoría

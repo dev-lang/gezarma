@@ -165,6 +165,7 @@ def contexto(db: Session, t: models.Ticket, base_url: str, base_clientes: str | 
         "firma_ingreso": _firma(t, "ingreso", 60, 18),
         "firma_entrega": _firma(t, "entrega", 60, 18),
         "politica_retiro": ajustes.politica_retiro(db),
+        "aviso_datos": (ajustes.get(db, "aviso_datos_personales") or "").splitlines(),
         "reingreso": (t.reingreso_origen.numero_rma if t.reingreso_garantia and t.reingreso_origen else None),
     }
 

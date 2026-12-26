@@ -249,6 +249,18 @@ Pide el usuario y muestra una clave temporal en la ventana; al entrar hay que ca
 
 Si alguien perdió el celular o dejó la sesión abierta en otra PC, la cierra desde su menú: *Cerrar sesión en todos los dispositivos*.
 
+### Un cliente pide ver, corregir o borrar sus datos
+
+En Argentina, la Ley 25.326 le da ese derecho, con plazos cortos: 10 días corridos para mostrarle sus datos y 5 días hábiles para corregirlos o borrarlos, según la [Agencia de Acceso a la Información Pública](https://www.argentina.gob.ar/aaip/datospersonales/derechos). Esto es una guía práctica: la parte legal confirmala con un abogado.
+
+1. **Comprobá que sea el cliente:** con el documento en el mostrador, o desde el mail o el teléfono que ya tenés cargado. No mandes datos a una dirección nueva.
+2. **Anotá la fecha del pedido:** desde ahí corre el plazo.
+3. **Ver:** su ficha está en *Administración → Usuarios*. Buscando su nombre en la barra de arriba aparecen sus tickets, y en cada uno están el historial, los mensajes, las fotos y las firmas. La orden de ingreso, el presupuesto y el remito se bajan en PDF.
+4. **Corregir:** nombre, mail y teléfono, en *Administración → Usuarios → Editar*; el teléfono, también desde el ticket. Lo que ya se imprimió o se mandó queda como estaba, y en los ingresos cargados antes de la versión 2026.12.26 el historial nombra al cliente como figuraba ese día.
+5. **Borrar:** consultá al abogado antes, porque puede haber motivos para conservar una parte. Un cliente con reparaciones no se puede eliminar, porque quedarían tickets sin dueño: se deshabilita. Siguen guardados sus tickets, las fotos, las firmas y las copias de seguridad, y restaurar una copia deshace lo que se haya corregido o borrado después.
+
+El aviso de para qué se usan los datos se escribe en *Ajustes → General → Aviso de datos personales*: sale en la orden de ingreso y debajo del registro de clientes. Viene vacío.
+
 ### Configuración inicial
 
 En un sistema nuevo se abre la **configuración inicial**, un asistente de 8 pasos. Cada paso guarda al avanzar y se puede saltear:
@@ -296,7 +308,7 @@ Al arrancar, la app avisa en el log si generó la `SECRET_KEY`, si ignoró la cl
 
 En *Administración → Ajustes* se configura lo que no hace falta tocar en el servidor. Cada sección se despliega por separado: cerrada muestra un resumen (por ejemplo *Email: activado · smtp.gmail.com*), marca *Sin guardar* si cambiaste algo y *Revisar* si un valor no es válido. Arriba hay un buscador ("smtp", "etiqueta", "garantía") y *Expandir / Contraer todo*; un solo botón guarda y dice cuántos cambios hay. Las secciones que dejás abiertas quedan así la próxima vez.
 
-- **General**: nombre del taller (barra superior, pantalla de ingreso, pestaña del navegador, documentos y mails) y logo (barra superior, pantalla de ingreso y pestaña del navegador), datos de contacto, URL pública, idioma predeterminado, si los clientes pueden crearse una cuenta solos y si el seguimiento público está habilitado.
+- **General**: nombre del taller (barra superior, pantalla de ingreso, pestaña del navegador, documentos y mails) y logo (barra superior, pantalla de ingreso y pestaña del navegador), datos de contacto, URL pública, aviso de datos personales, idioma predeterminado, si los clientes pueden crearse una cuenta solos y si el seguimiento público está habilitado.
 - **Documentos**: generarlos como PDF en el servidor o abrirlos para imprimir desde el navegador. Los PDF adjuntos a los mails siempre los genera el servidor.
 - **Email**: activar las notificaciones, elegir si el SMTP se toma del `.env` o del panel (en el panel la contraseña se guarda cifrada con la `SECRET_KEY`; si la cambiás, hay que volver a cargarla), qué eventos se notifican, y un botón para mandar un mail de prueba que muestra el error real si algo falla.
 - **Impresoras térmicas**: tamaño de etiqueta y resolución de la etiquetadora; ancho de rollo y resolución de la ticketera (ver *Impresoras térmicas*, más abajo).

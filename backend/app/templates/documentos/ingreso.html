@@ -23,6 +23,7 @@
   {% if aviso_ingreso %}<br>{{ aviso_ingreso }}{% endif %}
   {% if politica_retiro %}<br>{{ politica_retiro }}{% endif %}
 </p>
+{% if aviso_datos %}<p id="datos-personales" class="small muted">{% for linea in aviso_datos %}{{ linea }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}
 
 <table style="margin-top: 40px;">
   <tr>

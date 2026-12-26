@@ -34,6 +34,12 @@ DEFS = {
                           label="Datos de contacto para los documentos",
                           ayuda="Dirección, teléfono, mail, CUIT… (una línea por dato). Los ve el cliente: van en los "
                                 "documentos, al pie de los mails y en el seguimiento."),
+    "aviso_datos_personales": dict(grupo="general", tipo="text", default="",
+                                   label="Aviso de datos personales",
+                                   ayuda="Sale en la orden de ingreso y debajo del registro de clientes. Vacío, no sale nada. "
+                                         "Pedile el texto a tu abogado. Tiene que decir para qué se usan los datos y a quién se "
+                                         "pasan, quién responde por ellos y su domicilio, si es obligatorio darlos y qué pasa si no, "
+                                         "y cómo pedir verlos, corregirlos o borrarlos."),
     "idioma_predeterminado": dict(grupo="general", tipo="choice", default="es-AR",
                                   opciones={"es-AR": "Español (Argentina)", "es-ES": "Español (España)",
                                             "en": "English", "pt-BR": "Português (Brasil)"},
