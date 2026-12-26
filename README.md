@@ -196,6 +196,12 @@ Se ejecuta desde la raíz del repo. Por defecto la base (`rma_system.db`) y los 
 
 Doble clic en **`GEZARMA.bat`**: arranca el servidor y abre el navegador cuando está listo. La primera vez arma el entorno solo (hace falta Python 3.12 a 3.15, e internet). Si el servidor ya estaba andando, solo abre el navegador. Para frenarlo, `Ctrl + C` o cerrar la ventana.
 
+La ventana del servidor tiene que quedar abierta mientras se usa. Ahí se lee:
+
+- la dirección para entrar desde el celular u otra PC de la misma red. Si no abre, puede ser el firewall: la primera vez, Windows pregunta si se permite el acceso, y hay que aceptar en redes privadas;
+- la primera vez, el usuario y la contraseña (ver [Primer ingreso](#primer-ingreso)). Si aparece «Se creó una base nueva» y ya usabas GEZARMA, esa no es la carpeta donde están tus datos: no cargues nada ahí;
+- si no arranca, qué hacer.
+
 Para tenerlo a mano: clic derecho sobre `GEZARMA.bat` → *Enviar a* → *Escritorio (crear acceso directo)*. Para usar otro puerto: `GEZARMA.bat 8080`.
 
 #### En Windows, a mano (PowerShell)
@@ -238,7 +244,7 @@ Usuario **`admin`**. La primera vez, la contraseña aparece en la ventana del se
 docker compose logs gezarma
 ```
 
-Es temporal: al entrar se pide cambiarla. Si reiniciás GEZARMA antes de entrar, aparece otra y vale la última. No queda guardada en ningún archivo.
+En el mismo recuadro dice dónde se creó la base. La contraseña es temporal: al entrar se pide cambiarla. Si reiniciás GEZARMA antes de entrar, aparece otra y vale la última. No queda guardada en ningún archivo.
 
 Si preferís elegirla, definí `ADMIN_PASSWORD` en el `.env` antes de abrir por primera vez. Después del primer ingreso, cambiar `ADMIN_PASSWORD` no modifica la clave de `admin`: si se perdió, seguí *No puedo entrar*.
 

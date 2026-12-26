@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from backend.app.routers import public
+from conftest import sin_fechas
 
 
 @pytest.fixture(autouse=True)
@@ -97,7 +98,7 @@ def test_presupuesto_pendiente_sin_montos(client, admin, make_user, make_ticket)
                 json={"items": [{"descripcion": "X", "cantidad": 1, "precio_cliente": 1234}]})
     client.patch(f"/budget/tickets/{t['id']}/presupuesto/estado", headers=admin, json={"estado": "enviado"})
     d = _consulta(client, t["numero_rma"], "PRES-1").json()
-    assert d["presupuesto_pendiente"] is True and "1234" not in str(d)
+    assert d["presupuesto_pendiente"] is True and "1234" not in sin_fechas(d)
 
 
 def test_se_puede_desactivar(client, admin, make_user, make_ticket):

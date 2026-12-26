@@ -45,22 +45,47 @@ goto arrancar
 :sin_dependencias
 "%PY%" -c "import uvicorn, fastapi, sqlalchemy" >nul 2>&1
 if errorlevel 1 goto falta_instalar
+set "SIN_REVISAR=1"
 echo No se pudieron revisar las dependencias (sin internet?). Se arranca con las que hay.
 
 :arrancar
 if defined COPIA goto restaurar
+title GEZARMA - NO CERRAR
 echo.
 echo   GEZARMA en %URL%
-echo   Dejar esta ventana abierta. Para frenarlo: Ctrl+C
+"%PY%" -m backend.app.services.ventana %PUERTO%
+echo   No cierres esta ventana mientras lo uses. Para frenarlo: Ctrl+C
 echo.
 rem Abre el navegador cuando el servidor ya responde
 start "" /b powershell -NoProfile -Command "for($i=0;$i -lt 90;$i++){try{$c=New-Object Net.Sockets.TcpClient('127.0.0.1',%PUERTO%);$c.Close();Start-Process '%URL%';break}catch{Start-Sleep 1}}"
 rem Sin la lista de pedidos: taparia lo que el servidor dice al arrancar, como la clave de la primera vez
 "%PY%" -m uvicorn backend.app.main:app --host 0.0.0.0 --port %PUERTO% --no-access-log
+if errorlevel 1 goto con_error
+title GEZARMA
 echo.
 echo El servidor se detuvo.
 pause
 exit /b
+
+:con_error
+title GEZARMA - NO ARRANCO
+echo.
+echo ------------------------------------------------------------------
+if defined SIN_REVISAR goto faltan_componentes
+echo GEZARMA no pudo arrancar, o se corto por un error.
+echo No borres nada: tus datos siguen donde estaban.
+echo Sacale una foto a esta ventana, sobre todo a las ultimas lineas, y pedi ayuda.
+if exist "registros\gezarma.log" echo Tambien sirve este archivo: "%CD%\registros\gezarma.log"
+echo ------------------------------------------------------------------
+pause
+exit /b 1
+
+:faltan_componentes
+echo Faltan componentes de esta version de GEZARMA, y no se pudieron bajar.
+echo Conecta la PC a internet y volve a abrir GEZARMA.bat. Tus datos siguen donde estaban.
+echo ------------------------------------------------------------------
+pause
+exit /b 1
 
 :restaurar
 "%PY%" -m backend.app.restaurar "%COPIA%"

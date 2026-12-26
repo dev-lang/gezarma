@@ -3,6 +3,7 @@ import pytest
 
 from backend.app import database, idiomas, models
 from backend.app.timeutils import now_local
+from conftest import sin_fechas
 
 
 @pytest.fixture
@@ -72,7 +73,7 @@ def test_el_cliente_ve_su_respuesta_en_el_seguimiento(admin, enviado, respuesta)
     d = enviado.publico()
     r = d["presupuesto_respuesta"]
     assert r["estado"] == respuesta and set(r) == {"estado", "fecha"} and r["fecha"][:4] == f"{now_local().year}"
-    assert "4321" not in str(d) and "4.321" not in str(d) and "Marta" not in str(d) and d["presupuesto_pendiente"] is False
+    assert not any(x in sin_fechas(d) for x in ("4321", "4.321", "Marta")) and d["presupuesto_pendiente"] is False
 
 
 def test_la_fecha_es_la_de_la_respuesta(client, admin, enviado):

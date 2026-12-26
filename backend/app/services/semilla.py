@@ -42,8 +42,9 @@ def sembrar(db: Session) -> bool:
     _plantillas_diagnostico(db)
     _estados(db, datos["estados"])
     db.commit()
-    if clave:
-        ventana.primer_ingreso(clave)
+    if nueva or clave:
+        url = db.get_bind().url
+        ventana.primer_ingreso(clave, (url.database or str(url)) if nueva else None)
     return nueva
 
 

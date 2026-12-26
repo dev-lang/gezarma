@@ -5,6 +5,7 @@ no toca la base local (rma_system.db) ni uploads/. Las variables de entorno se
 fijan ANTES de importar la app, porque la config se lee al importarla.
 """
 import os
+import re
 import tempfile
 import time
 import uuid
@@ -58,6 +59,11 @@ def login(client, username, password):
     if r.status_code != 200:
         return None
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def sin_fechas(d) -> str:
+    """Para buscar un importe que no tiene que estar: los microsegundos de una fecha traen cualquier número."""
+    return re.sub(r"\d{4}-\d\d-\d\dT[\d:.]+", "", str(d))
 
 
 @pytest.fixture(scope="session")
