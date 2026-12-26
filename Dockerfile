@@ -29,8 +29,9 @@ VOLUME /data
 
 EXPOSE 8000
 
+# /config/marca es pública y lee la base: si la base no se puede leer, el contenedor figura «unhealthy»
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=4)"
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/config/marca', timeout=4)"
 
 # --proxy-headers: detrás de un proxy inverso (Nginx, Caddy, Traefik) toma la IP
 # real del cliente, que usa el bloqueo por intentos de login. Solo se confía en

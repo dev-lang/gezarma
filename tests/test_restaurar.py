@@ -129,6 +129,27 @@ def test_restaura_y_no_repite_numeros(taller):
         assert not [n for n in z.namelist() if "antes-de" in n]
 
 
+_SIN_PERMISO = """
+import pathlib, sys
+from backend.app import restaurar
+real = pathlib.Path.open
+def abrir(self, *a, **k):
+    if self.suffix == ".zip":
+        raise PermissionError(13, "Permission denied")
+    return real(self, *a, **k)
+pathlib.Path.open = abrir
+sys.exit(restaurar.main(sys.argv[1:]))
+"""
+
+
+def test_un_zip_sin_permiso_no_parece_danado(taller):
+    """Pasó en Docker: el zip era de root y el contenedor corre con otro usuario."""
+    antes = taller.foto()
+    r = taller.restaurar(taller.copia, codigo=_SIN_PERMISO)
+    assert r.returncode == 1 and "falta permiso" in r.stdout and "10001" in r.stdout and "dañada" not in r.stdout
+    assert taller.foto() == antes
+
+
 def test_cerca_del_999_y_en_otro_anio(taller, tmp_path):
     def cambiar(c):
         c.execute("update rma_counters set last_seq = 950")

@@ -191,6 +191,7 @@ Problemas comunes:
 ### En un servidor o un NAS (Docker)
 
 ```bash
+docker compose version        # 2.24 o más nuevo
 git clone https://github.com/dev-lang/gezarma.git
 cd gezarma
 cp .env.example .env          # todo es opcional
@@ -200,7 +201,7 @@ docker compose logs gezarma   # la primera vez, acá está la contraseña de adm
 
 La app queda en <http://localhost:8000> (el puerto se cambia con `PORT` en `.env`). La base de datos y los adjuntos se guardan en el volumen `gezarma-data`, así que sobreviven a reconstruir o borrar el contenedor. Para publicarla en internet, ver [Deploy](#deploy).
 
-*Sin probar todavía en una máquina real.*
+*Sin probar todavía en una máquina real. El 26/12/2026 se probó en un entorno de pruebas instalar, actualizar, volver atrás y restaurar en un servidor vacío, con Ubuntu 24.04 en lugar de la imagen de Python.*
 
 ### Primer ingreso
 
@@ -276,6 +277,7 @@ Todo se configura con variables de entorno o con un archivo `.env` en la raíz (
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | (vacías), `587`, `starttls` | Servidor de correo, si en *Ajustes* elegís tomar la configuración SMTP del `.env` (la otra opción es cargarla en el panel). |
 | `TAREAS_PERIODICAS` | `1` | Revisión automática de SLA y recordatorios de equipos para retirar. Con `0` no salen avisos ni se hace la copia diaria. |
 | `PORT` | `8000` | Puerto publicado por Docker Compose. |
+| `ESCUCHA` | (vacía) | Con Docker Compose, en qué dirección se publica el puerto. `127.0.0.1` deja entrar solo desde esa máquina (al proxy); vacía, desde toda la red. |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | IP(s) del proxy inverso en el que se confía para conocer la IP real del cliente (ver *Deploy*). |
 
 Al arrancar, la app avisa en el log si generó la `SECRET_KEY`, si ignoró la clave de ejemplo del repo o si `CORS_ORIGINS` está en `*`.
@@ -390,7 +392,7 @@ Checklist:
 - `SECRET_KEY` propia (o dejar que la app genere una y respaldar `secret_key`), y `ADMIN_PASSWORD` propia (o cambiar la del admin en el primer login: hasta entonces esa cuenta solo puede cambiar la clave).
 - `CORS_ORIGINS` sin definir (o vacía).
 - `FORWARDED_ALLOW_IPS` con la IP desde la que el proxy llega a la app. Así los límites de ingreso y del seguimiento público usan la IP real de cada uno y no la del proxy (que frenaría a todos a la vez). Si falta, al primer ingreso queda un aviso en el registro del servidor. Con Docker y el proxy en el mismo host, suele ser el gateway de la red de Docker: `docker network inspect gezarma_default` → `Gateway`.
-- No publicar el puerto 8000 directo a internet si hay proxy: en `docker-compose.yml` se puede usar `"127.0.0.1:8000:8000"`.
+- Que nadie entre salteando el proxy: con Docker, `ESCUCHA=127.0.0.1` en el `.env` publica el puerto solo en esa máquina.
 - `PUBLIC_URL` (o *Ajustes → URL pública*) con la dirección real, para que los QR y los links de los mails funcionen desde afuera.
 - Correr **un solo proceso** de la app (sin `--workers` > 1): la revisión de SLA y el límite de intentos del seguimiento público viven en el proceso. Con SQLite, un segundo proceso con la misma base no arranca y lo avisa.
 
@@ -400,7 +402,7 @@ Con SQLite, la app hace sola una copia por día (base y adjuntos) en `backups/`,
 
 Si falla y hace tres días que no sale ninguna, los administradores reciben un aviso en la campana, uno por problema. Cada copia revisa la base: si está dañada, avisa en el momento y no la guarda, para que la rotación no borre las buenas. Si faltan archivos adjuntos que la base nombra, la copia se hace igual y dice cuántos (en su `LEEME.txt`, de qué tickets).
 
-**Las copias quedan en el mismo disco que los datos.** Para que cada una vaya también a otro, elegí la carpeta en *Copias de seguridad → Guardar también en esta carpeta*: un pendrive, un disco externo o una carpeta de red (con Docker, montada en el contenedor).
+**Las copias quedan en el mismo disco que los datos.** Para que cada una vaya también a otro, elegí la carpeta en *Copias de seguridad → Guardar también en esta carpeta*: un pendrive, un disco externo o una carpeta de red. Con Docker hay que montarla: el renglón está listo, comentado, en `docker-compose.yml`, y en la pantalla se elige `/copias`.
 
 - La carpeta tiene que existir. GEZARMA deja ahí el archivo `gezarma-segunda-copia.txt`, y si no está no escribe: así no llena el mismo disco cuando el NAS no está montado.
 - Quedan las 3 últimas automáticas; las hechas a mano no se borran solas. Si el disco no estaba, al volver llega la última.
@@ -423,6 +425,8 @@ Además, cuando una versión nueva cambia la base, antes de tocarla queda una co
   docker compose up -d
   ```
 
+  El zip lo tiene que poder leer el usuario 10001: `chmod a+r RUTA_DEL_ZIP`.
+
 Revisa la copia antes de tocar nada y pide confirmación. Lo que había no se borra: queda en `antes-de-restaurar-FECHA/`, al lado de la base. Al terminar dice qué falta revisar. El `LEEME.txt` del zip explica lo mismo, cómo hacerlo en una PC nueva y los pasos a mano. También acepta las copias `.db` de `antes-de-actualizar/`.
 
 También se puede respaldar a mano. Con Docker (frená la app para que la copia de SQLite sea consistente):
@@ -444,7 +448,12 @@ Qué cambió está en [`NOVEDADES.md`](NOVEDADES.md); la versión instalada se v
 
 > **Si venís de una versión anterior a noviembre de 2026:** una migración pasa a UTC las fechas que se guardaban en hora local, usando `TIMEZONE`. Si el servidor viejo no estaba en hora argentina, definí `TIMEZONE` con su zona **antes** de actualizar.
 
-**Con Docker:** `git pull && docker compose up -d --build`.
+**Con Docker**, guardando la imagen que anda para poder volver:
+
+```bash
+docker tag gezarma:latest gezarma:anterior
+git pull && docker compose up -d --build
+```
 
 **Sin Docker, siempre con GEZARMA cerrado** (con el servidor andando, el doble clic solo abre el navegador y quedan pantallas nuevas con el programa viejo):
 
@@ -458,15 +467,27 @@ Qué cambió está en [`NOVEDADES.md`](NOVEDADES.md); la versión instalada se v
 
 ### Volver atrás
 
-Si la versión nueva no anda, se vuelve a la anterior con los datos del momento en que actualizaste. Lo cargado después hay que cargarlo de nuevo. El orden importa:
+Si la versión nueva no anda, se vuelve a la anterior con los datos del momento en que actualizaste. Lo cargado después hay que cargarlo de nuevo. El orden importa: primero se restaura la base con el programa **nuevo**, y recién después se vuelve al anterior. Los adjuntos no se tocan en ningún paso.
+
+Si la carpeta `antes-de-actualizar/` no existe, o la última copia es de otra actualización, esta versión no cambió la base: salteá restaurarla.
+
+**Sin Docker:**
 
 1. Conseguí la versión anterior **antes de borrar nada**: con el ZIP, son `backend-anterior` y `frontend-anterior`.
 2. Cerrá GEZARMA.
-3. Con el programa **nuevo**, sin abrirlo, restaurá la última copia de `antes-de-actualizar/`: arrastrala sobre `GEZARMA.bat`, o `python -m backend.app.restaurar antes-de-actualizar/base-….db`. Con Docker: `docker compose stop` y `docker compose run --rm gezarma python -m backend.app.restaurar /data/antes-de-actualizar/base-….db`. Si la carpeta no existe o la copia es de otra actualización, esta versión no cambió la base: salteá este paso.
+3. Sin abrirlo, restaurá la última copia de `antes-de-actualizar/`: arrastrala sobre `GEZARMA.bat`, o `python -m backend.app.restaurar antes-de-actualizar/base-….db`.
 4. Poné el programa anterior: con git, `git checkout` a esa versión; con el ZIP, sacá `backend` y `frontend` y devolvé el nombre a las anteriores.
-5. Abrí GEZARMA (con Docker, `docker compose up -d --build`).
+5. Abrí GEZARMA.
 
-Los adjuntos no se tocan en ningún paso.
+**Con Docker**, con la imagen que guardaste al actualizar:
+
+```bash
+docker compose stop
+docker compose run --rm gezarma ls /data/antes-de-actualizar        # el nombre de la última
+docker compose run --rm gezarma python -m backend.app.restaurar /data/antes-de-actualizar/base-….db
+docker tag gezarma:anterior gezarma:latest
+docker compose up -d                                                # sin --build, que armaría otra vez la nueva
+```
 
 ### Registro de errores
 

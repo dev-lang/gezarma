@@ -152,6 +152,7 @@ def test_un_nas_colgado_no_deja_la_pantalla_esperando(elegir, tmp_path, monkeypa
 def test_crear_copia_ahora_dice_si_llego(client, admin, pendrive, monkeypatch):
     r = client.post("/backups", headers=admin).json()
     assert r["segunda"] == {"estado": "llego"} and _zips(pendrive) == [r["nombre"]]
+    assert os.name == "nt" or (pendrive / r["nombre"]).stat().st_mode & 0o077 == 0      # como la local: solo la lee el dueño
     assert not list(pendrive.glob(".tmp-*"))
     (pendrive / segunda_copia.MARCA).unlink()
     r = client.post("/backups", headers=admin).json()

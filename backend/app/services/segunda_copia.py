@@ -168,6 +168,10 @@ def _copiar(nombre: str, carpeta: Path, codigo: str) -> None:
     parcial = carpeta / f".tmp-{nombre}"
     try:
         shutil.copyfile(origen, parcial)
+        try:
+            parcial.chmod(0o600)            # como la local
+        except OSError:                     # pendrives y carpetas de red que no lo permiten
+            pass
         parcial.replace(destino)
     finally:
         parcial.unlink(missing_ok=True)

@@ -6,7 +6,7 @@ Qué cambió en cada versión. La versión es la fecha: se ve en *Administració
 
 - **Copias de seguridad:** se puede elegir una segunda carpeta en otro disco (un pendrive, un disco externo o un NAS) y cada copia va sola también ahí. Si pasan tres días sin copia automática porque falla, o sin que llegue a la segunda carpeta, avisa en la campana. Cada copia revisa la base: si está dañada avisa en el momento y no borra las anteriores. La pantalla dice de cuándo es la última, por qué falló y cuántos adjuntos le faltan.
 - **Una instalación nueva nace cerrada:** la contraseña de `admin` ya no es una publicada: es temporal, distinta en cada instalación, y aparece en la ventana del servidor. El registro de clientes arranca apagado. Una instalación en uso no cambia.
-- **La ventana de GEZARMA dice qué pasa:** avisa si se creó una base nueva (y dónde están los datos si ya lo usabas), muestra la dirección para entrar desde el celular y, si no arranca, dice qué hacer.
+- **La ventana de GEZARMA dice qué pasa:** avisa si se creó una base nueva (y dónde están los datos si ya lo usabas), muestra la dirección para entrar desde el celular y, si no arranca, dice qué hacer. Con Docker, el contenedor figura «unhealthy» si la base no se puede leer, el log tiene tope, y `ESCUCHA=127.0.0.1` deja entrar solo al proxy.
 - **El mostrador confirma de quién es la cuenta:** al elegir un cliente que tiene clave y todavía no terminó ninguna reparación, recuerda confirmar nombre y teléfono, porque la pudo crear cualquiera por internet. Si el mail ya es de otro, se lo puede cargar sin el mail.
 
 ## 2026.12.25.2

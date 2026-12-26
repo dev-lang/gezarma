@@ -239,6 +239,11 @@ def restaurar(archivo: Path, preguntar=input, decir=print) -> bool:
     if archivo == base:
         raise NoSeRestaura("Ese archivo es la base que se está usando, no una copia.")
     try:
+        archivo.open("rb").close()
+    except OSError as e:            # si sigue, parece que la copia está dañada
+        raise NoSeRestaura(f"No se puede leer {archivo} ({e.strerror or e}): falta permiso, la copia no se llegó a mirar. "
+                           "Con Docker la tiene que poder leer el usuario 10001: chmod a+r RUTA_DEL_ZIP") from e
+    try:
         if not candado.tomar(base):
             decir("No se pudo comprobar si GEZARMA está abierto: asegurate de que no lo esté.")
     except candado.EnUso:
