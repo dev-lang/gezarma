@@ -167,3 +167,15 @@ def test_el_env_de_la_pc_no_se_mete_en_los_tests():
     fuente = "".join(a.read_text(encoding="utf-8") for a in (FRONTEND.parent / "backend").rglob("*.py"))
     leidas = set(re.findall(r"""(?:getenv|environ\.get|environ)[(\[]["']([A-Z_]+)["']""", fuente))
     assert len(leidas) > 15 and leidas <= set(ENTORNO), leidas - set(ENTORNO)
+
+
+# ── Los textos del repo ──────────────────────────────────────────────────────
+@pytest.mark.parametrize("archivo", ["README.md", "CONTRIBUTING.md"])
+def test_no_nombran_algo_que_ya_no_esta(archivo):
+    raiz = FRONTEND.parent
+    texto = (raiz / archivo).read_text(encoding="utf-8")
+    rutas = set(re.findall(r"\b(?:backend|frontend|tests|herramientas|docs)/[\w./-]*\w", texto))
+    assert rutas and not [r for r in rutas if not (raiz / r).exists()]
+    titulos = {re.sub(r"[^\w\- ]", "", t.lower()).strip().replace(" ", "-") for t in re.findall(r"^#+ (.+)$", texto, re.M)}
+    assert set(re.findall(r"\]\(#([^)]+)\)", texto)) <= titulos
+    assert all((raiz / r).exists() for r in re.findall(r"\]\((?!https?:|#)([^)#]+)\)", texto))

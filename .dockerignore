@@ -29,3 +29,4 @@ pytest.ini
 requirements-dev.txt
 docs/
 README.md
+CONTRIBUTING.md

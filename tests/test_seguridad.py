@@ -1,4 +1,4 @@
-"""Regresión de la revisión de seguridad (CONTEXTO.md, sección 5.1)."""
+"""Regresión de la revisión de seguridad (noviembre de 2026)."""
 import io
 import os
 import subprocess

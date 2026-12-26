@@ -1,4 +1,4 @@
-"""Regresión de la revisión de integridad de datos (CONTEXTO.md, sección 5.2)."""
+"""Regresión de la revisión de integridad de datos (noviembre de 2026)."""
 import threading
 import time
 import uuid

@@ -1,4 +1,4 @@
-"""Rendimiento (CONTEXTO.md, 5.4): las consultas no crecen con la cantidad de tickets."""
+"""Rendimiento: las consultas no crecen con la cantidad de tickets."""
 import contextlib
 import uuid
 

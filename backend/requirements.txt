@@ -1,7 +1,7 @@
 # Versiones exactas: el taller instala lo mismo que se probó.
 # Se actualizan a propósito (por una alerta de seguridad o al empezar una tanda de
-# cambios), con la suite completa y en un commit aparte. Ver "Versiones de las
-# dependencias" en el README.
+# cambios), con la suite completa y en un commit aparte. Ver «Dependencias» en
+# CONTRIBUTING.md.
 fastapi==0.168.4
 uvicorn==0.58.0
 sqlalchemy==2.1.10
