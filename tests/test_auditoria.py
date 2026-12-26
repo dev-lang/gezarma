@@ -14,6 +14,7 @@ from sqlalchemy import func
 from backend.app import ajustes, config, database, models, recuperar_acceso
 from backend.app.services import auditoria, filtros, ingresos, segunda_copia
 from backend.app.timeutils import utcnow
+from conftest import ADMIN_PASSWORD, login
 from test_rutas import _rutas
 from test_traducidos import RAIZ, faltan
 
@@ -325,6 +326,128 @@ def test_accesos_de_power_bi(client, admin, anotado):
     assert anotado() == [("bi_token_revocado", esperado)]
     client.delete(f"/bi/tokens/{t['id']}", headers=admin)       # ya estaba revocado
     assert anotado() == []
+
+
+# ── Precios, borrados y rastros ──────────────────────────────────────────────
+@pytest.fixture
+def parte(client, admin, make_part):
+    """Un repuesto de $ 1.000 y cómo se lo nombra."""
+    r = make_part(precio=1000)
+    return r, {"tipo": "repuesto", "id": r["id"], "nombre": r["codigo"]}
+
+
+def test_el_precio_de_un_repuesto_desde_su_ficha(client, admin, parte, anotado):
+    r, nombrado = parte
+    ficha = {"nombre": r["nombre"], "codigo": r["codigo"], "proveedor": "Prov", "stock_minimo": 0}
+    assert client.put(f"/parts/{r['id']}", headers=admin, json={**ficha, "precio": 1500}).status_code == 200
+    assert anotado() == [("repuesto_precio", {**nombrado, "antes": 1000, "despues": 1500})]
+    client.put(f"/parts/{r['id']}", headers=admin, json={**ficha, "precio": 1500, "stock": 9})        # cambia otra cosa
+    client.put(f"/parts/{r['id']}", headers=admin, json=ficha)                                        # sin el precio
+    assert client.put(f"/parts/{r['id']}", headers=admin, json={**ficha, "precio": 9, "stock_minimo": -1}).status_code == 400
+    assert anotado() == []
+    assert client.put(f"/parts/{r['id']}/precio", headers=admin, json={"precio": 1000}).status_code == 200     # al anular una recepción
+    client.put(f"/parts/{r['id']}/precio", headers=admin, json={"precio": 1000})
+    assert anotado() == [("repuesto_precio", {**nombrado, "antes": 1500, "despues": 1000})]
+
+
+def test_el_precio_al_recibir_un_pedido_una_fila_por_repuesto(client, admin, make_part, anotado):
+    partes = [make_part(precio=1000) for _ in range(3)]
+    p = client.post("/pedidos/", headers=admin, json={"proveedor": "Prov", "items": [{"repuesto_id": r["id"], "cantidad": 2} for r in partes]}).json()
+    client.post(f"/pedidos/{p['id']}/enviar", headers=admin, json={})
+    de = {i["repuesto_id"]: i["id"] for i in p["items"]}
+    llego = lambda precios, **extra: client.post(f"/pedidos/{p['id']}/recibir", headers=admin, json={
+        "items": [{"item_id": de[r["id"]], "cantidad": 1, "precio": x} for r, x in zip(partes, precios)], **extra})
+    assert llego([1100, 1200, 1000]).status_code == 200
+    assert anotado() == []                                     # sin «actualizar precio», el catálogo no cambia
+    assert llego([1100, 1000, 1300], actualizar_precio=True).status_code == 200
+    assert anotado() == [("repuesto_precio", {"tipo": "repuesto", "id": r["id"], "nombre": r["codigo"], "antes": 1000, "despues": x, "pedido": p["id"]})
+                         for r, x in ((partes[0], 1100), (partes[2], 1300))]
+
+
+def test_una_importacion_es_una_sola_fila(client, admin, make_part, anotado):
+    a, b, c = [make_part(precio=1000)["codigo"] for _ in range(3)]
+    planilla = ("Código;Descripción;Precio de compra\n" + f"{a};Uno;1.250,50\n{b};Dos;1000\n{c};Tres;900\nNUEVO-{a};Nuevo;50\n").encode()
+    subir = lambda url, contenido: client.post(url, headers=admin, files={"archivo": ("lista diciembre.csv", contenido)})
+    assert subir("/importar/repuestos/vista-previa", planilla).status_code == 200
+    assert anotado() == []
+    assert subir("/importar/repuestos", planilla).status_code == 200
+    assert anotado() == [("importo", {"que": "repuestos", "archivo": "lista diciembre.csv", "creados": 1, "actualizados": 3,
+                                      "precios": [[a, 1000, 1250.5], [c, 1000, 900]]})]
+    assert subir("/importar/repuestos", planilla).status_code == 200      # la misma otra vez: no cambia nada
+    assert subir("/importar/repuestos", b"nada").status_code == 400
+    assert anotado() == []
+    assert subir("/importar/productos", f"Marca;Modelo\nAcme;{a}\n".encode()).status_code == 200
+    assert anotado() == [("importo", {"que": "productos", "archivo": "lista diciembre.csv", "creados": 1, "actualizados": 0})]
+
+
+def test_borrar_un_producto_o_un_repuesto(client, admin, parte, make_user, make_ticket, anotado):
+    r, nombrado = parte
+    prod = client.post("/products/", headers=admin, json={"marca": "Acme", "modelo": f"Borrable {r['id']}", "categoria": "Notebook",
+                                                          "periodo_garantia_meses": 12}).json()
+    assert client.delete(f"/parts/{r['id']}", headers=admin).status_code == 204
+    assert client.delete(f"/products/{prod['id']}", headers=admin).status_code == 204
+    assert anotado() == [("repuesto_borrado", {**nombrado, "descripcion": r["nombre"]}),
+                         ("producto_borrado", {"tipo": "producto", "id": prod["id"], "nombre": f"Acme Borrable {r['id']}"})]
+
+
+def test_lo_que_no_se_pudo_borrar_no_se_anota(client, admin, parte, make_user, make_ticket, anotado):
+    r, _ = parte
+    client.post("/stock/reposicion", headers=admin, params={"repuesto_id": r["id"], "cantidad": 1})     # ya tiene un movimiento
+    anotado()
+    assert client.delete(f"/parts/{r['id']}", headers=admin).status_code == 400
+    assert client.delete("/parts/999999999", headers=admin).status_code == 404
+    assert client.delete("/products/999999999", headers=admin).status_code == 404
+    assert anotado() == []
+
+
+def test_la_nota_de_un_movimiento_de_stock(client, admin, parte, anotado):
+    r, nombrado = parte
+    m = client.post("/stock/reposicion", headers=admin, params={"repuesto_id": r["id"], "cantidad": 1, "nota": "Compra de mostrador"}).json()
+    anotado()
+    for _ in range(2):                                         # la segunda vez no cambia nada
+        assert client.patch(f"/stock/history/{m['id']}", headers=admin, json={"nota": "Ajuste"}).status_code == 200
+    assert anotado() == [("stock_nota", {**nombrado, "antes": "Compra de mostrador", "despues": "Ajuste"})]
+
+
+@pytest.fixture
+def fallar(client):
+    """Ingresos fallidos, y al final ninguno: cuentan para la conexión, que es una sola."""
+    borrar = lambda: client.delete("/config/login-attempts", headers=login(client, "admin", ADMIN_PASSWORD))
+    borrar()
+
+    def _fallar(usuario, veces=1):
+        for _ in range(veces):
+            client.post("/login", data={"username": usuario, "password": "no-es-esta"})
+    yield _fallar
+    borrar()
+
+
+def test_borrar_intentos_de_ingreso(client, admin, make_user, fallar, anotado):
+    _, tec = make_user("tecnico")
+    _, cli = make_user()
+    anotado()
+    client.delete("/config/login-attempts", headers=admin)
+    assert anotado() == []                                     # no había nada que borrar
+    for u in (tec["username"], cli["username"], "lo-que-escribi"):
+        fallar(u)
+    lista = {f["clave"]: f for f in client.get("/config/login-attempts/stats", headers=admin).json()}
+    inventado, = [c for c in lista if c.startswith("?")]
+    borrar = lambda **q: client.delete("/config/login-attempts", headers=admin, params=q)
+    borrar(usuario=tec["username"])
+    borrar(usuario=cli["username"], ip="testclient")
+    borrar(usuario=inventado)
+    fallar(tec["username"], 2)
+    borrar(ip="testclient")
+    fallar(tec["username"])
+    borrar()
+    filas = anotado()
+    assert filas == [("intentos_borrados", d) for d in (
+        {"tipo": "usuario", "id": tec["id"], "nombre": tec["username"], "cuantos": 1},
+        {"tipo": "cliente", "id": cli["id"], "cuantos": 1, "conexion": "testclient"},
+        {"tipo": "nadie", "cuantos": 1},
+        {"cuantos": 2, "conexion": "testclient"},
+        {"cuantos": 1})]
+    assert inventado not in str(filas) and "lo-que-escribi" not in str(filas)
 
 
 # ── La pantalla ──────────────────────────────────────────────────────────────

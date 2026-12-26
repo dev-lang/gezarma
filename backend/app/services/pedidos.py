@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..timeutils import utcnow
-from . import stock_service
+from . import auditoria, stock_service
 
 ABIERTOS = ("borrador", "enviado", "parcial")
 
@@ -138,7 +138,8 @@ def recibir(db: Session, pedido: models.PedidoProveedor, cantidades: dict, usuar
         if costo is not None:
             item.precio_real = costo
             if actualizar_precio:
-                r.precio = costo
+                antes, r.precio = r.precio, costo
+                auditoria.precio(db, usuario, r, antes, pedido=pedido.id)
         anterior, nuevo = stock_service.ajustar(db, r, cant)
         item.recibido += cant
         db.add(models.StockMovimiento(repuesto_id=r.id, usuario_id=usuario.id, tipo="reposicion", cantidad=cant,

@@ -27,10 +27,11 @@ CLIENTE = models.UserRole.CLIENTE.value
 
 TEMA_DE = {
     "usuario_alta": "usuarios", "usuario_rol": "usuarios", "usuario_activo": "usuarios", "usuario_datos": "usuarios",
-    "usuario_clave": "usuarios", "usuario_borrado": "usuarios", "clave_recuperada": "usuarios",
+    "usuario_clave": "usuarios", "usuario_borrado": "usuarios", "clave_recuperada": "usuarios", "intentos_borrados": "usuarios",
     "ajustes": "ajustes",
     "exporto": "salidas",
     "copia_descargada": "copias", "copia_borrada": "copias", "bi_token_creado": "copias", "bi_token_revocado": "copias",
+    "repuesto_precio": "catalogo", "importo": "catalogo", "stock_nota": "catalogo", "repuesto_borrado": "catalogo", "producto_borrado": "catalogo",
 }
 TEMAS = tuple(dict.fromkeys(TEMA_DE.values()))
 ANTES_SE_LLAMABA = {"RECUPERAR_ACCESO": "clave_recuperada"}         # con una frase en lugar de JSON
@@ -49,11 +50,20 @@ def registrar(db: Session, quien, accion: str, **detalle) -> None:
                             detalle=json.dumps(detalle, ensure_ascii=False, default=str)))
 
 
+def _corto(v):
+    return v[:MAX_TEXTO] if isinstance(v, str) else v
+
+
+def _persona(u: models.Usuario, rol_anterior: str = None) -> dict:
+    """A alguien del taller se lo nombra; a un cliente, no."""
+    if u.rol == CLIENTE and rol_anterior in (None, CLIENTE):
+        return {"tipo": "cliente", "id": u.id}
+    return {"tipo": "usuario", "id": u.id, "nombre": u.username}
+
+
 def cuenta(db: Session, quien, accion: str, u: models.Usuario, rol_anterior: str = None, **detalle) -> None:
-    """Algo que se le hizo a la cuenta de `u`. A alguien del taller se lo nombra; a un cliente, no."""
-    es_cliente = u.rol == CLIENTE and rol_anterior in (None, CLIENTE)
-    persona = {"tipo": "cliente", "id": u.id} if es_cliente else {"tipo": "usuario", "id": u.id, "nombre": u.username}
-    registrar(db, quien, accion, **persona, **detalle)
+    """Algo que se le hizo a la cuenta de `u`."""
+    registrar(db, quien, accion, **_persona(u, rol_anterior), **detalle)
 
 
 def cambios_de_cuenta(db: Session, quien, u: models.Usuario, antes: dict) -> None:
@@ -83,8 +93,7 @@ def cambios_de_ajustes(db: Session, quien, antes: dict, despues: dict) -> None:
         if _definicion(clave).get("tipo") == "secret":
             cambios.append({"clave": clave})
         else:
-            corto = lambda v: v[:MAX_TEXTO] if isinstance(v, str) else v
-            cambios.append({"clave": clave, "antes": corto(antes[clave]), "despues": corto(valor)})
+            cambios.append({"clave": clave, "antes": _corto(antes[clave]), "despues": _corto(valor)})
     if cambios:
         registrar(db, quien, "ajustes", cambios=cambios)
 
@@ -94,6 +103,29 @@ def exporto(db: Session, quien, que: str, formato: str, filas: int, filtros: dic
     usados = {k: True if k in ESCRITO_A_MANO else v for k, v in (filtros or {}).items() if v not in (None, "", [])}
     registrar(db, quien, "exporto", que=que, formato=formato, filas=filas, **({"filtros": usados} if usados else {}))
     db.commit()
+
+
+def repuesto(db: Session, quien, accion: str, r: models.Repuesto, **detalle) -> None:
+    registrar(db, quien, accion, tipo="repuesto", id=r.id, nombre=r.codigo, **detalle)
+
+
+def precio(db: Session, quien, r: models.Repuesto, antes: float, **detalle) -> None:
+    """El precio de compra del catálogo, si cambió."""
+    if r.precio != antes:
+        repuesto(db, quien, "repuesto_precio", r, antes=antes, despues=r.precio, **detalle)
+
+
+def nota_de_stock(db: Session, quien, mov: models.StockMovimiento, nueva: str) -> None:
+    if nueva != (mov.nota or ""):
+        repuesto(db, quien, "stock_nota", mov.repuesto, antes=_corto(mov.nota or ""), despues=_corto(nueva))
+
+
+def intentos_borrados(db: Session, quien, cuantos: int, conexion: str = None, clave: str = None) -> None:
+    """Los ingresos fallidos son el rastro de quien quiso entrar. Si la cuenta no existe, no queda
+    ni lo que se escribió ni el código que lo reemplaza."""
+    u = db.query(models.Usuario).filter_by(username=clave).first() if clave else None
+    de_quien = _persona(u) if u else {"tipo": "nadie"} if clave else {}
+    registrar(db, quien, "intentos_borrados", **de_quien, cuantos=cuantos, **({"conexion": conexion} if conexion else {}))
 
 
 # ── Mostrar ──────────────────────────────────────────────────────────────────

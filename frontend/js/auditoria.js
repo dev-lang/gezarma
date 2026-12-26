@@ -17,6 +17,8 @@ const Auditoria = (() => {
     const flecha = (antes, despues) => `${tal(antes)} → ${tal(despues)}`;
     const rol = r => I18N.t(components.nombreRol(r));
     const lista = textos => new Intl.ListFormat(I18N.locale, { type: 'conjunction' }).format([...new Set(textos)]);
+    const pesos = n => `$\u00a0${numero(n, n % 1 ? 2 : 0)}`;
+    const desplegable = (titulo, html) => `<details><summary class="cursor-pointer font-semibold text-blue-700 hover:text-blue-900">${esc(titulo)}</summary>${html}</details>`;
     const fecha = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(I18N.locale);
     // De un cliente se anota solo el número: el nombre sale de su ficha, y si se borró ya no está
     const cuenta = d => d.nombre ? negrita(tal(d.nombre)) : esc(I18N.t('un cliente (n.º {0})', d.id));
@@ -46,7 +48,7 @@ const Auditoria = (() => {
     function valor(v, c) {
         if (typeof v === 'boolean') return v ? I18N.t('Sí') : I18N.t('No');
         if (v === '') return I18N.t('vacío');
-        if (typeof v === 'number') return (c.moneda ? '$ ' : '') + numero(v);
+        if (typeof v === 'number') return c.moneda ? pesos(v) : numero(v);
         return c.opcion ? I18N.t(v) : v;
     }
 
@@ -56,9 +58,20 @@ const Auditoria = (() => {
         if (Math.max(antes.length, despues.length) <= LARGO && !/\n/.test(antes + despues)) return flecha(antes, despues);
         const texto = (titulo, t) => `<span class="block mt-2 text-xs font-semibold text-gray-600">${esc(titulo)}</span>
             <span class="block whitespace-pre-wrap break-words" translate="no">${esc(t)}</span>`;
-        return `<details><summary class="cursor-pointer font-semibold text-blue-700 hover:text-blue-900">${esc(I18N.t('Ver el texto'))}</summary>
-            ${texto(I18N.t('Antes'), antes)}${texto(I18N.t('Después'), despues)}</details>`;
+        return desplegable(I18N.t('Ver el texto'), texto(I18N.t('Antes'), antes) + texto(I18N.t('Después'), despues));
     }
+
+    function importacion(d) {
+        const precios = (d.precios || []).map(([codigo, antes, despues]) => `<div>${negrita(tal(codigo))}: ${flecha(pesos(antes), pesos(despues))}</div>`);
+        return `${tal(d.archivo)} · ${esc(I18N.t('nuevos: {0}, actualizados: {1}', numero(d.creados), numero(d.actualizados)))}`
+            + (precios.length ? desplegable(I18N.t('Precios que cambiaron: {0}', numero(precios.length)), precios.join('')) : '');
+    }
+
+    const intentos = d => [
+        esc(d.cuantos === 1 ? I18N.t('1 intento') : I18N.t('{0} intentos', numero(d.cuantos))),
+        d.tipo === 'nadie' ? esc(I18N.t('de una cuenta que no existe')) : d.tipo && frase(I18N.t('de {0}'), cuenta(d)),
+        d.conexion && frase(I18N.t('desde {0}'), tal(d.conexion)),
+    ].filter(Boolean).join(' · ');
 
     // Acción → [qué pasó, el detalle de abajo]. {0} es quién lo hizo
     const FRASES = {
@@ -70,6 +83,7 @@ const Auditoria = (() => {
         usuario_clave: (q, d) => [frase(I18N.t('{0} generó una clave temporal para {1}'), q, cuenta(d))],
         usuario_borrado: (q, d) => [frase(I18N.t('{0} borró la cuenta de {1}'), q, cuenta(d)), esc(rol(d.antes))],
         clave_recuperada: (_, d) => [frase(I18N.t('Se generó una clave temporal para {0} desde la PC del servidor'), cuenta(d))],
+        intentos_borrados: (q, d) => [frase(I18N.t('{0} borró intentos de ingreso fallidos'), q), intentos(d)],
         ajustes: (q, { cambios }) => cambios.length === 1
             ? [frase(I18N.t('{0} cambió {1}'), q, negrita(esc(I18N.t(cambios[0].etiqueta)))), cambio(cambios[0])]
             : [frase(I18N.t('{0} cambió {1} ajustes'), q, cambios.length),
@@ -80,6 +94,12 @@ const Auditoria = (() => {
         bi_token_creado: (q, d) => [frase(I18N.t('{0} creó el token de Power BI {1}'), q, negrita(tal(d.nombre))),
                                     esc(d.con_clientes ? I18N.t('Con datos de clientes') : I18N.t('Sin datos de clientes'))],
         bi_token_revocado: (q, d) => [frase(I18N.t('{0} revocó el token de Power BI {1}'), q, negrita(tal(d.nombre)))],
+        repuesto_precio: (q, d) => [frase(I18N.t('{0} cambió el precio de {1}'), q, negrita(tal(d.nombre))),
+                                    flecha(pesos(d.antes), pesos(d.despues)) + (d.pedido ? ` · ${esc(I18N.t('al recibir el pedido {0}', d.pedido))}` : '')],
+        importo: (q, d) => [frase(I18N.t('{0} importó {1}'), q, negrita(esc(LISTAS[d.que]()))), importacion(d)],
+        stock_nota: (q, d) => [frase(I18N.t('{0} cambió la nota de un movimiento de stock de {1}'), q, negrita(tal(d.nombre))), cambio(d)],
+        repuesto_borrado: (q, d) => [frase(I18N.t('{0} borró el repuesto {1}'), q, negrita(tal(d.nombre))), tal(d.descripcion)],
+        producto_borrado: (q, d) => [frase(I18N.t('{0} borró el producto {1}'), q, negrita(tal(d.nombre)))],
     };
 
     // ── Pantalla ─────────────────────────────────────────────────────────────

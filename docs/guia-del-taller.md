@@ -100,6 +100,6 @@ No mandes la base (`rma_system.db`) ni una copia de seguridad: tienen los datos 
 
 ## Otras cosas que pasan
 
-Para saber quién cambió un ajuste, le sacó el acceso a alguien o se bajó una lista, mirá *Administración → Registro*. Dejando el mouse sobre la hora se ve desde qué dirección de la red lo hizo.
+Para saber quién cambió un ajuste o un precio, le sacó el acceso a alguien o se bajó una lista, mirá *Administración → Registro*. Dejando el mouse sobre la hora se ve desde qué dirección de la red lo hizo.
 
 En el README está qué hacer si [no podés entrar](../README.md#no-puedo-entrar), si [se fue alguien del taller](../README.md#se-fue-alguien) o si [un cliente pide ver, corregir o borrar sus datos](../README.md#un-cliente-pide-ver-corregir-o-borrar-sus-datos).

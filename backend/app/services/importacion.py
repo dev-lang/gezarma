@@ -24,7 +24,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from .. import models
-from . import catalogo, planillas, stock_service
+from . import auditoria, catalogo, planillas, stock_service
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_FILAS = 5000
@@ -357,6 +357,7 @@ def aplicar(db: Session, analisis: dict, usuario: models.Usuario, nombre_archivo
     tipo = analisis["tipo"]
     nota = f"Importación de «{nombre_archivo}» por {usuario.nombre}"
     creados = actualizados = 0
+    precios = []                     # [código, antes, después]
     for r in analisis["filas"]:
         if r["accion"] == "crear":
             datos = dict(r["datos"])
@@ -388,11 +389,16 @@ def aplicar(db: Session, analisis: dict, usuario: models.Usuario, nombre_archivo
             for campo, valor in datos.items():
                 if campo != "precio" or campo in r["cambios"]:      # si no cambió, su fecha tampoco
                     setattr(obj, campo, valor)
+            if "precio" in r["cambios"]:
+                precios.append([obj.codigo, *r["cambios"]["precio"]])
             if stock is not None and stock != obj.stock:
                 anterior = obj.stock
                 _mover_stock(db, obj, stock - obj.stock, usuario, nota)
                 stock_service.revisar_minimo(db, obj, anterior)
             actualizados += 1
+    if creados or actualizados:
+        auditoria.registrar(db, usuario, "importo", que=tipo, archivo=nombre_archivo, creados=creados, actualizados=actualizados,
+                            **({"precios": precios} if precios else {}))
     db.commit()
     return {"creados": creados, "actualizados": actualizados,
             "sin_cambios": analisis["resumen"]["sin_cambios"], "omitidos": analisis["resumen"]["omitir"],

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query as QParam
 from sqlalchemy.orm import Session, joinedload
 from typing import List, Optional
 from .. import database, models, schemas, auth
-from ..services import stock_service
+from ..services import auditoria, stock_service
 
 router = APIRouter(prefix="/stock", tags=["stock"])
 STAFF = [models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO]
@@ -75,6 +75,7 @@ def update_stock_movimiento(
     if not mov:
         raise HTTPException(status_code=404, detail="Movimiento no encontrado")
     if payload.nota is not None:
+        auditoria.nota_de_stock(db, current_user, mov, payload.nota)
         mov.nota = payload.nota
     db.commit()
     db.refresh(mov)

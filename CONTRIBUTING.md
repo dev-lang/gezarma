@@ -35,7 +35,7 @@ Antes de subir, siempre todo: `pytest`. Tarda unos 8 minutos en una máquina de 
 | una clase de Tailwind | `python herramientas/estilos.py` (necesita Node, solo para esto). Una clase propia se acepta con `--aceptar` |
 | un color | `python herramientas/modo_oscuro.py`. En los botones: azul, el principal; verde, confirma un paso; rojo, borra o anula; borde gris, el resto |
 | una ruta de la API | si la usa un cliente o no pide sesión, anotarla en `tests/test_rutas.py` |
-| usuarios, ajustes, o algo que se lleva datos | anotarlo con `auditoria.registrar` (o `exporto`), con su frase en `js/auditoria.js` y su caso en `tests/test_auditoria.py`. Nunca una clave ni el nombre, el mail o el teléfono de un cliente |
+| usuarios, ajustes, precios, o algo que borra o se lleva datos | anotarlo con `auditoria.registrar` (o `exporto`), con su frase en `js/auditoria.js` y su caso en `tests/test_auditoria.py`. Nunca una clave ni el nombre, el mail o el teléfono de un cliente |
 | una variable de entorno | `.env.example`, la tabla del README y `ENTORNO` en `tests/conftest.py` |
 | una columna de Power BI | `tests/bi_contrato.json` y `docs/powerbi.md` |
 | un número, o algo que el taller va a notar | un renglón en `NOVEDADES.md`. Con «Avisar:» llega a la campana: solo si cambia un número o hay algo que decidir |

@@ -5,7 +5,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 from .. import database, models, schemas, auth
-from ..services import catalogo, stock_service, ubicaciones
+from ..services import auditoria, catalogo, stock_service, ubicaciones
 
 router = APIRouter(prefix="/parts", tags=["parts"])
 
@@ -77,13 +77,14 @@ def corregir_precio(
     part_id: int,
     data: Precio,
     db: Session = Depends(database.get_db),
-    _: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
+    current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
 ):
     """Solo el precio de compra: lo usa el aviso que sale al anular una recepción."""
     rep = db.get(models.Repuesto, part_id)
     if not rep:
         raise HTTPException(status_code=404, detail="Repuesto no encontrado")
-    rep.precio = round(data.precio, 2)
+    antes, rep.precio = rep.precio, round(data.precio, 2)
+    auditoria.precio(db, current_user, rep, antes)
     db.commit()
     db.refresh(rep)
     return rep
@@ -113,7 +114,7 @@ def update_part(
 
     if part.stock_minimo < 0:
         raise HTTPException(status_code=400, detail="El stock mínimo no puede ser negativo")
-    stock_anterior = db_part.stock
+    stock_anterior, precio_anterior = db_part.stock, db_part.precio
     datos = part.model_dump(exclude={"stock_visto", "motivo_stock"})
     ubic = datos.pop("ubicacion_id", None)
     _proveedor_elegido(db, datos)
@@ -128,6 +129,7 @@ def update_part(
         datos["categoria"] = catalogo.categoria(db, models.Repuesto, datos["categoria"], db_part)
     for key, value in datos.items():
         setattr(db_part, key, value)
+    auditoria.precio(db, current_user, db_part, precio_anterior)
     # Un cambio de stock a mano queda como movimiento de ajuste (si no, el
     # historial no cierra con el stock real)
     if nuevo_stock is not None and nuevo_stock != stock_anterior:
@@ -159,6 +161,7 @@ def delete_part(
             detail="No se puede eliminar: el repuesto está asociado a uno o más tickets"
         )
 
+    auditoria.repuesto(db, current_user, "repuesto_borrado", db_part, descripcion=db_part.nombre)
     db.delete(db_part)
     try:
         db.commit()

@@ -140,16 +140,14 @@ def listado(db: Session) -> list:
 
 
 def desbloquear(db: Session, ip: str = None, clave: str = None) -> int:
-    """Borra los fallos de esa conexión, de esa cuenta o de las dos juntas (sin nada: todos)."""
+    """Borra los fallos de esa conexión, de esa cuenta o de las dos juntas (sin nada: todos). Sin commit."""
     A = models.LoginAttempt
     q = db.query(A).filter(A.exitoso.is_(False))
     if ip:
         q = q.filter(A.ip_address == ip)
     if clave:
         q = q.filter(A.username == clave)
-    n = q.delete(synchronize_session=False)
-    db.commit()
-    return n
+    return q.delete(synchronize_session=False)
 
 
 # ── Limpieza diaria ──────────────────────────────────────────────────────────

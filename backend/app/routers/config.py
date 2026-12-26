@@ -204,7 +204,11 @@ def clear_login_attempts(
 ):
     """Borra los fallos de ingreso: todos, los de una conexión, los de una cuenta o los de las dos.
     `usuario` es la `clave` que devuelve la lista (en uno que no existe, un código)."""
-    return {"deleted": ingresos.desbloquear(db, ip, usuario)}
+    n = ingresos.desbloquear(db, ip, usuario)
+    if n:
+        auditoria.intentos_borrados(db, current_user, n, ip, usuario)
+    db.commit()
+    return {"deleted": n}
 
 @router.get("/login-attempts/stats")
 def get_login_attempts_stats(

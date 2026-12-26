@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 from .. import database, models, schemas, auth
-from ..services import catalogo
+from ..services import auditoria, catalogo
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -82,6 +82,7 @@ def delete_product(
     # Las plantillas de presupuesto de ese modelo pasan a ser generales
     db.query(models.PlantillaPresupuesto).filter(models.PlantillaPresupuesto.producto_id == product_id) \
         .update({models.PlantillaPresupuesto.producto_id: None})
+    auditoria.registrar(db, current_user, "producto_borrado", tipo="producto", id=db_product.id, nombre=f"{db_product.marca} {db_product.modelo}")
     db.delete(db_product)
     db.commit()
     return None
