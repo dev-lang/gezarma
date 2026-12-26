@@ -535,8 +535,7 @@ const app = {
             document.getElementById(modalId)?.classList.add('hidden');
             return;
         }
-        const ok = await confirmDialog('¿Descartar cambios?', 'Tenés cambios sin guardar. Si cerrás perderás la información ingresada.');
-        if (ok) {
+        if (await descartarDialog()) {
             document.getElementById(modalId)?.classList.add('hidden');
             app._modalDirty = false;
         }

@@ -111,6 +111,9 @@ const elegirDialog = (titulo, opciones, { debajo = '' } = {}) => {
         div.querySelector('[data-valor]').focus();
     });
 };
+/** Al cerrar una ventana con algo a medio cargar. */
+const descartarDialog = () => confirmDialog('¿Descartar cambios?', 'Tenés cambios sin guardar. Si cerrás perderás la información ingresada.',
+    'Sí, descartar', { cancelLabel: 'Seguir cargando' });
 /** Guarda un teléfono con `enviar(otraPersona)`. Si ya es de otro cliente, pregunta y lo manda de nuevo; null si cancela. */
 const telefonoRepetido = async enviar => {
     try { return await enviar(false); } catch (err) {
@@ -124,3 +127,4 @@ window.telefonoRepetido = telefonoRepetido;
 window.confirmDialog = confirmDialog;
 window.promptDialog = promptDialog;
 window.elegirDialog = elegirDialog;
+window.descartarDialog = descartarDialog;

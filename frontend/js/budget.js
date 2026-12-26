@@ -288,7 +288,7 @@ function closeBudgetModal() {
 
 /** Cerrar sin guardar: si se tocó algo, pregunta (Atrás en el celular también pasa por acá). */
 async function cancelarPresupuesto() {
-    if (loCargado() !== _alAbrir && !await confirmDialog("¿Descartar cambios?", "Tenés cambios sin guardar. Si cerrás perderás la información ingresada.")) return;
+    if (loCargado() !== _alAbrir && !await descartarDialog()) return;
     closeBudgetModal();
 }
 
