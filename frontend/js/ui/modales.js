@@ -3,7 +3,7 @@
  *   - role="dialog" + aria-modal + aria-labelledby (el primer título)
  *   - al abrir, el foco va al primer campo/botón; al cerrar, vuelve a donde estaba
  *   - Escape, o Atrás (navegacion.js), cierra el de arriba (usa su botón de cerrar/cancelar, así corre su lógica)
- *   - Tab no se escapa del modal abierto
+ *   - Tab no se escapa del modal abierto (salvo a los avisos de toast.js, que quedan a la vista)
  *
  * Se considera modal: un elemento con id "...-modal", [data-modal], o un
  * overlay "fixed inset-0" que contiene un [role=dialog] (los que arman los módulos).
@@ -84,10 +84,13 @@
         } else if (e.key === 'Tab') {
             const campos = enfocables(arriba);
             if (!campos.length) return;
-            const [primero, ultimo] = [campos[0], campos[campos.length - 1]];
-            if (!arriba.contains(document.activeElement)) { e.preventDefault(); primero.focus(); }
-            else if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
-            else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+            // Después del último campo vienen los avisos a la vista (un error queda hasta cerrarlo) y se vuelve a empezar
+            const avisos = enfocables(document.getElementById('toast-container'));
+            const vuelta = [campos[campos.length - 1], ...avisos, campos[0]];
+            const paso = e.shiftKey ? -1 : 1;
+            const i = e.shiftKey ? vuelta.lastIndexOf(document.activeElement) : vuelta.indexOf(document.activeElement);
+            if (vuelta[i + paso] && i >= 0) { e.preventDefault(); vuelta[i + paso].focus(); }
+            else if (!arriba.contains(document.activeElement)) { e.preventDefault(); campos[0].focus(); }
         }
     }, true);
 

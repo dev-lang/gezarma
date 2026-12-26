@@ -588,6 +588,8 @@
  "Tu equipo {0} (RMA {1}) cambió de estado: ahora está «{2}».": "Tu equipo {0} (RMA {1}) ha cambiado de estado: ahora está «{2}».",
  "Tu mail": "Tu correo",
  "Tu nombre y tu mail como administrador. Si todavía usás la clave inicial, cambiala acá.": "Tu nombre y tu correo como administrador. Si todavía usas la contraseña inicial, cámbiala aquí.",
+ "Tu sesión vence a las {0}. Volvé a entrar antes de empezar algo largo.": "Tu sesión caduca a las {0}. Vuelve a entrar antes de empezar algo largo.",
+ "Tu sesión venció. Volvé a entrar.": "Tu sesión ha caducado. Vuelve a entrar.",
  "Tu {0} está listo para retirar desde hace {1} días.": "Tu {0} está listo para recoger desde hace {1} días.",
  "Tu {0} te espera desde hace {1} días. Podés pasar a buscarlo; no se hizo la reparación.": "Tu {0} te espera desde hace {1} días. Puedes pasar a buscarlo; no se ha hecho la reparación.",
  "Técnico agregado: {0} (usuario {1}).": "Técnico añadido: {0} (usuario {1}).",

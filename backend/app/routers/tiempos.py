@@ -85,15 +85,17 @@ def iniciar(ticket_id: int, data: IniciarIn = IniciarIn(), db: Session = Depends
     ahora = utcnow()
     actual = _en_curso(db, u.id)
     if actual and actual.ticket_id == t.id:
-        return _estado(db, t, u)              # ya estaba corriendo acá
+        return {**_estado(db, t, u), "pausado": None}              # ya estaba corriendo acá
     if estados.es_final(db, t.estado):
         raise HTTPException(status_code=400, detail="Está cerrado: reabrilo o cargá las horas a mano.")
-    if actual:
-        horas.cerrar(db, actual, ahora)            # un solo trabajo en curso por técnico
+    pausado = None
+    if actual:                                     # un solo trabajo en curso por técnico
+        pausado = actual.ticket.numero_rma if actual.ticket else horas.CATEGORIAS.get(actual.categoria)
+        horas.cerrar(db, actual, ahora)
     db.add(models.TiempoTrabajo(ticket_id=t.id, usuario_id=u.id, inicio=ahora, nota=data.nota.strip() or None))
     db.commit()
     db.refresh(t)
-    return _estado(db, t, u)
+    return {**_estado(db, t, u), "pausado": pausado}
 
 
 @router.post("/tickets/{ticket_id}/tiempo/pausar")

@@ -168,6 +168,10 @@
             .dark .tabla-tarjetas tbody td::before { color: #a8b4c4; }
             .dark .tabla-tarjetas tbody td.celda-acciones { border-top-color: #334155; }
         }
+        /* Los avisos no tapan los botones de la franja de la sesión (sesion.js) */
+        body:has(#franja-sesion > div) #toast-container { top: 5.25rem; bottom: auto; }
+        /* Con el mostrador abierto, los avisos van debajo de su título: un error queda a la vista y taparía la × (recepcion.js) */
+        body:has(#mostrador-modal) #toast-container { top: calc(var(--bajo-el-mostrador, 6rem) + .5rem); bottom: auto; }
         /* Las tablas del panel nunca ensanchan la página: se desplazan dentro de su tarjeta */
         .admin-tab-content table { min-width: 36rem; }
         .admin-tab-content :has(> table) { overflow-x: auto; }
@@ -215,6 +219,9 @@
     <link rel="stylesheet" href="/css/tailwind.css">
 </head>
 <body class="bg-gray-50 text-gray-900 min-h-screen transition-colors duration-200">
+
+    <!-- «Tu sesión vence a las…» (js/sesion.js) -->
+    <div id="franja-sesion" data-franja role="status" class="sticky top-0 z-40"></div>
 
     <!-- Navigation Bar -->
     <nav id="navbar" class="bg-blue-800 text-white shadow-md hidden">
@@ -392,6 +399,7 @@
     <script src="js/importar.js"></script>
     <script src="js/terminar.js"></script>
     <script src="js/borrador.js"></script>
+    <script src="js/sesion.js"></script>
     <script src="js/gestion.js"></script>
     <script src="js/backups.js"></script>
     <script src="js/app.js"></script>

@@ -42,6 +42,18 @@ def _atrasar_en_curso(usuario_id, minutos):
         db.close()
 
 
+def test_iniciar_dice_que_trabajo_se_pauso(client, make_user, make_ticket):
+    """Se pausa solo: si la pantalla no lo dice, el técnico cree que sigue corriendo el otro."""
+    tec, u = make_user("tecnico")
+    uno, otro = (make_ticket(make_user()[0]) for _ in range(2))
+    iniciar = lambda t: client.post(f"/tickets/{t['id']}/tiempo/iniciar", headers=tec).json()["pausado"]
+    assert iniciar(uno) is None
+    assert iniciar(uno) is None                 # ya estaba corriendo acá
+    assert iniciar(otro) == uno["numero_rma"]
+    client.post(f"/tickets/{otro['id']}/tiempo/pausar", headers=tec)
+    assert iniciar(uno) is None
+
+
 def test_iniciar_pausar_y_total(client, admin, make_user, make_ticket):
     cli, _ = make_user()
     tec, datos = make_user(rol="tecnico")

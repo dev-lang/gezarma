@@ -73,7 +73,8 @@ def _usuario_del_token(payload: dict, db: Session):
     if not username:
         return None
     user = db.query(models.Usuario).filter(models.Usuario.username == username).first()
-    if user is None or payload.get("tv", 0) != (user.token_version or 0):
+    # Deshabilitarla también le sube la versión: a esa hay que decirle que está deshabilitada, no que la sesión no es válida
+    if user is None or (user.activo and payload.get("tv", 0) != (user.token_version or 0)):
         return None
     return user
 

@@ -571,7 +571,7 @@ function collectItems() {
     });
     if (!primera) return items;
     primera.focus();
-    showToast("Revisá las filas marcadas: así no se pueden guardar.", "error");
+    showToast("Revisá las filas marcadas: así no se pueden guardar.", "warn");
     return null;
 }
 

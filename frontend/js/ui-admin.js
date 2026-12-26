@@ -97,6 +97,7 @@ Object.assign(ui, {
     /** Muestra una pestaña y pide sus datos si es la primera vez. Devuelve la promesa de esa carga. */
     adminSwitchTab(tab, { historial = true } = {}) {
         this._adminActiveTab = tab;
+        toast.pantalla(`admin ${tab}`);
         if (historial && typeof Nav !== 'undefined') Nav.seccionAbierta(tab);
         if (typeof Nav !== 'undefined') Nav.marcarLetras();
         document.querySelectorAll('.admin-tab-btn').forEach(btn => {

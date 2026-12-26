@@ -70,11 +70,11 @@ const api = {
             throw new Error(t("No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo."));
         }
         if (res.ok) return res;
-        // Token vencido o inválido, o cuenta deshabilitada → de vuelta al login
-        if (res.status === 401 && token && typeof auth !== "undefined") auth.logout();
         let detail = null;
         try { detail = (await res.json())?.detail ?? null; } catch { /* no es JSON (p. ej. el 502 de un proxy) */ }
         const msg = this._textoDetalle(detail) || (siFalla ? t(siFalla) : `Error ${res.status}`);
+        // Token vencido o inválido, o cuenta deshabilitada → de vuelta al ingreso, que dice por qué
+        if (res.status === 401 && token) Sesion.salir(msg);
         throw Object.assign(new Error(msg), { status: res.status, detail });
     },
 

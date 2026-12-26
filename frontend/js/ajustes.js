@@ -81,7 +81,7 @@ const Ajustes = (() => {
 
     async function subirLogo(archivo) {
         if (!archivo) return;
-        if (archivo.size > 2 * 1024 * 1024) { toast.error('El logo puede pesar hasta 2 MB.'); return; }
+        if (archivo.size > 2 * 1024 * 1024) { toast.warning('El logo puede pesar hasta 2 MB.'); return; }
         const form = new FormData();
         form.append('archivo', archivo);
         try { await api.fetchAutenticado('config/logo', { method: 'PUT', body: form, siFalla: 'No se pudo subir el logo.' }); }

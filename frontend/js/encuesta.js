@@ -74,7 +74,7 @@ const Encuesta = (() => {
         const leer = formulario(card.querySelector('[data-form]'));
         card.querySelector('[data-enviar]').addEventListener('click', async () => {
             const d = leer();
-            if (!d.puntaje) { toast.error('Elegí de 1 a 5 estrellas.'); return; }
+            if (!d.puntaje) { toast.warning('Elegí de 1 a 5 estrellas.'); return; }
             try {
                 const t = await api.request(`tickets/${ticket.id}/encuesta`, { method: 'POST', body: JSON.stringify(d) });
                 toast.success('¡Gracias por tu calificación!');

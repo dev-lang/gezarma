@@ -77,6 +77,8 @@ const ui = {
         this._seccion = name;
         if (name !== 'detail') this.currentTicketId = null;   // las cargas pendientes del detalle se descartan
         window.Nav?.saliendo(name);
+        toast.pantalla(name === 'detail' ? `ticket ${this.currentTicketId}` : name);
+        window.Barra?.titulo(name === 'tickets' ? I18N.t('Tickets') : '');
         document.getElementById('documentos-menu')?.remove();
         const root = document.getElementById('app-root');
         const navbar = document.getElementById('navbar');
@@ -549,6 +551,7 @@ const ui = {
         await this.showSection('detail');
         if (this.currentTicketId !== ticket.id) return;   // se abrió otro mientras cargaba
         window.Nav?.ticketAbierto(ticket.id);
+        if (this._esTaller()) window.Barra?.titulo(ticket.numero_rma);
 
         document.getElementById('detail-rma-id').innerText  = ticket.numero_rma;
         document.getElementById('detail-product').innerText = ticket.producto;

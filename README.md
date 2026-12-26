@@ -284,7 +284,7 @@ Todo se configura con variables de entorno o con un archivo `.env` en la raíz (
 |---|---|---|
 | `SECRET_KEY` | (generada) | Firma las sesiones (JWT) y cifra la contraseña SMTP del panel. Si no la definís, la app genera una aleatoria la primera vez y la guarda en `secret_key`, junto a la base (en Docker, en `/data`). La clave de ejemplo que tenía el repo antes se ignora. Para elegirla vos: `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Cambiarla cierra todas las sesiones abiertas y obliga a volver a cargar la contraseña SMTP del panel. |
 | `SECRET_KEY_FILE` | `secret_key` junto a la base | Dónde guardar la clave generada, si no querés que quede al lado de la base. |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` (1 día) | Duración de la sesión. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` (1 día) | Duración de la sesión. Al taller le avisa una hora antes de que venza (diez minutos antes, si dura una hora o menos). |
 | `CORS_ORIGINS` | *(vacía)* | Orígenes externos que pueden llamar a la API, separados por coma. El frontend se sirve desde la misma app, así que normalmente queda vacía. |
 | `API_DOCS` | `0` | Con `1`, la documentación interactiva de la API queda en `/docs`. Pide archivos a internet. |
 | `ADMIN_PASSWORD` | una al azar | Contraseña del `admin` inicial (solo al crear la base). Sin definir, se muestra en la ventana del servidor. |

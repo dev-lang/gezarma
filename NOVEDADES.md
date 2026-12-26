@@ -5,6 +5,7 @@ Qué cambió en cada versión. La versión es la fecha: se ve en *Administració
 ## 2026.12.26.2
 
 - **Atrás y recargar funcionan dentro de un ticket:** al recargar, o si el celular descarta la página mientras sacás una foto, se vuelve al mismo ticket. Atrás lleva a la pantalla de la que viniste, con sus filtros; con una ventana abierta, la cierra. Un presupuesto a medio cargar pregunta antes de cerrarse.
+- **Avisos que no se pierden:** un error queda a la vista hasta que lo cerrás o cambiás de pantalla. Si la sesión venció o la cuenta está deshabilitada, la pantalla de ingreso lo dice, y al taller le avisa una hora antes de que venza, también dentro del mostrador. Al iniciar un trabajo dice cuál quedó en pausa, y cada pestaña del navegador muestra su N° de RMA.
 
 ## 2026.12.26
 

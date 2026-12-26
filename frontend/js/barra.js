@@ -101,6 +101,13 @@ const Barra = (() => {
 
     // ── Marca del taller: nombre y logo (Ajustes → General) ───────────────
     let _marca = { nombre: 'GEZARMA', logo: null, registro_publico: false };   // «Registrate» recién cuando se sabe que se puede
+    // Título de la pestaña: con varios tickets abiertos, dice cuál es cada una
+    let _que = '';
+    function titulo(que = _que) {
+        _que = que;
+        document.title = que ? `${que} · ${_marca.nombre}` : `${_marca.nombre} - ${I18N.t('Gestión de RMA')}`;
+    }
+
     async function marca() {
         try {
             const r = await fetch('/config/marca');
@@ -131,12 +138,12 @@ const Barra = (() => {
         $('login-seguimiento')?.classList.toggle('hidden', m.seguimiento_publico === false);
         const aviso = $('registro-aviso');              // datos personales: el texto lo escribe el taller en Ajustes
         if (aviso) { aviso.textContent = m.aviso_datos || ''; aviso.classList.toggle('hidden', !m.aviso_datos); }
-        document.title = `${m.nombre} - ${I18N.t('Gestión de RMA')}`;
+        titulo();
         const fav = $('favicon');
         if (fav) { fav.type = src ? 'image/png' : 'image/svg+xml'; fav.href = src || '/favicon.svg'; }
     }
     marca();
 
-    return { iniciar, busqueda, menu, marca, pintarMarca, datosMarca: () => _marca };
+    return { iniciar, titulo, busqueda, menu, marca, pintarMarca, datosMarca: () => _marca };
 })();
 window.Barra = Barra;

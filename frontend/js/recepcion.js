@@ -206,11 +206,15 @@ const Recepcion = (() => {
 
     // ── Pantalla de ingreso en mostrador ─────────────────────────────────────
     let _estado = null;
+    let _puedeSalir = null;      // con el mostrador abierto: true, o pregunta si hay algo cargado
+    const puedeSalir = async () => !_puedeSalir || _puedeSalir();
 
     /** Cierra el modal del mostrador; si se registró un ingreso, refresca el listado de atrás. */
     function cerrarMostrador() {
         document.getElementById('mostrador-modal')?.remove();
         document.body.classList.remove('overflow-hidden');
+        _puedeSalir = null;
+        Sesion.mostrador(false);
         if (_estado?.ticket) ui.refrescar();
     }
 
@@ -227,8 +231,14 @@ const Recepcion = (() => {
             class="bg-gray-50 w-full sm:max-w-3xl h-full sm:h-auto sm:max-h-[92vh] overflow-y-auto sm:rounded-2xl shadow-2xl px-4 sm:px-6 pb-4 sm:pb-6">${html}</div>`;
         document.body.appendChild(overlay);
         document.body.classList.add('overflow-hidden');
+        toast.pantalla('mostrador');
+        Sesion.mostrador(true);
         overlay.querySelector('h2')?.setAttribute('id', 'mostrador-titulo');
         const caja = overlay.firstElementChild;
+        // Los avisos van debajo del título, para no tapar la × (el estilo está en index.html)
+        const cabecera = caja.querySelector('[data-cabecera]');
+        const medir = new ResizeObserver(() => document.body.style.setProperty('--bajo-el-mostrador', `${Math.round(cabecera.getBoundingClientRect().bottom)}px`));
+        medir.observe(cabecera); medir.observe(caja);
         const $ = id => document.getElementById(id);
         _estado = { cliente: null, fotos: [], ticket: null };
         await cargarConfig();
@@ -406,12 +416,12 @@ const Recepcion = (() => {
         });
 
         // Volver / cancelar
-        const salir = async () => {
+        _puedeSalir = async () => {
             const hayDatos = _estado.cliente !== cliente || _estado.fotos.length || !pad.vacia() || comoEsta() !== alAbrir;
-            if (!_estado.ticket && hayDatos && !(await confirmDialog('¿Descartar el ingreso?', 'Se pierden los datos cargados.', 'Sí, descartar',
-                                                                     { cancelLabel: 'Seguir cargando' }))) return;
-            cerrarMostrador();
+            return !!_estado.ticket || !hayDatos || confirmDialog('¿Descartar el ingreso?', 'Se pierden los datos cargados.', 'Sí, descartar',
+                                                                  { cancelLabel: 'Seguir cargando' });
         };
+        const salir = async () => { if (await puedeSalir()) cerrarMostrador(); };
         $('mostrador-cerrar').addEventListener('click', salir);
         $('mostrador-cancelar').addEventListener('click', salir);
 
@@ -622,7 +632,7 @@ const Recepcion = (() => {
             Object.keys(reglas).forEach(id => tocados.add(id));
             const errores = revisarTodo();
             if (errores.length) {
-                toast.error(errores.length === 1 ? I18N.t('Revisá el campo marcado.') : I18N.t('Revisá los {0} campos marcados.', errores.length));
+                toast.warning(errores.length === 1 ? I18N.t('Revisá el campo marcado.') : I18N.t('Revisá los {0} campos marcados.', errores.length));
                 const primero = $(errores[0]);
                 primero?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 primero?.focus({ preventScroll: true });
@@ -661,6 +671,7 @@ const Recepcion = (() => {
             try {
                 const t = await api.request('mostrador/ingreso', { method: 'POST', body: JSON.stringify(cuerpo) });
                 _estado.ticket = t;
+                toast.limpiar();
                 const fallidas = [];
                 const ubic = Number($('ing-ubicacion')?.value) || null;
                 if (ubic) {
@@ -689,7 +700,8 @@ const Recepcion = (() => {
                 caja.scrollTo({ top: 0, behavior: 'smooth' });
             } catch (err) {
                 const campo = CAMPO_DEL_ERROR.find(([rx]) => rx.test(err.message))?.[1];
-                if (campo && $(campo) && !$(campo).closest('.hidden')) {
+                const marcado = campo && $(campo) && !$(campo).closest('.hidden');
+                if (marcado) {
                     delServidor[campo] = { valor: $(campo).value, mensaje: err.message };
                     marcar(campo, err.message);
                     $(campo).scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -697,7 +709,7 @@ const Recepcion = (() => {
                     if (err.detail?.clientes) telefonoRepetido(err.detail.clientes);
                     if (err.detail?.email_repetido) emailRepetido();
                 }
-                toast.error(err.message);
+                if (marcado) toast.warning(err.message); else toast.error(err.message);
             } finally {
                 _estado.enviando = false;
                 ui.setLoading('mostrador-submit', false);
@@ -811,7 +823,7 @@ const Recepcion = (() => {
                 { guardar: 'Guardar firma' });
             const pad = firmaPad(m.cuerpo.querySelector('[data-pad]'), { aclaracion: firmas[momento]?.aclaracion || ticket.usuario_nombre || '' });
             m.boton.addEventListener('click', async () => {
-                if (pad.vacia()) { toast.error('Falta la firma.'); return; }
+                if (pad.vacia()) { toast.warning('Falta la firma.'); return; }
                 try {
                     const t = await api.request(`tickets/${ticket.id}/firmas/${momento}`, { method: 'PUT', body: JSON.stringify(pad.datos()) });
                     m.cerrar(); toast.success('Firma guardada.'); refrescar(t);
@@ -899,6 +911,6 @@ const Recepcion = (() => {
     }
     iniciarEscaner();
 
-    return { abrirMostrador, cargarDetalle, abrirRma, ventanaTapa, checklistForm, firmaPad };
+    return { abrirMostrador, puedeSalir, cargarDetalle, abrirRma, ventanaTapa, checklistForm, firmaPad };
 })();
 window.Recepcion = Recepcion;

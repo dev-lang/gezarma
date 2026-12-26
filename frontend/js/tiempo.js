@@ -73,7 +73,8 @@ const Tiempo = (() => {
         }
         const refrescar = async (url, body) => {
             try {
-                await api.request(url, { method: 'POST', body: JSON.stringify(body || {}) });
+                const r = await api.request(url, { method: 'POST', body: JSON.stringify(body || {}) });
+                if (r.pausado) toast.info(I18N.t('Se pausó {0} y arrancó este.', I18N.t(r.pausado)));
                 await cargarDetalle(ticketId); chip();
             } catch (err) { toast.error(err.message); }
         };

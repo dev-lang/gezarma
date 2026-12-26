@@ -478,7 +478,7 @@ const Setup = (() => {
     // ── Ayudantes de cada paso ───────────────────────────────────────────────
     async function subirLogo(archivo) {
         if (!archivo) return;
-        if (archivo.size > 2 * 1024 * 1024) { toast.error(I18N.t('El logo puede pesar hasta 2 MB.')); return; }
+        if (archivo.size > 2 * 1024 * 1024) { toast.warning(I18N.t('El logo puede pesar hasta 2 MB.')); return; }
         const form = new FormData();
         form.append('archivo', archivo);
         let data;

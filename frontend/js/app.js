@@ -21,6 +21,8 @@ const app = {
         this._eventsController = new AbortController();
         const sig = { signal: this._eventsController.signal };
         window.Barra?.pintarMarca();      // nombre y logo del taller en la pantalla nueva (ingreso)
+        window.Sesion?.explicar();
+        window.Sesion?.revisar();
 
         // Selectores de idioma (barra superior, login y registro)
         document.querySelectorAll('[data-idioma-selector]:empty').forEach(el =>
@@ -51,7 +53,7 @@ const app = {
 
             const showErr = msg => {
                 if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden'); }
-                else toast.error(msg);
+                else toast.warning(msg);
             };
             if (errEl) errEl.classList.add('hidden');
 
@@ -157,15 +159,15 @@ const app = {
             const password = document.getElementById('reg-password').value;
 
             if (!nombre || !username || !email || !password) {
-                toast.error('Todos los campos son obligatorios.');
+                toast.warning('Todos los campos son obligatorios.');
                 return;
             }
             if (password.length < 6) {
-                toast.error('La contraseña debe tener al menos 6 caracteres.');
+                toast.warning('La contraseña debe tener al menos 6 caracteres.');
                 return;
             }
             if (!/^[a-zA-Z0-9._@+\-]+$/.test(username)) {
-                toast.error('El nombre de usuario solo puede contener letras, números y . _ @ + -');
+                toast.warning('El nombre de usuario solo puede contener letras, números y . _ @ + -');
                 return;
             }
 

@@ -27,6 +27,7 @@ const auth = {
             nombre:              data.nombre,
             user_id:             data.user_id,
             must_change_password: data.must_change_password || false,
+            dura:                Sesion.dura(data.access_token),      // para no avisar que falta una hora si dura una
         }));
     },
 

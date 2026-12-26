@@ -29,6 +29,16 @@ def test_deshabilitar_y_volver_a_habilitar_no_revive_sus_sesiones(client, admin,
     assert _entra(client, nueva) == 200
 
 
+def test_la_sesion_abierta_de_una_cuenta_deshabilitada_dice_por_que(client, admin, make_user):
+    """La pantalla de ingreso muestra este texto: «no es válida» haría pensar en una falla."""
+    h, u = make_user("tecnico")
+    client.patch(f"/users/{u['id']}", headers=admin, json={"activo": False})
+    r = client.get("/users/me/panel", headers=h)
+    assert r.status_code == 401 and "deshabilitada" in r.json()["detail"]
+    client.patch(f"/users/{u['id']}", headers=admin, json={"activo": True})
+    assert "deshabilitada" not in client.get("/users/me/panel", headers=h).json()["detail"]
+
+
 def test_cerrar_sesion_en_todos_los_dispositivos(client, make_user):
     celular, u = make_user("tecnico")
     compu = login(client, u["username"], "secret1")
