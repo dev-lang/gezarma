@@ -61,7 +61,10 @@ def test_direccion_en_la_red(monkeypatch, ip, se_muestra):
         def connect(self, _): pass
         def getsockname(self): return (ip, 5555)
     monkeypatch.setattr(socket, "socket", Placa)
+    monkeypatch.setattr(ventana, "EN_DOCKER", False)
     assert ventana.direccion_en_la_red(8080) == (f"http://{ip}:8080" if se_muestra else None)
+    monkeypatch.setattr(ventana, "EN_DOCKER", True)          # ahí se ve la del contenedor, que no abre nadie
+    assert ventana.direccion_en_la_red(8080) is None
 
 
 def test_sin_red_no_se_muestra_ni_frena(monkeypatch):
@@ -77,6 +80,7 @@ def test_sin_internet_sale_del_nombre_de_la_pc(monkeypatch):
         raise OSError("Network is unreachable")
     monkeypatch.setattr(socket.socket, "connect", _falla)
     monkeypatch.setattr(socket, "gethostbyname", lambda _: "192.168.1.20")
+    monkeypatch.setattr(ventana, "EN_DOCKER", False)
     assert ventana.direccion_en_la_red(8000) == "http://192.168.1.20:8000"
 
 

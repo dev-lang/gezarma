@@ -19,6 +19,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.orm import Session
 
 from . import config, models
+from .services import ventana
 
 # tipo: str | text | int | bool | choice | secret
 DEFS = {
@@ -453,3 +454,12 @@ def public_url(db: Session, request=None) -> str:
     if not url:
         url = request_base_url.get()
     return (url or "http://localhost:8000").rstrip("/")
+
+
+def direccion_taller(db: Session, request=None) -> str:
+    """La de public_url, para lo que se abre con otro aparato: el QR de la etiqueta y los mails al
+    taller. GEZARMA.bat abre localhost, y en un celular eso es el propio celular."""
+    url = public_url(db, request)
+    if _alcance(url) != "esta_pc":
+        return url
+    return ventana.direccion_en_la_red(urlsplit(url).port or 80) or url

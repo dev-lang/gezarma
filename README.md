@@ -295,7 +295,7 @@ Todo se configura con variables de entorno o con un archivo `.env` en la raíz (
 | `BACKUP_DIR` | `backups` junto a la base | Carpeta de las copias de seguridad (solo SQLite). Cambiarla las muda, no las duplica: para tenerlas también en otro disco, ver *Backups*. |
 | `BACKUP_AUTOMATICO` | `1` | Copia automática una vez por día. `0` la apaga (se pueden seguir haciendo a mano). |
 | `BACKUP_DIARIOS` / `BACKUP_SEMANALES` | `7` / `4` | Cuántas copias automáticas se conservan. Las hechas a mano no se borran solas. |
-| `PUBLIC_URL` | (vacía) | Dirección pública del sistema, para los QR y los links de los mails (ej. `https://rma.tuempresa.com`). Vacía = la dirección con la que se accede. También se puede cargar en *Ajustes*. |
+| `PUBLIC_URL` | (vacía) | Dirección pública del sistema, para los QR y los links de los mails (ej. `https://rma.tuempresa.com`). Vacía = la dirección con la que se accede (desde la propia PC del servidor, la que tiene en la red). También se puede cargar en *Ajustes*. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | (vacías), `587`, `starttls` | Servidor de correo, si en *Ajustes* elegís tomar la configuración SMTP del `.env` (la otra opción es cargarla en el panel). |
 | `TAREAS_PERIODICAS` | `1` | Revisión automática de SLA y recordatorios de equipos para retirar. Con `0` no salen avisos ni se hace la copia diaria. |
 | `PORT` | `8000` | Puerto publicado por Docker Compose. |

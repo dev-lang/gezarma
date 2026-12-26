@@ -8,6 +8,7 @@ Qué cambió en cada versión. La versión es la fecha: se ve en *Administració
 - **Avisos que no se pierden:** un error queda a la vista hasta que lo cerrás o cambiás de pantalla. Si la sesión venció o la cuenta está deshabilitada, la pantalla de ingreso lo dice, y al taller le avisa una hora antes de que venza, también dentro del mostrador. Al iniciar un trabajo dice cuál quedó en pausa, y cada pestaña del navegador muestra su N° de RMA.
 - **Cambiar el estado sin arrastrar:** cada tarjeta del tablero tiene «Mover a…», con la lista de estados. Sirve en el celular y con el teclado, y pregunta lo mismo que al arrastrar.
 - **Para quien recién empieza:** «Nuevo ticket» avisa que el equipo queda a tu nombre y sin cliente, con un botón para ir al mostrador. La pantalla de ingreso dice qué hacer si te olvidaste la clave.
+- **Etiquetas que abren en el celular:** el QR de una etiqueta impresa desde la PC del servidor llevaba una dirección que solo andaba en esa PC. Ahora lleva la que tiene en la red, y los links de los mails al taller también. Las que ya pegaste siguen como estaban: para que abran, imprimilas de nuevo.
 
 ## 2026.12.26
 

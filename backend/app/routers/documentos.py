@@ -45,7 +45,7 @@ def impresion_prueba(
                       fecha_creacion=utcnow())
     t.cliente = models.Usuario(nombre="Cliente de prueba", telefono="11 5555-5555", tipo_cliente="persona")
     idioma = idiomas.normalizar(current_user.idioma) or idiomas.desde_header(request.headers.get("accept-language"))
-    ctx = documentos.contexto_tipo(db, tipo, documentos.contexto(db, t, ajustes.public_url(db, request), ajustes.direccion_clientes(db, request)), idioma)
+    ctx = documentos.contexto_tipo(db, tipo, documentos.contexto(db, t, ajustes.direccion_taller(db, request), ajustes.direccion_clientes(db, request)), idioma)
     html = documentos.render_html(tipo, ctx, imprimir=True)
     db.expunge_all()   # el ticket y el cliente de ejemplo no se guardan
     _marcar_impresion(db, tipo)
@@ -79,7 +79,7 @@ def documento(
         formato = "pdf" if ajustes.get(db, "pdf_modo") == "servidor" else "html"
     idioma = documentos.idioma_documento(db, tipo, ticket, idiomas.normalizar(current_user.idioma)
                                          or idiomas.desde_header(request.headers.get("accept-language")))
-    ctx = documentos.contexto_tipo(db, tipo, documentos.contexto(db, ticket, ajustes.public_url(db, request), ajustes.direccion_clientes(db, request)), idioma)
+    ctx = documentos.contexto_tipo(db, tipo, documentos.contexto(db, ticket, ajustes.direccion_taller(db, request), ajustes.direccion_clientes(db, request)), idioma)
 
     if current_user.rol != models.UserRole.CLIENTE:
         _marcar_impresion(db, tipo)

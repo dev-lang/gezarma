@@ -430,7 +430,7 @@ def cliente_presupuesto_recordatorio(db: Session, ticket: models.Ticket) -> None
 def tecnico_asignado(db: Session, ticket: models.Ticket, tecnico_id: int, asignado_por: str) -> None:
     if not evento_activo(db, "email_tecnico_asignacion") or not tecnico_id:
         return
-    ticket_id, base = ticket.id, ajustes.public_url(db)
+    ticket_id, base = ticket.id, ajustes.direccion_taller(db)
 
     def trabajo(s):
         t = s.get(models.Ticket, ticket_id)
@@ -447,7 +447,7 @@ def reingreso(db: Session, ticket: models.Ticket, anterior: models.Ticket) -> No
     """Al técnico que reparó el equipo: volvió dentro de la garantía de la reparación."""
     if not evento_activo(db, "email_reingreso"):
         return
-    ticket_id, anterior_id, base = ticket.id, anterior.id, ajustes.public_url(db)
+    ticket_id, anterior_id, base = ticket.id, anterior.id, ajustes.direccion_taller(db)
 
     def trabajo(s):
         t, prev = s.get(models.Ticket, ticket_id), s.get(models.Ticket, anterior_id)
@@ -465,7 +465,7 @@ def reingreso(db: Session, ticket: models.Ticket, anterior: models.Ticket) -> No
 def stock_bajo(db: Session, repuesto, destinatarios, titulo: str, mensaje: str) -> None:
     if not evento_activo(db, "email_stock_bajo"):
         return
-    mails, base = [_mail_usuario(u) for u in destinatarios], ajustes.public_url(db)
+    mails, base = [_mail_usuario(u) for u in destinatarios], ajustes.direccion_taller(db)
 
     def trabajo(s):
         enviar(s, mails, titulo, titulo, [mensaje], ("Abrir el sistema", base))
@@ -475,7 +475,7 @@ def stock_bajo(db: Session, repuesto, destinatarios, titulo: str, mensaje: str) 
 def sla(db: Session, destinatarios, titulo: str, lineas: list) -> None:
     if not evento_activo(db, "email_sla"):
         return
-    mails, base = [_mail_usuario(u) for u in destinatarios], ajustes.public_url(db)
+    mails, base = [_mail_usuario(u) for u in destinatarios], ajustes.direccion_taller(db)
 
     def trabajo(s):
         enviar(s, mails, titulo, titulo, lineas, ("Abrir el sistema", base))

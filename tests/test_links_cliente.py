@@ -1,10 +1,10 @@
-"""Ningún papel ni mail promete algo que al cliente no le funciona: dirección, clave y contacto."""
+"""Ningún papel ni mail promete algo que no funciona: dirección, clave y contacto."""
 import io
 
 import pytest
 
 from backend.app import ajustes, config, database, models
-from backend.app.services import documentos, email
+from backend.app.services import documentos, email, impresion, ventana
 from test_email import cliente, smtp  # noqa: F401  (fixtures)
 
 
@@ -58,6 +58,21 @@ def test_que_direccion_le_sirve_a_un_cliente(direccion, cargada, pedido, sirve, 
     finally:
         ajustes.request_base_url.reset(ficha)
         db.close()
+
+
+@pytest.mark.parametrize("pedido, en_la_red, sirve", [
+    ("http://localhost:8000/", "http://192.168.1.20:8000", "http://192.168.1.20:8000"),      # así la abre GEZARMA.bat
+    ("http://localhost:8000/", None, "http://localhost:8000"),                                # no se sabe cuál es
+    ("http://192.168.1.30:8000/", "http://192.168.1.20:8000", "http://192.168.1.30:8000"),
+    ("https://rma.taller.com/", "http://192.168.1.20:8000", "https://rma.taller.com"),
+])
+def test_la_etiqueta_abre_en_el_celular_aunque_se_imprima_desde_la_pc_del_servidor(
+        client, admin, make_ticket, direccion, monkeypatch, pedido, en_la_red, sirve):
+    monkeypatch.setattr(ventana, "direccion_en_la_red", lambda puerto: en_la_red)
+    t, qr, dibujar = make_ticket(admin), [], impresion.codigo_qr
+    monkeypatch.setattr(impresion, "codigo_qr", lambda texto, *a, **k: qr.append(texto) or dibujar(texto, *a, **k))
+    r = client.get(f"{pedido}tickets/{t['id']}/documentos/etiqueta?formato=html", headers=admin)
+    assert r.status_code == 200 and qr[-1] == f"{sirve}/#ticket={t['id']}"
 
 
 def test_ajustes_lo_avisa(client, admin, direccion):

@@ -10,10 +10,12 @@ es lo que usa GEZARMA.bat para decir con qué dirección se entra desde el celul
 servidor, así que no lee la configuración: si está mal, el error lo muestra el servidor.
 """
 import ipaddress
+import os
 import socket
 import sys
 
 _LINEA = "=" * 66
+EN_DOCKER = os.path.exists("/.dockerenv")
 
 
 def _cartel(*renglones: str) -> None:
@@ -43,6 +45,8 @@ def primer_ingreso(clave: str | None, base_nueva: str | None) -> None:
 
 def direccion_en_la_red(puerto) -> str | None:
     """Con qué dirección entra otra PC o un celular de la misma red. None si no se puede saber."""
+    if EN_DOCKER:                               # acá se ve la del contenedor, que no abre desde ningún lado
+        return None
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
             s.connect(("192.0.2.1", 9))         # no manda nada: es para saber por qué placa saldría
