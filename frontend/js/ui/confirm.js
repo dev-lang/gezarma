@@ -8,6 +8,7 @@
  *   confirmDialog(…, { extra: elemento })   // con algo más para completar, debajo del texto
  *   confirmDialog(…, { extra, listo: () => bool })   // y no deja seguir hasta que `listo` diga que sí
  *   const txt = await promptDialog('Editar nota', 'valor actual')   // null si cancelan
+ *   const cual = await elegirDialog('¿Cómo le avisaste?', [{ valor, texto, dibujo }])   // un botón por opción; null si cancelan
  *
  * Escape, foco y Tab los maneja ui/modales.js.
  */
@@ -85,6 +86,31 @@ const promptDialog = (title, valor = '', { okLabel = 'Guardar', multilinea = fal
         campo.focus(); campo.select();
     });
 };
+/** `dibujo` es un ícono (iconos.js) y `color`, un punto de ese color; `debajo`, de qué se está eligiendo. */
+const elegirDialog = (titulo, opciones, { debajo = '' } = {}) => {
+    return new Promise((resolve) => {
+        const div = document.createElement('div');
+        div.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60] p-4';
+        div.setAttribute('data-modal', '');
+        div.innerHTML = `
+        <div class="bg-white rounded-xl shadow-2xl p-6 w-full max-w-sm max-h-full flex flex-col" role="dialog" aria-modal="true">
+            <h3 class="text-lg font-bold text-gray-900">${esc(I18N.t(titulo))}</h3>
+            ${debajo ? `<p class="text-sm text-gray-500 truncate" translate="no">${esc(debajo)}</p>` : ''}
+            <div class="space-y-2 mt-3 min-h-0 overflow-y-auto">${opciones.map(o => `
+                <button type="button" data-valor="${esc(o.valor)}" class="w-full flex items-center gap-3 px-4 py-2.5 border border-gray-300 rounded-lg text-left text-sm font-semibold text-gray-700 hover:bg-gray-50 transition">
+                    ${o.dibujo ? icono(o.dibujo, 'w-4 h-4 text-gray-400') : `<span class="w-3 h-3 rounded-full shrink-0" style="background:${esc(o.color)}"></span>`}${esc(I18N.t(o.texto))}</button>`).join('')}
+            </div>
+            <button type="button" data-cancelar class="w-full mt-4 px-4 py-2 text-gray-500 font-semibold hover:text-gray-700">${esc(I18N.t('Cancelar'))}</button>
+        </div>`;
+        const fin = r => { div.remove(); resolve(r); };
+        div.querySelector('[data-cancelar]').addEventListener('click', () => fin(null));
+        div.querySelectorAll('[data-valor]').forEach(b => b.addEventListener('click', () => fin(b.dataset.valor)));
+        // Enter apretado de más al abrirla no elige la primera
+        div.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
+        document.body.appendChild(div);
+        div.querySelector('[data-valor]').focus();
+    });
+};
 /** Guarda un teléfono con `enviar(otraPersona)`. Si ya es de otro cliente, pregunta y lo manda de nuevo; null si cancela. */
 const telefonoRepetido = async enviar => {
     try { return await enviar(false); } catch (err) {
@@ -97,3 +123,4 @@ const telefonoRepetido = async enviar => {
 window.telefonoRepetido = telefonoRepetido;
 window.confirmDialog = confirmDialog;
 window.promptDialog = promptDialog;
+window.elegirDialog = elegirDialog;

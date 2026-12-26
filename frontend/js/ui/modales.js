@@ -11,6 +11,8 @@
 (() => {
     const FOCO = 'input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])';
     const pila = [];          // [{ el, volver }]
+    let _antes = null;        // de dónde vino el foco: hay ventanas que enfocan su campo antes de que se las vea acá
+    document.addEventListener('focusin', e => { _antes = e.relatedTarget; });
     let _sinTitulo = 0;
 
     // Un modal es un overlay (fixed inset-0): ojo, "close-modal" y similares son botones, no modales
@@ -37,7 +39,8 @@
     function abierto(el) {
         if (pila.some(p => p.el === el)) return;
         preparar(el);
-        pila.push({ el, volver: document.activeElement });
+        const foco = document.activeElement;
+        pila.push({ el, volver: el.contains(foco) ? _antes : foco });
         // Después de que el módulo termine de llenar el modal
         requestAnimationFrame(() => {
             if (!visible(el) || el.contains(document.activeElement)) return;

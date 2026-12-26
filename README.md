@@ -39,7 +39,7 @@ Backend en **FastAPI** + SQLAlchemy (SQLite) y frontend en HTML/JS sin build, se
 - **Impresoras térmicas**: etiquetas de 62 × 29, 50 × 25, 40 × 30, 58 × 40 o 100 × 50 mm y ticketeras de 58 u 80 mm, a 203 o 300 dpi. El código de barras se arma a medida de la resolución de la impresora para que siempre se lea.
 - **Notificaciones por email**: cambios de estado y presupuestos al cliente (con el PDF adjunto), asignaciones al técnico, stock bajo y SLA al taller.
 - **Alertas de SLA**: tickets vencidos o por vencer en el dashboard y aviso automático, una sola vez por ticket.
-- **Tablero Kanban** por estado: arrastrar una tarjeta a otra columna le cambia el estado.
+- **Tablero Kanban** por estado: arrastrar una tarjeta a otra columna, o elegirla con «Mover a…» (en el celular o con el teclado), le cambia el estado.
 - **Filtros de la lista**: filtros rápidos combinables (mis tickets, sin asignar, SLA vencido o por vencer, presupuesto sin respuesta, listos sin retirar, reingresos, ingresados hoy), panel de filtros (técnico, prioridad, cliente, categoría, fecha de ingreso, garantía, días en el taller, producto, ubicación, etiqueta), buscador con atajos (`@técnico`, `#urgente`, `estado:`, `cliente:`, `>7d`) y **vistas guardadas** como pestañas, personales o del taller. Los filtros quedan en el link y se exporta lo filtrado.
 - **Notificaciones** in-app, **favoritos**, búsqueda global y **historial/auditoría** de cada cambio.
 - **Configuración inicial**: un asistente para el primer ingreso (datos y logo del taller, tipo de taller con su checklist, estados, plantillas y plazos, técnicos, depósito y estantes, impresora y mail) y **datos de ejemplo** que se cargan y se borran con un botón.

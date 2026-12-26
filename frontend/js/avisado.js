@@ -8,8 +8,8 @@
  *                                 // cambia el estado, el presupuesto o el teléfono: el mensaje es otro
  */
 const Avisado = (() => {
-    const CANALES = [['telefono', 'Por teléfono', 'telefono'], ['whatsapp', 'Por WhatsApp', 'mensaje'],
-                     ['en_persona', 'En persona', 'usuario'], ['no_atiende', 'Llamé y no atiende', 'alerta']];
+    const CANALES = [{ valor: 'telefono', texto: 'Por teléfono', dibujo: 'telefono' }, { valor: 'whatsapp', texto: 'Por WhatsApp', dibujo: 'mensaje' },
+                     { valor: 'en_persona', texto: 'En persona', dibujo: 'usuario' }, { valor: 'no_atiende', texto: 'Llamé y no atiende', dibujo: 'alerta' }];
     const DURACION = 15000;      // hay que llegar a leer el teléfono
 
     /** «Avisado ayer por Ana» o «Llamado el 12/12, no atendió». */
@@ -23,33 +23,14 @@ const Avisado = (() => {
 
     const boton = id => `<button type="button" data-avise="${id}" class="text-xs font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap">${esc(I18N.t('Ya le avisé'))}</button>`;
 
-    function preguntar(ticketId) {
-        return new Promise(resolve => {
-            const div = document.createElement('div');
-            div.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60] p-4';
-            div.setAttribute('data-modal', '');
-            div.innerHTML = `
-            <div class="bg-white rounded-xl shadow-2xl p-6 w-full max-w-sm" role="dialog" aria-modal="true" aria-labelledby="avisado-titulo">
-                <h3 id="avisado-titulo" class="text-lg font-bold text-gray-900 mb-3">${esc(I18N.t('¿Cómo le avisaste?'))}</h3>
-                <div class="space-y-2">${CANALES.map(([canal, rotulo, dibujo]) => `
-                    <button type="button" data-canal="${canal}" class="w-full flex items-center gap-3 px-4 py-2.5 border border-gray-300 rounded-lg text-left text-sm font-semibold text-gray-700 hover:bg-gray-50 transition">
-                        ${icono(dibujo, 'w-4 h-4 text-gray-400')}${esc(I18N.t(rotulo))}</button>`).join('')}
-                </div>
-                <button type="button" data-cancelar class="w-full mt-4 px-4 py-2 text-gray-500 font-semibold hover:text-gray-700">${esc(I18N.t('Cancelar'))}</button>
-            </div>`;
-            const fin = r => { div.remove(); resolve(r); };
-            div.querySelector('[data-cancelar]').addEventListener('click', () => fin(null));
-            div.querySelectorAll('[data-canal]').forEach(b => b.addEventListener('click', async () => {
-                div.querySelectorAll('button').forEach(x => { x.disabled = true; });
-                try {
-                    const ficha = await api.request(`tickets/${ticketId}/aviso`, { method: 'POST', body: JSON.stringify({ canal: b.dataset.canal }) });
-                    toast.success(I18N.t('Anotado.'));
-                    fin(ficha);
-                } catch (err) { toast.error(err.message); fin(null); }
-            }));
-            document.body.appendChild(div);
-            div.querySelector('[data-canal]').focus();
-        });
+    async function preguntar(ticketId) {
+        const canal = await elegirDialog('¿Cómo le avisaste?', CANALES);
+        if (!canal) return null;
+        try {
+            const ficha = await api.request(`tickets/${ticketId}/aviso`, { method: 'POST', body: JSON.stringify({ canal }) });
+            toast.success(I18N.t('Anotado.'));
+            return ficha;
+        } catch (err) { toast.error(err.message); return null; }
     }
 
     /** Anota y refresca lo que esté a la vista: las alertas del panel o el ticket abierto. */

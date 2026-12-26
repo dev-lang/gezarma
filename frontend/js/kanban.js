@@ -2,8 +2,9 @@
  * kanban.js — Vista de tablero del dashboard (solo taller).
  *
  * Una columna por estado activo (en el orden configurado en Administración →
- * Estados). Arrastrar una tarjeta a otra columna cambia el estado con el mismo
- * endpoint que el detalle del ticket (historial, avisos y mails incluidos).
+ * Estados). Arrastrar una tarjeta a otra columna, o elegirla con «Mover a…» (sirve
+ * en el celular y con el teclado), cambia el estado con el mismo endpoint que el
+ * detalle del ticket (historial, avisos y mails incluidos).
  * Los estados finales piden confirmación, y los que necesitan datos (transporte,
  * envío al fabricante) no se cambian desde acá: se ofrece abrir el ticket.
  * Las columnas de estados finales (Cerrado, Cancelado…) muestran solo los más
@@ -18,11 +19,11 @@ const Kanban = (() => {
 
     function tarjeta(t) {
         return `
-        <div class="kanban-card bg-white rounded-lg border border-gray-200 shadow-sm p-3 cursor-grab active:cursor-grabbing hover:border-blue-300 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
-             draggable="true" data-id="${t.id}" tabindex="0" role="button"
-             aria-label="${esc(`${I18N.t('Abrir el ticket {0}', t.numero_rma)}: ${t.producto}`)}">
-            <div class="flex items-start justify-between gap-2">
-                <span class="font-bold text-blue-600 text-sm">#${t.id}</span>
+        <div class="kanban-card bg-white rounded-lg border border-gray-200 shadow-sm p-3 cursor-grab active:cursor-grabbing hover:border-blue-300 transition"
+             draggable="true" data-id="${t.id}">
+            <div class="flex items-center gap-2">
+                <button type="button" data-abrir aria-label="${esc(`${I18N.t('Abrir el ticket {0}', `#${t.id}`)}: ${t.producto}`)}" class="font-bold text-blue-600 text-sm hover:underline">#${t.id}</button>
+                <button type="button" data-mover aria-label="${esc(`${I18N.t('Mover a…')} #${t.id}`)}" class="mr-auto text-xs font-semibold text-blue-700 border border-blue-200 hover:bg-blue-50 rounded-md px-2 py-0.5 max-sm:py-2">${esc(I18N.t('Mover a…'))}</button>
                 ${components.priorityBadge(t.prioridad)}
             </div>
             <p class="font-mono text-[10px] text-gray-400">${esc(t.numero_rma)}${t.reingreso_garantia ? ' <span class="font-sans font-bold text-amber-700" title="Reingreso en garantía de la reparación">↩ reingreso</span>' : ''}</p>
@@ -71,11 +72,9 @@ const Kanban = (() => {
                 setTimeout(() => card.classList.add('opacity-40'), 0);
             });
             card.addEventListener('dragend', () => { card.classList.remove('opacity-40'); _arrastrado = null; });
-            card.addEventListener('click', () => app.viewTicket(parseInt(card.dataset.id)));
-            card.addEventListener('keydown', e => {
-                if (e.key !== 'Enter' && e.key !== ' ') return;
-                e.preventDefault();
-                if (!e.repeat) app.viewTicket(parseInt(card.dataset.id));
+            card.addEventListener('click', e => {
+                const id = parseInt(card.dataset.id);
+                if (e.target.closest('[data-mover]')) elegirColumna(id); else app.viewTicket(id);
             });
         });
         cont.querySelectorAll('.kanban-col').forEach(col => {
@@ -133,6 +132,16 @@ const Kanban = (() => {
             render();
             toast.error(`No se pudo mover el ticket: ${err.message}`);
         }
+    }
+
+    async function elegirColumna(id) {
+        const t = _tickets.find(x => x.id === id);
+        const estado = await elegirDialog('Mover a…', _estados.filter(e => e.activo && e.valor !== t.estado)
+            .map(e => ({ valor: e.valor, texto: e.etiqueta, color: e.color })), { debajo: `${t.numero_rma} · ${t.producto}` });
+        if (!estado) return;
+        await mover(id, estado);
+        // El tablero se dibujó de nuevo: se sigue desde la misma tarjeta
+        if (document.activeElement === document.body) document.querySelector(`.kanban-card[data-id="${id}"] [data-mover]`)?.focus();
     }
 
     async function cargar() {
