@@ -73,7 +73,7 @@ const Proveedores = (() => {
                 <label class="sr-only" for="prov-buscar">${T('Buscar proveedor')}</label>
                 <input id="prov-buscar" type="search" value="${esc(_filtro)}" placeholder="${T('Buscar por nombre o CUIT…')}"
                     class="w-full sm:w-56 px-3 py-2 border border-gray-300 rounded-lg text-sm">
-                <button type="button" data-nuevo class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">+ ${T('Nuevo proveedor')}</button>
+                <button type="button" data-nuevo class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold">+ ${T('Nuevo proveedor')}</button>
             </div>
             ${lista.length ? `<div class="overflow-x-auto"><table class="w-full tabla-tarjetas">
                 <thead class="bg-gray-50"><tr class="text-[11px] font-semibold text-gray-500 uppercase tracking-wide text-left">
@@ -179,7 +179,7 @@ const Proveedores = (() => {
             <div class="flex flex-wrap justify-end gap-2 px-6 py-4 bg-gray-50 border-t rounded-b-2xl">
                 ${!nuevo && !(m.repuestos) && !Object.keys(m.abiertos || {}).length ? `<button type="button" data-borrar class="mr-auto text-sm font-semibold text-red-600 hover:text-red-800">${T('Borrar')}</button>` : ''}
                 <button type="button" data-cerrar class="px-4 py-2 border border-gray-300 bg-white rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50">${T('Cancelar')}</button>
-                <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">${T('Guardar')}</button>
+                <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold">${T('Guardar')}</button>
             </div>
             </form>`);
         div.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', () => div.remove()));
@@ -223,7 +223,7 @@ const Proveedores = (() => {
                         ${opcion(i, x.a, primero)}${opcion(i, x.b, !primero)}</fieldset>
                     <div class="flex flex-wrap justify-end gap-2 mt-3">
                         <button type="button" data-distintos class="px-4 py-2 border border-gray-300 bg-white rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50">${T('Son distintos')}</button>
-                        <button type="button" data-juntar class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">${T('Unificar')}</button>
+                        <button type="button" data-juntar class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold">${T('Unificar')}</button>
                     </div></div>`;
             }).join('')}</div>
             <div class="flex justify-end px-6 py-4 bg-gray-50 border-t rounded-b-2xl">

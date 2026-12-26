@@ -426,11 +426,11 @@ function renderTemplatePills() {
     if (delModelo.length) {
         const fila = document.createElement("div");
         fila.className = "w-full flex flex-wrap items-center gap-2 mb-1";
-        fila.innerHTML = `<span class="text-[11px] font-bold uppercase text-indigo-500">Para este modelo:</span>`;
+        fila.innerHTML = `<span class="text-[11px] font-bold uppercase text-indigo-700">Para este modelo:</span>`;
         delModelo.forEach(p => fila.appendChild(pill(p, "border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100")));
         const todas = document.createElement("button");
         todas.type = "button";
-        todas.className = "px-3 py-1 rounded-full text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white";
+        todas.className = "px-3 py-1 rounded-full text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white";
         todas.textContent = `Cargar las ${delModelo.length}`;
         todas.onclick = () => delModelo.forEach(agregar);
         if (delModelo.length > 1) fila.appendChild(todas);
@@ -486,7 +486,7 @@ function addItemRow(data = {}) {
             <span class="item-total text-xs font-semibold text-blue-700">$0.00</span>
         </td>
         <td class="px-1 py-1 text-center">
-            <button type="button" class="remove-item-btn text-red-400 hover:text-red-600 text-base leading-none font-bold">×</button>
+            <button type="button" class="remove-item-btn text-red-600 hover:text-red-800 text-base leading-none font-bold">×</button>
         </td>`;
     tbody.appendChild(tr);
 

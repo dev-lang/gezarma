@@ -171,8 +171,8 @@ function renderMonthlyTable(s) {
         return `<tr class="hover:bg-gray-50 transition">
             <td class="px-4 py-2.5 font-semibold text-gray-700">${m}</td>
             <td class="px-4 py-2.5 text-right text-blue-700 font-semibold">${fmtF(ing)}</td>
-            <td class="px-4 py-2.5 text-right text-rose-500 font-semibold">${fmtF(cos)}</td>
-            <td class="px-4 py-2.5 text-right text-emerald-600 font-bold">${fmtF(gan)}</td>
+            <td class="px-4 py-2.5 text-right text-rose-700 font-semibold">${fmtF(cos)}</td>
+            <td class="px-4 py-2.5 text-right text-emerald-700 font-bold">${fmtF(gan)}</td>
             <td class="px-4 py-2.5 text-right text-gray-500">${mar}</td>
         </tr>`;
     }).join("");

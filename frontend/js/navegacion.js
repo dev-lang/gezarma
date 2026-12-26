@@ -178,7 +178,7 @@ const Nav = (() => {
             const s = SECCIONES.find(x => x.id === b.dataset.tab);
             if (!s || b.querySelector('[data-letra]')) return;
             const tieneContador = !!b.querySelector('span[id$="-count"]');
-            b.insertAdjacentHTML('beforeend', `<kbd data-letra translate="no" aria-hidden="true" class="hidden lg:inline ${tieneContador ? 'ml-2' : 'ml-auto'} text-[10px] font-mono font-semibold text-gray-300 w-4 text-center">${s.letra}</kbd>`);
+            b.insertAdjacentHTML('beforeend', `<kbd data-letra translate="no" aria-hidden="true" class="hidden lg:inline ${tieneContador ? 'ml-2' : 'ml-auto'} text-[10px] font-mono font-semibold text-gray-400 w-4 text-center">${s.letra}</kbd>`);
             b.setAttribute('aria-keyshortcuts', s.letra);
         });
     }

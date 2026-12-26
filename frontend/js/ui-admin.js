@@ -564,7 +564,7 @@ Object.assign(ui, {
                             ? ` · <strong>${esc(I18N.t('bloqueado {0} min más', Math.ceil(r.restante / 60)))}</strong>` : ''}</span>
                     </div>
                     <button type="button" data-fila="${i}"
-                        class="unblock-ip-btn text-xs text-red-400 hover:text-red-600 font-semibold border border-red-200 px-2 py-1 rounded hover:bg-red-100 transition">
+                        class="unblock-ip-btn text-xs text-red-600 hover:text-red-800 font-semibold border border-red-200 px-2 py-1 rounded hover:bg-red-100 transition">
                         ${esc(I18N.t(r.bloqueado ? 'Desbloquear' : 'Limpiar'))}
                     </button>
                 </div>
@@ -577,6 +577,6 @@ Object.assign(ui, {
                     toast.success(I18N.t(bloqueado ? 'Desbloqueado: ya puede probar de nuevo.' : 'Intentos fallidos borrados.'));
                 });
             });
-        } catch(e) { list.innerHTML = '<p class="text-red-400 italic">Error cargando datos.</p>'; }
+        } catch(e) { list.innerHTML = '<p class="text-red-600 italic">Error cargando datos.</p>'; }
     },
 });

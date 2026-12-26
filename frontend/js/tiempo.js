@@ -59,7 +59,7 @@ const Tiempo = (() => {
                         <span><b>${esc(r.usuario_nombre)}</b> · ${new Date(r.inicio).toLocaleString(I18N.locale, { hour12: false, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                             · ${r.en_curso ? '<span class="text-emerald-700 font-semibold">en curso</span>' : duracion(r.minutos)}${r.manual ? ' <span class="text-[10px] text-gray-400">(a mano)</span>' : ''}${r.nota ? ` — ${esc(r.nota)}` : ''}</span>
                         ${(r.usuario_id === yo?.user_id || yo?.role === 'administrador') && !r.en_curso
-                            ? `<button type="button" data-borrar="${r.id}" class="text-xs text-red-500 hover:text-red-700" aria-label="Borrar registro">${icono('x', 'w-4 h-4')}</button>` : ''}
+                            ? `<button type="button" data-borrar="${r.id}" class="text-xs text-red-600 hover:text-red-800" aria-label="Borrar registro">${icono('x', 'w-4 h-4')}</button>` : ''}
                     </li>`).join('')}</ul>
             </details>` : ''}
         </div>`;
@@ -140,7 +140,7 @@ const Tiempo = (() => {
             </div>
             <ul class="space-y-2">${r.tecnicos.map(t => `
                 <li class="text-sm">
-                    <div class="flex justify-between gap-2"><span class="font-semibold text-gray-700">${esc(t.nombre)}${t.en_curso ? ' <span class="text-emerald-600 text-xs">● trabajando</span>' : ''}</span>
+                    <div class="flex justify-between gap-2"><span class="font-semibold text-gray-700">${esc(t.nombre)}${t.en_curso ? ' <span class="text-emerald-700 text-xs">● trabajando</span>' : ''}</span>
                         <span class="text-gray-500 text-xs">${duracion(t.minutos)} · ${t.tickets} ticket${t.tickets === 1 ? '' : 's'} · prom. ${duracion(t.promedio_por_ticket)}${t.costo !== null ? ` · ${pesos(t.costo)}` : ''}</span></div>
                     <div class="bg-gray-100 rounded-full h-2 mt-1"><div class="bg-blue-500 h-2 rounded-full" style="width:${(t.minutos / max) * 100}%"></div></div>
                 </li>`).join('')}</ul>

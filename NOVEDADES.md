@@ -2,6 +2,11 @@
 
 Qué cambió en cada versión. La versión es la fecha: se ve en *Administración → Ajustes → General*.
 
+## 2026.12.26.3
+
+- **Un color por tipo de botón:** azul es la acción principal en todas las pantallas; verde confirma un paso (aprobar, recibir, iniciar); rojo borra o anula, y los de borde gris son secundarios. «+ Reponer Stock» ya no es rojo ni los «Excel», verdes.
+- **Textos que se leen:** los grises claros y los textos chicos de color son más oscuros, para leerlos con luz de banco. No cambian los colores de los estados ni de las prioridades.
+
 ## 2026.12.26.2
 
 - **Atrás y recargar funcionan dentro de un ticket:** al recargar, o si el celular descarta la página mientras sacás una foto, se vuelve al mismo ticket. Atrás lleva a la pantalla de la que viniste, con sus filtros; con una ventana abierta, la cierra. Un presupuesto a medio cargar pregunta antes de cerrarse.

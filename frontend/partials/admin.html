@@ -184,7 +184,7 @@
                                 <i data-icono="subir" class="w-4 h-4 mr-1.5"></i>Importar
                             </button>
                             <button type="button" id="admin-new-product-btn"
-                                class="bg-green-700 hover:bg-green-800 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">
+                                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">
                                 + Nuevo
                             </button>
                         </div>
@@ -231,7 +231,7 @@
                                 <i data-icono="subir" class="w-4 h-4 mr-1.5"></i>Importar
                             </button>
                             <button type="button" id="admin-new-part-btn"
-                                class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">
+                                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">
                                 + Nuevo
                             </button>
                         </div>
@@ -246,7 +246,7 @@
                     <!-- Cambio de ubicación en lote -->
                     <div id="admin-parts-lote" class="hidden flex-wrap items-center gap-3 px-5 py-2.5 border-b bg-indigo-50 text-sm">
                         <span id="admin-parts-lote-n" aria-live="polite" class="font-semibold text-indigo-800"></span>
-                        <button type="button" id="admin-parts-lote-mover" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 rounded-lg font-semibold"><i data-icono="pin" class="w-4 h-4 mr-1"></i>Cambiar ubicación</button>
+                        <button type="button" id="admin-parts-lote-mover" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-lg font-semibold"><i data-icono="pin" class="w-4 h-4 mr-1"></i>Cambiar ubicación</button>
                         <button type="button" id="admin-parts-lote-limpiar" class="text-indigo-700 hover:underline">Quitar selección</button>
                     </div>
 
@@ -296,12 +296,12 @@
             <!-- STOCK TAB -->
             <div id="admin-tab-stock" class="admin-tab-content hidden">
                 <div class="bg-white rounded-2xl shadow border border-gray-100 overflow-hidden">
-                    <div class="p-5 border-b bg-gray-50 flex items-center justify-between">
+                    <div class="p-5 border-b bg-gray-50 flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h3 class="font-bold text-gray-800">Historial de Stock</h3>
                             <p class="text-xs text-gray-400 mt-0.5">Consumos y reposiciones con saldo acumulado</p>
                         </div>
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <select id="admin-stock-filter-cat" aria-label="Filtrar por categoría" class="text-sm border rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-rose-500 bg-white">
                                 <option value="">Todas las categorías</option>
                             </select>
@@ -309,9 +309,9 @@
                                 <option value="">Todos los repuestos</option>
                             </select>
                             <button type="button" id="admin-stock-refresh-btn"
-                                class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-gray-200 hover:bg-gray-50 transition text-gray-600"><i data-icono="cambio" class="w-3.5 h-3.5 mr-1"></i>Actualizar</button>
+                                class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-gray-200 hover:bg-gray-50 transition text-gray-600 whitespace-nowrap"><i data-icono="cambio" class="w-3.5 h-3.5 mr-1"></i>Actualizar</button>
                             <button type="button" id="admin-reposicion-btn"
-                                class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">+ Reponer Stock</button>
+                                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition whitespace-nowrap">+ Reponer Stock</button>
                         </div>
                     </div>
                     <div class="overflow-x-auto">
@@ -344,7 +344,7 @@
                             <p class="text-xs text-gray-400 mt-0.5">Administrá las etiquetas disponibles para clasificar tickets</p>
                         </div>
                         <button type="button" id="admin-new-tag-btn"
-                            class="bg-green-700 hover:bg-green-800 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">
+                            class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">
                             + Nueva Etiqueta
                         </button>
                     </div>
@@ -364,7 +364,7 @@
                                     class="h-9 w-14 border rounded-lg cursor-pointer p-1">
                             </div>
                             <button type="button" id="tag-form-save"
-                                class="px-4 py-2 bg-green-700 text-white rounded-lg text-sm font-bold hover:bg-green-800 transition">Guardar</button>
+                                class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition">Guardar</button>
                             <button type="button" id="tag-form-cancel"
                                 class="px-4 py-2 border border-gray-200 text-gray-600 rounded-lg text-sm hover:bg-gray-50 transition">Cancelar</button>
                         </div>
@@ -385,7 +385,7 @@
                             <p class="text-xs text-gray-400 mt-0.5">Textos predefinidos que aparecen como acceso rápido al escribir un diagnóstico</p>
                         </div>
                         <button type="button" id="admin-new-plantilla-btn"
-                            class="bg-cyan-700 hover:bg-cyan-800 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">
+                            class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">
                             + Nueva Plantilla
                         </button>
                     </div>
@@ -413,7 +413,7 @@
                             </div>
                             <div class="flex gap-2">
                                 <button type="button" id="plantilla-form-save"
-                                    class="px-4 py-2 bg-cyan-700 text-white rounded-lg text-sm font-bold hover:bg-cyan-800 transition">Guardar</button>
+                                    class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition">Guardar</button>
                                 <button type="button" id="plantilla-form-cancel"
                                     class="px-4 py-2 border border-gray-200 text-gray-600 rounded-lg text-sm hover:bg-gray-50 transition">Cancelar</button>
                             </div>
@@ -433,7 +433,7 @@
                             <p class="text-xs text-gray-400 mt-0.5">Configurá los estados del flujo de trabajo. Los cambios se reflejan en todos los selectores.</p>
                         </div>
                         <button type="button" id="admin-new-estado-btn"
-                            class="bg-violet-600 hover:bg-violet-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">
+                            class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">
                             + Nuevo Estado
                         </button>
                     </div>
@@ -477,7 +477,7 @@
                         </div>
                         <div class="flex gap-2 mt-3">
                             <button type="button" id="estado-form-save"
-                                class="px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-bold hover:bg-violet-700 transition">Guardar</button>
+                                class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition">Guardar</button>
                             <button type="button" id="estado-form-cancel"
                                 class="px-4 py-2 border border-gray-200 text-gray-600 rounded-lg text-sm hover:bg-gray-50 transition">Cancelar</button>
                         </div>
@@ -507,7 +507,7 @@
                                     <button type="button" onclick="api.downloadExport('tickets','csv').catch(e=>toast.error(e.message))"
                                         class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">CSV</button>
                                     <button type="button" onclick="api.downloadExport('tickets','xlsx').catch(e=>toast.error(e.message))"
-                                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-green-700 hover:bg-green-800 text-white shadow transition">Excel (.xlsx)</button>
+                                        class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">Excel (.xlsx)</button>
                                 </div>
                             </div>
                         </div>
@@ -524,7 +524,7 @@
                                     <button type="button" onclick="api.downloadExport('users','csv').catch(e=>toast.error(e.message))"
                                         class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">CSV</button>
                                     <button type="button" onclick="api.downloadExport('users','xlsx').catch(e=>toast.error(e.message))"
-                                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-green-700 hover:bg-green-800 text-white shadow transition">Excel (.xlsx)</button>
+                                        class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">Excel (.xlsx)</button>
                                 </div>
                             </div>
                         </div>
@@ -541,7 +541,7 @@
                                     <button type="button" onclick="api.downloadExport('products','csv').catch(e=>toast.error(e.message))"
                                         class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">CSV</button>
                                     <button type="button" onclick="api.downloadExport('products','xlsx').catch(e=>toast.error(e.message))"
-                                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-green-700 hover:bg-green-800 text-white shadow transition">Excel (.xlsx)</button>
+                                        class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">Excel (.xlsx)</button>
                                 </div>
                             </div>
                         </div>
@@ -558,7 +558,7 @@
                                     <button type="button" onclick="api.downloadExport('parts','csv').catch(e=>toast.error(e.message))"
                                         class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">CSV</button>
                                     <button type="button" onclick="api.downloadExport('parts','xlsx').catch(e=>toast.error(e.message))"
-                                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-green-700 hover:bg-green-800 text-white shadow transition">Excel (.xlsx)</button>
+                                        class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-300 text-gray-700 hover:bg-gray-50 transition">Excel (.xlsx)</button>
                                 </div>
                             </div>
                         </div>
@@ -595,7 +595,7 @@
                             <div class="flex items-center justify-between mb-4">
                                 <h3 class="font-bold text-gray-700 text-sm uppercase tracking-widest">Intentos fallidos recientes</h3>
                                 <button type="button" id="clear-all-attempts-btn"
-                                    class="text-xs text-red-500 hover:text-red-700 font-semibold border border-red-200 px-3 py-1 rounded-lg hover:bg-red-50 transition">
+                                    class="text-xs text-red-600 hover:text-red-800 font-semibold border border-red-200 px-3 py-1 rounded-lg hover:bg-red-50 transition">
                                     Limpiar todos
                                 </button>
                             </div>
@@ -603,7 +603,7 @@
                                 <p class="text-gray-400 italic">Cargando...</p>
                             </div>
                             <button type="button" id="refresh-attempts-btn"
-                                class="mt-4 text-xs text-blue-500 hover:text-blue-700 font-semibold"><i data-icono="cambio" class="w-3.5 h-3.5 mr-1"></i>Actualizar</button>
+                                class="mt-4 text-xs text-blue-700 hover:text-blue-900 font-semibold"><i data-icono="cambio" class="w-3.5 h-3.5 mr-1"></i>Actualizar</button>
                         </div>
                     </div>
                 </div>
@@ -644,7 +644,7 @@
                     <span class="text-xs font-bold text-gray-400 uppercase mr-1">Categoría:</span>
                     <div id="pp-cat-filter-pills" role="group" aria-label="Filtrar por categoría" class="flex flex-wrap gap-2"></div>
                     <button type="button" id="manage-pp-cats-btn"
-                        class="ml-auto text-xs font-semibold text-indigo-500 hover:text-indigo-700 border border-indigo-200 px-3 py-1 rounded-lg hover:bg-indigo-50 transition">
+                        class="ml-auto text-xs font-semibold text-gray-700 border border-gray-300 px-3 py-1 rounded-lg hover:bg-gray-50 transition">
                         <i data-icono="engranaje" class="w-3.5 h-3.5 mr-1"></i>Gestionar categorías
                     </button>
                 </div>
@@ -657,7 +657,7 @@
                             <p class="text-xs text-gray-400 mt-0.5">Ítems predefinidos para agilizar la creación de presupuestos</p>
                         </div>
                         <button type="button" id="new-plantilla-pres-btn"
-                            class="bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-emerald-800 transition">
+                            class="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-blue-700 transition">
                             + Nueva Plantilla
                         </button>
                     </div>
@@ -803,7 +803,7 @@
                 <button type="button" id="cancel-pp-modal-btn"
                     class="flex-1 border border-gray-300 text-gray-600 py-2 rounded-lg text-sm font-bold hover:bg-gray-50 transition">Cancelar</button>
                 <button type="button" id="save-plantilla-pres-btn"
-                    class="flex-1 bg-emerald-700 text-white py-2 rounded-lg text-sm font-bold hover:bg-emerald-800 transition">Guardar</button>
+                    class="flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-bold hover:bg-blue-700 transition">Guardar</button>
             </div>
         </div>
     </div>
@@ -821,7 +821,7 @@
                 <div class="border-t pt-4 flex gap-2">
                     <input type="text" id="pp-new-cat-input" aria-label="Nueva categoría" class="flex-1 px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Nueva categoría...">
                     <button type="button" id="add-pp-cat-btn"
-                        class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-indigo-700 transition">
+                        class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-blue-700 transition">
                         Agregar
                     </button>
                 </div>

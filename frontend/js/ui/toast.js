@@ -68,7 +68,7 @@ const toast = (() => {
             <span class="${ICON_STYLES[type]} shrink-0 mt-0.5">${ICONS[type]}</span>
             <div class="flex-1 min-w-0"><p class="text-sm font-medium leading-snug">${esc(message)}</p>${accion?.debajo || ''}</div>
             ${accion ? `<button type="button" data-accion class="shrink-0 text-sm font-bold text-blue-600 hover:text-blue-800 underline-offset-2 hover:underline">${esc(accion.texto)}</button>` : ''}
-            <button type="button" data-cerrar aria-label="Cerrar" class="text-gray-300 hover:text-gray-500 shrink-0 ml-2 mt-0.5 text-lg leading-none">×</button>
+            <button type="button" data-cerrar aria-label="Cerrar" class="text-gray-400 hover:text-gray-700 shrink-0 ml-2 mt-0.5 text-lg leading-none">×</button>
         `;
         el.querySelector('[data-cerrar]').addEventListener('click', () => el.remove());
         if (accion) {

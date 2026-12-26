@@ -307,15 +307,15 @@ const components = (() => {
 
     function stockMovRow(m) {
         const isConsumo = m.cantidad < 0;
-        const cls   = isConsumo ? 'text-red-600 font-bold' : 'text-green-600 font-bold';
+        const cls   = isConsumo ? 'text-red-600 font-bold' : 'text-green-700 font-bold';
         const sign  = isConsumo ? '−' : '+';
         const fecha = new Date(m.fecha).toLocaleString(I18N.locale, { hour12: false });
         const ticketLink = m.ticket_rma
             ? `<span class="font-mono text-blue-600 text-xs">${esc(m.ticket_rma)}</span>`
-            : '<span class="text-gray-300 text-xs">—</span>';
+            : '<span class="text-gray-400 text-xs">—</span>';
         const repuesto = m.repuesto_nombre
             ? `<span class="font-medium text-gray-700 text-xs">${esc(m.repuesto_nombre)}</span>`
-            : '<span class="text-gray-300 text-xs">—</span>';
+            : '<span class="text-gray-400 text-xs">—</span>';
         const tipoCls  = isConsumo
             ? 'bg-red-50 text-red-700 border border-red-200'
             : 'bg-green-50 text-green-700 border border-green-200';
@@ -324,8 +324,8 @@ const components = (() => {
         const anulable = !m.anulado && !m.anula_id && !(m.ticket_id && m.tipo !== 'consumo');
         const actions = `<td class="px-4 py-2.5 text-center">
                 <div class="flex items-center justify-center gap-2">
-                    <button type="button" class="stock-edit-btn text-xs text-blue-500 hover:text-blue-700 font-semibold" data-id="${m.id}" data-nota="${esc(m.nota)}">Nota</button>
-                    ${anulable ? `<button type="button" class="stock-del-btn text-xs text-red-400 hover:text-red-600 font-semibold" data-id="${m.id}">Anular</button>` : ''}
+                    <button type="button" class="stock-edit-btn text-xs text-blue-700 hover:text-blue-900 font-semibold" data-id="${m.id}" data-nota="${esc(m.nota)}">Nota</button>
+                    ${anulable ? `<button type="button" class="stock-del-btn text-xs text-red-600 hover:text-red-800 font-semibold" data-id="${m.id}">Anular</button>` : ''}
                     ${m.anulado ? badge('Anulado', 'bg-gray-100 text-gray-500') : ''}
                 </div>
                </td>`;
@@ -469,7 +469,7 @@ const components = (() => {
             <span class="shrink-0 text-blue-500">${icon}</span>
             <div class="flex-1 min-w-0">
                 <p class="text-sm font-medium text-blue-900 truncate">${a.categoria === 'ingreso' ? badge('Ingreso', 'bg-emerald-100 text-emerald-700', { extra: 'mr-1' }) : ''}${esc(a.nombre_archivo)}</p>
-                <p class="text-[10px] text-blue-400">${mimeLabel.toUpperCase()} · ${sizeStr}</p>
+                <p class="text-[10px] text-blue-700">${mimeLabel.toUpperCase()} · ${sizeStr}</p>
             </div>
             <div class="flex items-center gap-1 shrink-0">
                 <button type="button"
@@ -478,7 +478,7 @@ const components = (() => {
                    title="Descargar">${icono('descargar', 'w-3.5 h-3.5 mr-1')}Descargar</button>
                 ${canDelete ? `
                 <button type="button"
-                    class="adj-delete-btn text-xs text-red-400 hover:text-red-600 px-1.5 py-1 rounded hover:bg-red-50 transition opacity-0 group-hover:opacity-100 focus-within:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+                    class="adj-delete-btn text-xs text-red-600 hover:text-red-800 px-1.5 py-1 rounded hover:bg-red-50 transition opacity-0 group-hover:opacity-100 focus-within:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
                     data-adj-id="${a.id}" title="Eliminar">${icono('papelera', 'w-4 h-4')}</button>` : ''}
             </div>
         </div>`;
@@ -549,7 +549,7 @@ const components = (() => {
                     class="part-qty-inc w-6 h-6 rounded border border-gray-200 text-gray-500 hover:bg-gray-100 text-xs font-bold flex items-center justify-center"
                     data-part-id="${p.id}" title="Aumentar cantidad">+</button>
                 <button type="button"
-                    class="part-remove ml-1 w-6 h-6 rounded text-red-400 hover:text-red-600 hover:bg-red-50 text-xs font-bold flex items-center justify-center border border-transparent hover:border-red-200 transition"
+                    class="part-remove ml-1 w-6 h-6 rounded text-red-600 hover:text-red-800 hover:bg-red-50 text-xs font-bold flex items-center justify-center border border-transparent hover:border-red-200 transition"
                     data-part-id="${p.id}" title="Quitar repuesto">${icono('x', 'w-3.5 h-3.5')}</button>
             </div>
         </div>`;
@@ -595,13 +595,13 @@ const components = (() => {
         const badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
             style="${estiloEstado(s.color)}">${esc(s.etiqueta)}</span>`;
         const activoBadge = s.activo
-            ? '<span class="text-[10px] font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-full">Activo</span>'
+            ? '<span class="text-[10px] font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">Activo</span>'
             : '<span class="text-[10px] font-bold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">Inactivo</span>';
         const finalBadge = s.es_final
-            ? '<span class="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">Final</span>'
+            ? '<span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">Final</span>'
             : '';
         return `<div class="flex items-center gap-4 px-5 py-4 hover:bg-gray-50 group">
-            <span class="w-6 text-center text-xs text-gray-300 font-mono">${esc(s.orden)}</span>
+            <span class="w-6 text-center text-xs text-gray-400 font-mono">${esc(s.orden)}</span>
             <div class="flex-1 flex items-center gap-3">
                 ${badge}
                 <span class="text-xs text-gray-400 font-mono">${s.valor !== s.etiqueta ? '← ' + esc(s.valor) : ''}</span>
@@ -633,7 +633,7 @@ const components = (() => {
             <td class="px-5 py-3 text-gray-500 text-xs whitespace-nowrap">${u.ultimo_ingreso ? esc(new Date(u.ultimo_ingreso).toLocaleDateString(I18N.locale)) : '—'}</td>
             <td class="px-5 py-3 text-right space-x-1 whitespace-nowrap">
                 ${!isProtected ? `<button onclick="ui.openUserEditModalById(${Number(u.id)})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition" aria-label="Editar" title="Editar">${icono('lapiz', 'w-4 h-4')}</button>` : ''}
-                ${!isProtected ? `<button onclick="app.deleteUser(${u.id})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition" aria-label="Eliminar" title="Eliminar">${icono('papelera', 'w-4 h-4')}</button>` : '<span class="text-xs text-gray-300">Principal</span>'}
+                ${!isProtected ? `<button onclick="app.deleteUser(${u.id})" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition" aria-label="Eliminar" title="Eliminar">${icono('papelera', 'w-4 h-4')}</button>` : '<span class="text-xs text-gray-400">Principal</span>'}
             </td>
         </tr>`;
     }
@@ -664,7 +664,7 @@ const components = (() => {
             <td class="pl-5 py-3 w-8"><input type="checkbox" data-sel-part="${p.id}" class="w-4 h-4 accent-indigo-600" aria-label="${esc(I18N.t('Seleccionar {0}', p.codigo))}"></td>
             <td class="px-5 py-3 font-mono text-xs font-bold text-gray-600 whitespace-nowrap">${esc(p.codigo)}</td>
             <td class="px-5 py-3 font-medium text-gray-800">${esc(p.nombre)}</td>
-            <td class="px-5 py-3 text-xs min-w-[9rem]">${p.ubicacion_ruta ? `<span class="text-gray-600">${icono('pin', 'w-3.5 h-3.5 mr-1 text-gray-400')}${esc(p.ubicacion_ruta)}</span>` : `<span class="text-amber-600">${esc(I18N.t('Sin ubicación'))}</span>`}</td>
+            <td class="px-5 py-3 text-xs min-w-[9rem]">${p.ubicacion_ruta ? `<span class="text-gray-600">${icono('pin', 'w-3.5 h-3.5 mr-1 text-gray-400')}${esc(p.ubicacion_ruta)}</span>` : `<span class="text-amber-700">${esc(I18N.t('Sin ubicación'))}</span>`}</td>
             <td class="px-5 py-3 text-gray-500 text-xs">${esc(p.proveedor)}</td>
             <td class="px-5 py-3 text-center"><span class="px-2 py-0.5 rounded text-xs font-bold whitespace-nowrap ${stockCls}">${p.stock} uds</span>${stockMinTxt(p)}</td>
             <td class="px-5 py-3 text-right font-semibold text-gray-700">${precioARS(p.precio)}</td>

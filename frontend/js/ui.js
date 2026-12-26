@@ -434,7 +434,7 @@ const ui = {
         const el = document.getElementById('detail-tags');
         if (!el) return;
         if (!tags.length) {
-            el.innerHTML = '<span class="text-[10px] text-gray-300 italic">Sin etiquetas</span>';
+            el.innerHTML = '<span class="text-[10px] text-gray-400 italic">Sin etiquetas</span>';
             return;
         }
         el.innerHTML = tags.map(t => components.tagBadge(t, removable)).join('');

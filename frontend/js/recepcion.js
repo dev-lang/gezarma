@@ -124,7 +124,7 @@ const Recepcion = (() => {
         cont.innerHTML = `
         <div class="relative border-2 border-dashed border-gray-300 rounded-lg bg-white">
             <canvas class="block w-full rounded-lg cursor-crosshair" style="height: 180px; touch-action: none;" aria-label="Recuadro para firmar"></canvas>
-            <span data-ph class="pointer-events-none absolute inset-0 flex items-center justify-center text-gray-300 text-sm">Firmá acá</span>
+            <span data-ph class="pointer-events-none absolute inset-0 flex items-center justify-center text-gray-400 text-sm">Firmá acá</span>
             <div class="pointer-events-none absolute left-6 right-6 bottom-8 border-b border-gray-200"></div>
         </div>
         <div class="flex flex-wrap items-center gap-3 mt-2">

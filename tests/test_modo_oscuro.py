@@ -1,6 +1,7 @@
 """Modo oscuro: cada clase de color del frontend tiene su versión oscura y los colores dan buen contraste."""
 import importlib.util
 import os
+import re
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("modo_oscuro", os.path.join(RAIZ, "herramientas", "modo_oscuro.py"))
@@ -67,9 +68,50 @@ def test_las_paginas_cargan_el_modo_oscuro(client):
     assert r.status_code == 200 and "color-scheme: dark" in r.text
 
 
+def _compilado(clase):
+    """El color que de verdad se sirve, no la copia de la paleta."""
+    with open(os.path.join(mo.FRONTEND, "css", "tailwind.css"), encoding="utf-8") as f:
+        m = re.search(r"\." + re.escape(clase) + r"\{[^}]*?color:rgb\((\d+) (\d+) (\d+)", f.read())
+    return "#%02x%02x%02x" % tuple(map(int, m.groups()))
+
+
+def test_los_grises_de_texto_se_leen():
+    gris_400, gris_500 = _compilado("text-gray-400"), _compilado("text-gray-500")
+    for fondo in ("bg-white", "bg-gray-50", "bg-gray-100"):
+        assert mo.contraste(gris_500, _compilado(fondo)) > mo.contraste(gris_400, _compilado(fondo)) >= 4.5, fondo
+    assert _compilado("bg-gray-500") == mo.PALETA["gray"]["500"]        # cambia solo el texto
+
+
+def test_los_textos_chicos_se_leen():
+    """Letra chica ≥ 4,5:1 en modo claro. No entran las estrellas ni lo que va sobre la barra azul."""
+    malos = []
+    for ruta in mo.archivos():
+        with open(ruta, encoding="utf-8") as f:
+            texto = f.read()
+        for clase in re.findall(r'class="([^"]*)"', texto):
+            if not re.search(r"(?<![\w:-])text-(xs|sm|\[\d+px\])(?![\w-])", clase):
+                continue
+            fijo = re.sub(r"\$\{.*\}", " ", clase, flags=re.S)
+            for pedazo in re.split(r"\$\{|\}|\?|'| : ", clase):       # cada alternativa de un ${cond ? '…' : '…'} por separado
+                fondo = re.search(r"(?<![\w:-])bg-(?:[a-z]+-\d+|white)(?![\w/-])", pedazo) or re.search(r"(?<![\w:-])bg-(?:[a-z]+-\d+|white)(?![\w/-])", fijo)
+                for t in re.findall(r"(?<![\w:-])text-[a-z]+-\d+(?![\w/-])", pedazo):
+                    if t not in ("text-amber-400", "text-blue-200") and mo.contraste(_compilado(t), _compilado(fondo.group(0) if fondo else "bg-white")) < 4.5:
+                        malos.append((os.path.relpath(ruta, RAIZ), t, " ".join(clase.split())[:80]))
+    assert not malos, malos
+
+
+def test_un_color_por_intencion_en_los_botones():
+    """Azul, el principal; verde, confirma algo; rojo, borra o anula; borde gris, el resto."""
+    malos = []
+    for ruta in mo.archivos():
+        with open(ruta, encoding="utf-8") as f:
+            texto = f.read()
+        malos += [(os.path.relpath(ruta, RAIZ), c) for c in re.findall(r"\bbg-(?:indigo|violet|purple|fuchsia|pink|rose|cyan|teal|sky)-[678]00\b", texto)]
+    assert not malos, malos
+
+
 def test_botones_de_color_con_texto_legible():
     """Texto blanco solo sobre fondos que den ≥ 4,5:1 (en los dos modos)."""
-    import re
     malos = []
     for ruta in mo.archivos():
         texto = open(ruta, encoding="utf-8").read()

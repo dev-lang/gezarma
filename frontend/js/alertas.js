@@ -34,7 +34,7 @@ const Alertas = (() => {
         <li class="px-5 py-2.5 flex items-center justify-between text-sm">
             <span><span class="font-semibold text-gray-800">${esc(r.nombre)}</span>
                 <span class="font-mono text-xs text-gray-400 ml-1">${esc(r.codigo)}</span></span>
-            <span class="text-xs font-bold ${neg ? 'text-red-600' : 'text-amber-600'}">
+            <span class="text-xs font-bold ${neg ? 'text-red-600' : 'text-amber-700'}">
                 ${neg ? `Faltan ${-r.stock}` : `Quedan ${r.stock}`}${r.stock_minimo ? ` · mín. ${r.stock_minimo}` : ''}
             </span>
         </li>`;
@@ -74,7 +74,7 @@ const Alertas = (() => {
 
     function filaSla(t) {
         return filaTicket(t, `${esc(t.estado)}${t.tecnico_nombre ? ' · ' + esc(t.tecnico_nombre) : ' · sin técnico'}`,
-            t.horas_restantes < 0 ? 'text-red-600' : 'text-amber-600', horas(t.horas_restantes));
+            t.horas_restantes < 0 ? 'text-red-600' : 'text-amber-700', horas(t.horas_restantes));
     }
 
     function filaRetiro(t) {
@@ -145,7 +145,7 @@ const Alertas = (() => {
         const vencidos = sla && sla.filter(t => t.horas_restantes < 0).length;
         const hoy = paraHoy([
             { id: 'sla', rapido: 'sla_vencido', n: vencidos, texto: 'SLA vencidos', color: 'text-red-600', borde: 'border-red-200' },
-            { id: 'sla', rapido: 'sla_por_vencer', n: sla && sla.length - vencidos, texto: 'SLA por vencer', color: 'text-amber-600', borde: 'border-amber-200' },
+            { id: 'sla', rapido: 'sla_por_vencer', n: sla && sla.length - vencidos, texto: 'SLA por vencer', color: 'text-amber-700', borde: 'border-amber-200' },
             { id: 'retiro', n: retiro && retiro.length, texto: 'Listos para retirar', color: 'text-emerald-700', borde: 'border-emerald-200' },
             { id: 'presupuestos', n: presupuestos && presupuestos.length, tope: true, texto: 'Presupuestos sin respuesta', color: 'text-blue-700', borde: 'border-blue-200' },
             { id: 'stock', n: stock && stock.length, texto: 'Repuestos bajo el mínimo', color: 'text-amber-700', borde: 'border-amber-200' },

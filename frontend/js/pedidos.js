@@ -184,7 +184,7 @@ const Pedidos = (() => {
                 <td class="py-1.5"><span translate="no">${esc(i.nombre)}</span> <span class="font-mono text-xs text-gray-400" translate="no">${esc(i.codigo)}</span></td>
                 <td class="text-right text-gray-500">${i.stock}</td>
                 <td class="text-right"><input type="number" min="1" value="${i.cantidad}" data-cant class="w-20 px-2 py-1 border rounded text-right"></td>
-                <td class="text-right"><button type="button" data-quitar class="text-red-500 hover:text-red-700 text-xs" aria-label="Quitar">${icono('x', 'w-4 h-4')}</button></td></tr>`).join('')}</tbody></table></div>
+                <td class="text-right"><button type="button" data-quitar class="text-red-600 hover:text-red-800 text-xs" aria-label="Quitar">${icono('x', 'w-4 h-4')}</button></td></tr>`).join('')}</tbody></table></div>
             <div class="flex flex-wrap items-center gap-2 mt-2">
                 <select data-agregar class="px-2 py-1.5 border rounded-lg text-sm max-w-full sm:max-w-xs"><option value="">+ Agregar repuesto…</option>
                     ${_repuestos.filter(r => !p.items.some(i => i.repuesto_id === r.id)).map(r => `<option value="${r.id}">${esc(r.nombre)} (${esc(r.codigo)})</option>`).join('')}</select>
@@ -279,7 +279,7 @@ const Pedidos = (() => {
             <tbody>${p.items.map(i => `<tr class="border-t align-top">
                 <td class="py-2"><span translate="no">${esc(i.nombre)}</span> <span class="font-mono text-xs text-gray-400" translate="no">${esc(i.codigo)}</span></td>
                 <td class="text-right py-2">${i.cantidad}</td><td class="text-right text-gray-500 py-2">${i.recibido}</td>
-                <td class="text-right py-1">${i.pendiente ? `<input type="number" min="0" max="${i.pendiente}" value="${i.pendiente}" data-recibir="${i.id}" aria-label="${esc(I18N.t('Llegó ahora: {0}', i.nombre))}" class="w-20 px-2 py-1 border rounded text-right">` : '<span class="text-emerald-600 text-xs font-bold">completo</span>'}</td>
+                <td class="text-right py-1">${i.pendiente ? `<input type="number" min="0" max="${i.pendiente}" value="${i.pendiente}" data-recibir="${i.id}" aria-label="${esc(I18N.t('Llegó ahora: {0}', i.nombre))}" class="w-20 px-2 py-1 border rounded text-right">` : '<span class="text-emerald-700 text-xs font-bold">completo</span>'}</td>
                 <td class="text-right py-1">${i.pendiente ? `<input type="number" min="0" step="0.01" value="" data-precio="${i.id}" data-pedido="${i.precio ?? ''}" aria-label="${esc(I18N.t('Precio real: {0}', i.nombre))}" class="w-32 px-2 py-1 border rounded text-right">
                     <div data-dif="${i.id}" class="text-[11px] mt-0.5 text-gray-500 whitespace-nowrap"></div>` : ''}</td></tr>`).join('')}</tbody></table></div>
             ${p.items.some(i => i.pendiente && i.precio != null) ? '<button type="button" data-precios-pedido class="mt-3 text-xs font-semibold border border-blue-300 text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-lg">Los precios son los del pedido</button>' : ''}
@@ -382,7 +382,7 @@ const Pedidos = (() => {
                 if (!r) return;
                 tbody.insertAdjacentHTML('beforeend', `<tr class="border-t" data-rep="${r.id}"><td class="py-1.5"><span translate="no">${esc(r.nombre)}</span> <span class="font-mono text-xs text-gray-400" translate="no">${esc(r.codigo)}</span></td>
                     <td class="text-right text-gray-500">${r.stock}</td><td class="text-right"><input type="number" min="1" value="1" data-cant class="w-20 px-2 py-1 border rounded text-right"></td>
-                    <td class="text-right"><button type="button" data-quitar class="text-red-500 text-xs" aria-label="Quitar">${icono('x', 'w-4 h-4')}</button></td></tr>`);
+                    <td class="text-right"><button type="button" data-quitar class="text-red-600 text-xs" aria-label="Quitar">${icono('x', 'w-4 h-4')}</button></td></tr>`);
                 tbody.lastElementChild.querySelector('[data-quitar]').addEventListener('click', ev => ev.target.closest('tr').remove());
                 e.target.querySelector(`option[value="${r.id}"]`)?.remove();
                 e.target.value = '';

@@ -33,7 +33,7 @@ Antes de subir, siempre todo: `pytest`. Tarda unos 8 minutos en una máquina de 
 | `models.py` | `alembic revision --autogenerate --rev-id 0030 -m "que cambia"` (el número que sigue), revisar lo que escribió, `alembic upgrade head` y `alembic check`. La app aplica lo pendiente al arrancar |
 | un texto que lee alguien | la traducción en `backend/app/traducciones/`: `en`, `pt-BR` y, si tiene voseo, `es-ES`. La clave es el texto en español. Si un texto deja de usarse, se saca |
 | una clase de Tailwind | `python herramientas/estilos.py` (necesita Node, solo para esto). Una clase propia se acepta con `--aceptar` |
-| un color | `python herramientas/modo_oscuro.py` |
+| un color | `python herramientas/modo_oscuro.py`. En los botones: azul, el principal; verde, confirma un paso; rojo, borra o anula; borde gris, el resto |
 | una ruta de la API | si la usa un cliente o no pide sesión, anotarla en `tests/test_rutas.py` |
 | una variable de entorno | `.env.example`, la tabla del README y `ENTORNO` en `tests/conftest.py` |
 | una columna de Power BI | `tests/bi_contrato.json` y `docs/powerbi.md` |

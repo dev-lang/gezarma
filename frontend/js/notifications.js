@@ -226,13 +226,13 @@ function _renderItem(n) {
                 <div class="flex items-center gap-3 mt-1">
                     <span class="text-[10px] text-gray-400">${timeAgo}</span>
                     ${n.ticket_rma ? `
-                        <button type="button" class="notif-ticket-link text-[10px] font-bold text-blue-500 hover:text-blue-700 hover:underline"
+                        <button type="button" class="notif-ticket-link text-[10px] font-bold text-blue-700 hover:text-blue-900 hover:underline"
                             data-ticket-id="${n.ticket_id}" data-notif-id="${n.id}">
                             Ver ${esc(n.ticket_rma)} →
                         </button>` : ""}
                 </div>
             </div>
-            <button type="button" class="notif-dismiss-btn opacity-0 group-hover:opacity-100 focus-within:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition text-gray-300 hover:text-red-400 text-base leading-none shrink-0 mt-0.5"
+            <button type="button" class="notif-dismiss-btn opacity-0 group-hover:opacity-100 focus-within:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition text-gray-400 hover:text-red-600 text-base leading-none shrink-0 mt-0.5"
                 data-notif-id="${n.id}" title="Descartar">×</button>
         </div>`;
 }

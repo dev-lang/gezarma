@@ -72,7 +72,7 @@ const Envios = (() => {
             </dl>
             ${e.nota ? `<p class="text-sm text-gray-600 mt-2 whitespace-pre-line">${esc(e.nota)}</p>` : ''}
             <div class="flex flex-wrap gap-2 mt-4">
-                <button type="button" data-env-vuelta class="bg-fuchsia-600 hover:bg-fuchsia-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm">${icono('bandeja', 'w-4 h-4 mr-1')}${esc(I18N.t('Registrar vuelta'))}</button>
+                <button type="button" data-env-vuelta class="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm">${icono('bandeja', 'w-4 h-4 mr-1')}${esc(I18N.t('Registrar vuelta'))}</button>
                 <button type="button" data-env-editar class="border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-lg text-sm font-semibold">${icono('lapiz', 'w-4 h-4 mr-1')}${esc(I18N.t('Editar datos'))}</button>
             </div>`;
         const filaAnterior = e => `
@@ -91,7 +91,7 @@ const Envios = (() => {
             ${puedeEnviar ? `<div class="flex flex-wrap items-center gap-3">
                 <span class="w-9 h-9 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center shrink-0">${icono('camion', 'w-5 h-5')}</span>
                 <p class="flex-1 min-w-0 text-sm text-gray-600">${esc(I18N.t('¿Lo tiene que ver el fabricante? Registrá el envío y seguilo hasta que vuelva.'))}</p>
-                <button type="button" data-env-enviar class="text-sm font-semibold text-fuchsia-700 border border-fuchsia-200 hover:bg-fuchsia-50 px-3 py-1.5 rounded-lg max-sm:w-full">${esc(I18N.t('Enviar al fabricante'))}</button>
+                <button type="button" data-env-enviar class="text-sm font-semibold text-gray-700 border border-gray-300 hover:bg-gray-50 px-3 py-1.5 rounded-lg max-sm:w-full">${esc(I18N.t('Enviar al fabricante'))}</button>
             </div>` : ''}
             ${anteriores.length ? `<div class="${abierto || puedeEnviar ? 'mt-4 pt-3 border-t' : ''}">
                 <p class="text-xs font-semibold text-gray-500">${esc(I18N.t('Envíos anteriores'))}</p>
@@ -118,10 +118,10 @@ const Envios = (() => {
                 <button type="button" data-cerrar class="w-9 h-9 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 flex items-center justify-center" aria-label="${esc(I18N.t('Cerrar'))}">${icono('x', 'w-5 h-5')}</button>
             </div>
             <div class="p-5 space-y-4 max-h-[70vh] overflow-y-auto">${cuerpo}
-                <p data-error class="hidden text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p></div>
+                <p data-error class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p></div>
             <div class="flex gap-3 px-5 py-4 border-t">
                 <button type="button" data-cerrar class="flex-1 px-4 py-2 border border-gray-300 rounded-lg font-semibold hover:bg-gray-50">${esc(I18N.t('Cancelar'))}</button>
-                <button type="submit" data-ok class="flex-1 px-4 py-2 bg-fuchsia-600 hover:bg-fuchsia-700 text-white rounded-lg font-semibold">${esc(okTexto)}</button>
+                <button type="submit" data-ok class="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold">${esc(okTexto)}</button>
             </div>
         </form>`;
         div.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', () => div.remove()));
@@ -273,7 +273,7 @@ const Envios = (() => {
         if (!cuerpo) return;
         document.querySelectorAll('[data-ext-estado]').forEach(b => {
             const activo = b.dataset.extEstado === st.estado;
-            b.classList.toggle('bg-fuchsia-600', activo); b.classList.toggle('text-white', activo);
+            b.classList.toggle('bg-blue-600', activo); b.classList.toggle('text-white', activo);
             b.setAttribute('aria-pressed', activo);
         });
         $('externos-atrasados-wrap').classList.toggle('hidden', st.estado !== 'enviado');
@@ -298,7 +298,7 @@ const Envios = (() => {
                 <td class="px-4 py-3 text-gray-600 whitespace-nowrap">${esc(fecha(e.fecha_envio))}</td>
                 <td class="px-4 py-3 text-center tabular-nums font-semibold ${e.atrasado ? 'text-red-600' : 'text-gray-700'}">${e.dias}</td>
                 <td class="px-4 py-3 whitespace-nowrap">${e.estado === 'enviado'
-                    ? (e.fecha_estimada ? `<span class="${e.atrasado ? 'text-red-600 font-semibold' : 'text-gray-600'}">${esc(fecha(e.fecha_estimada))}</span>${e.atrasado ? `<span class="block text-xs text-red-600">${esc(I18N.t('Atrasado'))}</span>` : ''}` : '<span class="text-gray-300">—</span>')
+                    ? (e.fecha_estimada ? `<span class="${e.atrasado ? 'text-red-600 font-semibold' : 'text-gray-600'}">${esc(fecha(e.fecha_estimada))}</span>${e.atrasado ? `<span class="block text-xs text-red-600">${esc(I18N.t('Atrasado'))}</span>` : ''}` : '<span class="text-gray-400">—</span>')
                     : components.badge(I18N.t(e.resultado_texto || e.resultado || ''), COLOR_RES[e.resultado] || 'bg-gray-100 text-gray-700')}</td>
                 <td class="px-4 py-3 text-xs text-gray-500 hidden lg:table-cell">${esc([e.transportista, e.guia].filter(Boolean).join(' · '))}</td>
             </tr>`;

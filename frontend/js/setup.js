@@ -81,7 +81,7 @@ const Setup = (() => {
                     <h2 id="setup-titulo" class="text-xl sm:text-2xl font-bold text-gray-900"></h2>
                     <p id="setup-bajada" class="text-sm text-gray-500 mt-1 mb-5"></p>
                     <div id="setup-cuerpo" class="space-y-4"></div>
-                    <p id="setup-error" class="hidden mt-4 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+                    <p id="setup-error" class="hidden mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
                 </main>
             </div>
             <footer class="bg-white border-t sticky bottom-0">

@@ -53,7 +53,7 @@ const Adjuntos = (() => {
         const restante = $('preview-remaining-size');
         restante.textContent = fmtMb(Math.max(0, espacio.limit_mb - usadoDespues));
         const sinLugar = usadoDespues > espacio.limit_mb;
-        restante.classList.toggle('text-red-500', sinLugar);
+        restante.classList.toggle('text-red-600', sinLugar);
         restante.classList.toggle('text-blue-600', !sinLugar);
         const err = $('upload-preview-error');
         err.classList.toggle('hidden', !sinLugar);

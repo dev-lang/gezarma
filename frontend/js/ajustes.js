@@ -334,7 +334,7 @@ const Ajustes = (() => {
         out.textContent = 'Enviando…'; out.className = 'text-xs text-gray-500';
         try {
             const r = await api.request('config/email/prueba', { method: 'POST', body: JSON.stringify({ destino: dest }) });
-            out.textContent = r.mensaje || 'Enviado.'; out.className = 'text-xs text-green-600 font-semibold';
+            out.textContent = r.mensaje || 'Enviado.'; out.className = 'text-xs text-green-700 font-semibold';
         } catch (e) {
             out.textContent = e.message; out.className = 'text-xs text-red-600 font-semibold';
         }
@@ -350,7 +350,7 @@ const Ajustes = (() => {
             const errorReciente = e.ultimo_error && (!e.ultimo_ok || e.ultimo_error_fecha > e.ultimo_ok);
             el.innerHTML = errorReciente
                 ? `<span class="text-red-600 font-semibold">Último envío fallido (${f(e.ultimo_error_fecha)}): ${esc(e.ultimo_error)}</span>`
-                : e.ultimo_ok ? `<span class="text-green-600">Último mail enviado: ${f(e.ultimo_ok)}</span>` : '';
+                : e.ultimo_ok ? `<span class="text-green-700">Último mail enviado: ${f(e.ultimo_ok)}</span>` : '';
         } catch { el.textContent = ''; }
     }
 

@@ -38,7 +38,7 @@ function _renderCatFilterPills(items) {
         const label  = c === "" ? "Todas" : c;
         return `<button type="button" data-cat="${escHtml(c)}"
             class="pp-cat-pill px-3 py-1 rounded-full text-xs font-semibold border transition
-                ${active ? "bg-emerald-700 text-white border-emerald-700" : "border-gray-200 text-gray-600 hover:bg-gray-50"}">
+                ${active ? "bg-blue-600 text-white border-blue-600" : "border-gray-200 text-gray-600 hover:bg-gray-50"}">
             ${escHtml(label)}
         </button>`;
     }).join("");
@@ -68,7 +68,7 @@ function _renderPlantillaRows(items) {
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-sm font-semibold text-gray-800">${escHtml(p.nombre)}</span>
                     <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">${escHtml(p.categoria || "General")}</span>
-                    ${!p.activo ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-500 font-bold">inactivo</span>' : ""}
+                    ${!p.activo ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-bold">inactivo</span>' : ""}
                     ${p.producto_nombre ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">${icono("notebook", "w-3 h-3 mr-1")}${escHtml(p.producto_nombre)}</span>` : ""}
                 </div>
                 <p class="text-xs text-gray-400 mt-0.5 truncate">${escHtml(p.descripcion)}</p>
@@ -77,7 +77,7 @@ function _renderPlantillaRows(items) {
                     &nbsp;·&nbsp;
                     <span class="text-gray-400">Precio:</span> <strong class="text-blue-700">${fmt(p.precio_cliente)}</strong>
                     &nbsp;·&nbsp;
-                    <span class="text-emerald-600 font-semibold">+${fmt(p.precio_cliente - p.costo_interno)}</span>
+                    <span class="text-emerald-700 font-semibold">+${fmt(p.precio_cliente - p.costo_interno)}</span>
                 </p>
             </div>
             <div class="flex gap-3 shrink-0">
@@ -152,7 +152,7 @@ function _renderCatsModalList() {
     list.innerHTML = _ppCategories.map(c => `
         <div class="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2">
             <span class="text-sm font-medium text-gray-700">${escHtml(c)}</span>
-            ${c !== "General" ? `<button type="button" class="del-cat-btn w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition" data-cat="${escHtml(c)}" aria-label="Eliminar" title="Eliminar">${icono('papelera', 'w-4 h-4')}</button>` : '<span class="text-xs text-gray-300">predeterminada</span>'}
+            ${c !== "General" ? `<button type="button" class="del-cat-btn w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition" data-cat="${escHtml(c)}" aria-label="Eliminar" title="Eliminar">${icono('papelera', 'w-4 h-4')}</button>` : '<span class="text-xs text-gray-400">predeterminada</span>'}
         </div>`).join("");
     list.querySelectorAll(".del-cat-btn").forEach(btn => {
         btn.onclick = () => {

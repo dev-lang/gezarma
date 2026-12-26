@@ -67,7 +67,7 @@ const BI = (() => {
             <div class="px-5 py-4 flex flex-wrap items-center gap-3">
                 <div class="flex-1 min-w-[12rem]"><h4 class="font-bold text-gray-800">2 · ${T('Tokens de acceso')}</h4>
                     <p class="text-xs text-gray-500">${T('Uno por informe o por persona: si uno se filtra, revocás solo ese.')}</p></div>
-                <button type="button" data-nuevo-token class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">+ ${T('Nuevo token')}</button>
+                <button type="button" data-nuevo-token class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold">+ ${T('Nuevo token')}</button>
             </div>
             ${tokens.length ? `<div class="overflow-x-auto"><table class="w-full tabla-tarjetas">
                 <thead class="bg-gray-50"><tr class="text-[11px] font-semibold text-gray-500 uppercase tracking-wide text-left">
@@ -117,7 +117,7 @@ const BI = (() => {
             </form>
             <div class="flex justify-end gap-2 px-6 py-4 bg-gray-50 border-t rounded-b-2xl" data-pie>
                 <button type="button" data-cerrar class="px-4 py-2 border border-gray-300 bg-white rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50">${T('Cancelar')}</button>
-                <button type="button" data-crear-token class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">${T('Crear token')}</button>
+                <button type="button" data-crear-token class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold">${T('Crear token')}</button>
             </div>
         </div>`;
         const cerrar = () => { div.remove(); cargar(); };
@@ -136,12 +136,12 @@ const BI = (() => {
             r.innerHTML = `<p class="text-sm font-bold text-emerald-900">${T('Token creado')}</p>
                 <div class="flex gap-2"><label for="bi-token" class="sr-only">${T('Token')}</label>
                     <input id="bi-token" readonly value="${esc(t.token)}" class="flex-1 min-w-0 px-3 py-2 border border-emerald-300 rounded-lg font-mono text-sm bg-white" translate="no">
-                    <button type="button" data-copiar-token class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-sm font-bold">${T('Copiar')}</button></div>
+                    <button type="button" data-copiar-token class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-bold">${T('Copiar')}</button></div>
                 <p class="text-sm text-emerald-900"><b>${T('Copialo ahora:')}</b> ${T('no se vuelve a mostrar. Si lo perdés, revocalo y creá otro.')}</p>
                 <p class="text-xs text-gray-700 bg-white rounded-lg p-2.5">${esc(I18N.t('En Power BI: Fuente OData → {0} → Básica, usuario cualquiera, contraseña = este token.', url))}</p>`;
             r.querySelector('[data-copiar-token]').addEventListener('click', e => copiar(t.token, e.currentTarget));
             $('bi-token').select();
-            div.querySelector('[data-pie]').innerHTML = `<button type="button" data-listo class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">${T('Listo, ya lo copié')}</button>`;
+            div.querySelector('[data-pie]').innerHTML = `<button type="button" data-listo class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold">${T('Listo, ya lo copié')}</button>`;
             div.querySelector('[data-listo]').addEventListener('click', cerrar);
             div.querySelectorAll('[data-cerrar]').forEach(b => { b.replaceWith(b.cloneNode(true)); });
             div.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', cerrar));
@@ -157,7 +157,7 @@ const BI = (() => {
         caja.className = 'mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 flex flex-wrap items-center gap-3';
         caja.innerHTML = `<p class="flex-1 min-w-[16rem] text-sm text-indigo-900"><b>${T('¿Es un sistema de prueba?')}</b>
             ${T('Cargá 6 meses de historia de ejemplo (proveedores, pedidos, presupuestos, horas y stock) para ver el informe con datos. Se borra con «Borrar datos de ejemplo».')}</p>
-            <button type="button" data-historia class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold">${T('Cargar historia de ejemplo')}</button>`;
+            <button type="button" data-historia class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold">${T('Cargar historia de ejemplo')}</button>`;
         root.appendChild(caja);
         caja.querySelector('[data-historia]').addEventListener('click', async e => {
             e.target.disabled = true;

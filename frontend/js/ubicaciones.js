@@ -279,8 +279,8 @@ const Ubic = (() => {
                     ${u.nota ? `<p class="text-xs text-gray-400" style="padding-left:${nivel(u) * 1.25 + 1.5}rem">${esc(u.nota)}</p>` : ''}
                 </td>
                 <td class="hidden sm:table-cell px-5 py-2.5 font-mono text-xs text-gray-500" translate="no">${esc(u.codigo || '')}</td>
-                <td class="hidden sm:table-cell px-5 py-2.5 text-center tabular-nums text-sm">${u.equipos || '<span class="text-gray-300">0</span>'}</td>
-                <td class="hidden sm:table-cell px-5 py-2.5 text-center tabular-nums text-sm">${u.repuestos || '<span class="text-gray-300">0</span>'}</td>
+                <td class="hidden sm:table-cell px-5 py-2.5 text-center tabular-nums text-sm">${u.equipos || '<span class="text-gray-400">0</span>'}</td>
+                <td class="hidden sm:table-cell px-5 py-2.5 text-center tabular-nums text-sm">${u.repuestos || '<span class="text-gray-400">0</span>'}</td>
                 <td class="px-2 sm:px-5 py-2.5 text-right"><div class="inline-flex flex-wrap justify-end max-w-[6.25rem] sm:max-w-none">
                     ${acc('data-ver', 'ojo', 'Ver qué hay')}
                     ${externa ? '' : acc('data-etiqueta', 'impresora', 'Imprimir etiqueta')}
@@ -303,7 +303,7 @@ const Ubic = (() => {
                         <h3 class="font-bold text-gray-800">${esc(I18N.t('Lugares del taller'))}</h3>
                         <p class="text-xs text-gray-400 mt-0.5">${esc(I18N.t('Depósitos, estantes, cajones y mesas. Imprimí la etiqueta de cada uno para escanearla.'))}</p>
                     </div>
-                    ${esAdmin() ? `<button type="button" data-sub="" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">+ ${esc(I18N.t('Nueva ubicación'))}</button>` : ''}
+                    ${esAdmin() ? `<button type="button" data-sub="" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold shadow-sm transition">+ ${esc(I18N.t('Nueva ubicación'))}</button>` : ''}
                 </div>
                 ${l.length ? `<div class="overflow-x-auto"><table class="w-full text-sm text-left">
                     <thead><tr class="text-xs uppercase text-gray-400 border-b bg-gray-50">

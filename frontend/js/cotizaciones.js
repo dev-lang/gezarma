@@ -75,7 +75,7 @@ const Cotizaciones = (() => {
                 <p class="flex-1 min-w-[12rem] text-sm text-gray-700">${r.ultima_fecha
                     ? esc(I18N.t('Última: {0} · {1}. Hay {2} desde el {3}.', dia(r.ultima_fecha), pesos(r.ultimo_valor), r.cantidad, dia(r.desde)))
                     : T('Todavía no hay cotizaciones cargadas.')}</p>
-                ${r.fuente === 'bcra' ? `<button type="button" data-actualizar class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-sm font-semibold">${T('Actualizar ahora')}</button>` : ''}`;
+                ${r.fuente === 'bcra' ? `<button type="button" data-actualizar class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold">${T('Actualizar ahora')}</button>` : ''}`;
             div.querySelector('[data-actualizar]')?.addEventListener('click', async e => {
                 e.target.disabled = true;
                 try { const x = await req('cotizaciones/actualizar', 'POST'); toast.success(I18N.t('{0} cotización(es) nuevas.', x.nuevas)); cargar(); }
