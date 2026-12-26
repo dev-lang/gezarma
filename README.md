@@ -26,6 +26,7 @@ Backend en **FastAPI** + SQLAlchemy (SQLite) y frontend en HTML/JS sin build, se
 - **Garantía del equipo a la vista**: el mostrador la calcula al cargar la fecha de compra y el ticket muestra hasta cuándo está cubierto; si se corrige la fecha, se vuelve a calcular al día del ingreso.
 - **Avisos por WhatsApp**: un botón en el ticket y en las alertas del panel abre el chat con el mensaje ya escrito, en el idioma del cliente: de qué equipo es, hasta cuándo puede retirarlo o el total del presupuesto, y el link de seguimiento (no se envía nada solo). El teléfono necesita código de área: si con el que está cargado no se puede, lo dice en el mostrador al escribirlo y donde iría el botón. Lo corrige también un técnico, con *Corregir teléfono* en los datos del cliente del ticket; queda anotado quién lo cambió.
 - **Copias de seguridad** diarias de la base y los adjuntos, con rotación, y pantalla para crearlas, descargarlas y borrarlas (ver *Backups*).
+- **Registro** (*Administración → Registro*): quién dio de alta, deshabilitó o le cambió el rol a alguien, quién tocó un ajuste (con lo de antes y lo de ahora) y quién exportó una lista o bajó una copia de seguridad, con el día, la hora y la dirección desde la que lo hizo. Lo ve solo un administrador, y desde GEZARMA no se puede cambiar. No guarda claves ni el nombre, el mail o el teléfono de un cliente, y se borra a los dos años.
 - **Encuesta de satisfacción** al cerrar (de 1 a 5, desde la cuenta o el seguimiento público), con promedio y comentarios en el panel.
 - **Garantía de la reparación**: si el mismo equipo vuelve dentro del plazo, el ticket se marca como reingreso, sube de prioridad y se avisa al técnico que lo reparó.
 - **Tiempo de trabajo** por técnico (iniciar / pausar o cargar a mano), con costo de mano de obra y horas por técnico. El presupuesto puede sumar la mano de obra registrada con un botón; el cliente ve el precio, nunca las horas ni el costo.
@@ -152,7 +153,7 @@ Personalizar el panel: cada bloque se arrastra, cambia de ancho o se oculta; se 
 | Etiqueta del equipo y comprobantes de ticketera | — | ✅ | ✅ |
 | Exportar tickets, productos y repuestos | — | ✅ | ✅ |
 | Administrar usuarios, productos, repuestos, stock, etiquetas, estados y plantillas | — | — | ✅ |
-| Finanzas, seguridad del login, ajustes, exportar usuarios | — | — | ✅ |
+| Finanzas, seguridad del login, registro, ajustes, exportar usuarios | — | — | ✅ |
 | Pedidos a proveedor y horas por técnico | — | — | ✅ |
 | Guardar equipos y repuestos en una ubicación, enviar al fabricante y registrar la vuelta | — | ✅ | ✅ |
 | Crear, editar y borrar ubicaciones | — | — | ✅ |
@@ -236,6 +237,7 @@ Pide el usuario y muestra una clave temporal en la ventana; al entrar hay que ca
 3. **La clave de `admin`**, si la conocía: *Ajustes → General → Abrir la configuración inicial → Tu cuenta*.
 4. **La contraseña del correo del taller**, si la sabía: se cambia en el proveedor y después en *Ajustes → Email*.
 5. **Quién entra a la PC del servidor y a las copias de seguridad**, también a la segunda (el pendrive o el NAS). Esto no lo arregla ningún control del sistema: quien tiene una copia tiene los datos de los clientes.
+6. **Qué hizo antes de irse:** *Administración → Registro*, eligiendo su usuario: qué listas exportó, qué copias bajó y qué cambió.
 
 Si alguien perdió el celular o dejó la sesión abierta en otra PC, la cierra desde su menú: *Cerrar sesión en todos los dispositivos*.
 
@@ -247,7 +249,7 @@ En Argentina, la Ley 25.326 le da ese derecho, con plazos cortos: 10 días corri
 2. **Anotá la fecha del pedido:** desde ahí corre el plazo.
 3. **Ver:** su ficha está en *Administración → Usuarios*. Buscando su nombre en la barra de arriba aparecen sus tickets, y en cada uno están el historial, los mensajes, las fotos y las firmas. La orden de ingreso, el presupuesto y el remito se bajan en PDF.
 4. **Corregir:** nombre, mail y teléfono, en *Administración → Usuarios → Editar*; el teléfono, también desde el ticket. Lo que ya se imprimió o se mandó queda como estaba, y en los ingresos cargados antes de la versión 2026.12.26 el historial nombra al cliente como figuraba ese día.
-5. **Borrar:** consultá al abogado antes, porque puede haber motivos para conservar una parte. Un cliente con reparaciones no se puede eliminar, porque quedarían tickets sin dueño: se deshabilita. Siguen guardados sus tickets, las fotos, las firmas y las copias de seguridad, y restaurar una copia deshace lo que se haya corregido o borrado después.
+5. **Borrar:** consultá al abogado antes, porque puede haber motivos para conservar una parte. Un cliente con reparaciones no se puede eliminar, porque quedarían tickets sin dueño: se deshabilita. Siguen guardados sus tickets, las fotos, las firmas y las copias de seguridad, y restaurar una copia deshace lo que se haya corregido o borrado después. En *Administración → Registro* no hay datos suyos, solo su número.
 
 El aviso de para qué se usan los datos se escribe en *Ajustes → General → Aviso de datos personales*: sale en la orden de ingreso y debajo del registro de clientes. Viene vacío.
 

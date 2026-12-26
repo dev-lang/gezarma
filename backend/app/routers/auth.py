@@ -6,7 +6,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from typing import Optional
 from .. import ajustes, database, models, schemas, idiomas, auth as auth_module
-from ..services import ingresos
+from ..services import auditoria, ingresos
 
 router = APIRouter(tags=["auth"])
 
@@ -144,6 +144,9 @@ def register(
         must_change_password=bool(es_admin and user_data.cambiar_clave),
     )
     db.add(new_user)
+    if es_admin:                    # el que se registra solo no cambia nada de nadie
+        db.flush()
+        auditoria.cuenta(db, current_user, "usuario_alta", new_user, despues=rol)
     db.commit()
     db.refresh(new_user)
     return new_user

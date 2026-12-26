@@ -755,6 +755,7 @@ class Auditoria(Base):
     detalle     = Column(Text)
     ip_address  = Column(String)
     fecha       = Column(DateTime, default=utcnow)
+    usuario     = relationship("Usuario")
 
 class ConfigSistema(Base):
     """Key-value system configuration settable from admin panel."""

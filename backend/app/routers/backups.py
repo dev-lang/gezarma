@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .. import auth, config, database, models
-from ..services import backups as svc, segunda_copia
+from ..services import auditoria, backups as svc, segunda_copia
 
 log = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/backups", tags=["backups"])
@@ -36,7 +36,7 @@ class SegundaIn(BaseModel):
 def elegir_segunda(data: SegundaIn, db: Session = Depends(database.get_db), usuario: models.Usuario = Depends(ADMIN)):
     """La carpeta donde queda también cada copia, en otro disco. Vacía: apagada."""
     try:
-        segunda_copia.elegir(db, data.carpeta)
+        segunda_copia.elegir(db, data.carpeta, usuario)
     except svc.ErrorBackup as e:
         raise _error(e)
     log.info("Segunda copia de seguridad: %s por %s", "carpeta elegida" if data.carpeta.strip() else "apagada", usuario.username)
@@ -57,22 +57,27 @@ def crear(db: Session = Depends(database.get_db), usuario: models.Usuario = Depe
 
 
 @router.get("/{nombre}/descargar")
-def descargar(nombre: str, usuario: models.Usuario = Depends(ADMIN)):
+def descargar(nombre: str, db: Session = Depends(database.get_db), usuario: models.Usuario = Depends(ADMIN)):
     try:
         archivo = svc.ruta(nombre)
     except svc.ErrorBackup as e:
         raise _error(e)
     log.info("Copia de seguridad %s descargada por %s", nombre, usuario.username)
+    auditoria.registrar(db, usuario, "copia_descargada", nombre=nombre)
+    db.commit()
     # application/zip: el middleware de gzip no lo vuelve a comprimir
     return FileResponse(archivo, media_type="application/zip", filename=nombre,
                         headers={"Cache-Control": "no-store"})
 
 
 @router.delete("/{nombre}", status_code=204)
-def borrar(nombre: str, usuario: models.Usuario = Depends(ADMIN)):
+def borrar(nombre: str, db: Session = Depends(database.get_db), usuario: models.Usuario = Depends(ADMIN)):
+    auditoria.registrar(db, usuario, "copia_borrada", nombre=nombre)
+    db.flush()                                  # si no se puede anotar, no se borra
     try:
         svc.borrar(nombre)
     except svc.ErrorBackup as e:
         raise _error(e)
+    db.commit()
     log.info("Copia de seguridad %s borrada por %s", nombre, usuario.username)
     return Response(status_code=204)

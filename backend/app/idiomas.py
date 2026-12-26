@@ -74,6 +74,7 @@ def diccionario(codigo: str):
         for k, v in json.loads(ruta.read_text(encoding="utf-8")).items():
             if not v or v == k:
                 continue
+            exactos[" ".join(k.split())] = v          # también las que llevan {0}: así las pide I18N.t
             if _PH.search(k):
                 if _patron_valido(k):
                     partes = _PH.split(k)   # literal, n, literal, n, …
@@ -83,8 +84,6 @@ def diccionario(codigo: str):
                         patrones.append((len(literal), re.compile(rx, re.S), v, _anclas(literal)))
                     except re.error:   # p. ej. el mismo {0} dos veces
                         continue
-            else:
-                exactos[" ".join(k.split())] = v
     patrones.sort(key=lambda p: -p[0])
     indice = {}
     for n, p in enumerate(patrones):

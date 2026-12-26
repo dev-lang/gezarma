@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import ajustes, auth, database, idiomas, models
-from ..services import documentos, email, facturas_compra, pedidos
+from ..services import auditoria, documentos, email, facturas_compra, pedidos
 from ..timeutils import iso_utc, utc_to_local, utcnow
 
 router = APIRouter(prefix="/pedidos", tags=["pedidos"])
@@ -286,12 +286,13 @@ def quitar_factura(pedido_id: int, factura_id: int, db: Session = Depends(databa
 
 @router.get("/facturas/exportar")
 def exportar_facturas(desde: date, hasta: date, formato: str = Query("xlsx", pattern="^(csv|xlsx)$"),
-                      db: Session = Depends(database.get_db), _: models.Usuario = Depends(ADMIN)):
+                      db: Session = Depends(database.get_db), u: models.Usuario = Depends(ADMIN)):
     """La planilla de facturas de compra del período, por fecha de factura."""
     from ..services import planillas
     if desde > hasta:
         raise HTTPException(status_code=400, detail="La fecha «desde» es posterior a «hasta»")
     cab, filas = facturas_compra.planilla(db, desde, hasta)
+    auditoria.exporto(db, u, "facturas_compra", formato, len(filas), {"desde": desde, "hasta": hasta})
     nombre = f"facturas-compra-{desde}-a-{hasta}"
     if formato == "csv":
         return Response(planillas.a_csv(cab, filas, facturas_compra.TITULO).encode("utf-8-sig"), media_type="text/csv; charset=utf-8",

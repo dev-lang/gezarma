@@ -413,8 +413,9 @@ def _mover_stock(db, repuesto, delta, usuario, nota):
 
 
 # ── Plantillas ───────────────────────────────────────────────────────────────
-def plantilla(db: Session, tipo: str, formato: str, con_datos: bool) -> tuple[bytes, str]:
-    """La plantilla vacía (con dos filas de ejemplo) o con los datos actuales, para editar y volver a subir."""
+def plantilla(db: Session, tipo: str, formato: str, con_datos: bool) -> tuple[bytes, str, int]:
+    """La plantilla vacía (con dos filas de ejemplo) o con los datos actuales, para editar y volver a subir.
+    Devuelve también cuántas filas lleva."""
     if tipo not in CAMPOS:
         raise HTTPException(404, "Tipo de importación inexistente")
     campos = list(CAMPOS[tipo])
@@ -430,7 +431,7 @@ def plantilla(db: Session, tipo: str, formato: str, con_datos: bool) -> tuple[by
         w = csv.writer(buf, delimiter=";")   # ; para que Excel en español lo abra en columnas
         w.writerow(encabezados)
         w.writerows([[planillas.celda_segura(v) for v in f] for f in filas])
-        return ("﻿" + buf.getvalue()).encode("utf-8"), "text/csv; charset=utf-8"
+        return ("﻿" + buf.getvalue()).encode("utf-8"), "text/csv; charset=utf-8", len(filas)
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
     wb = Workbook()
@@ -447,7 +448,7 @@ def plantilla(db: Session, tipo: str, formato: str, con_datos: bool) -> tuple[by
     ws.freeze_panes = "A2"
     out = io.BytesIO()
     wb.save(out)
-    return out.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    return out.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", len(filas)
 
 
 def _texto(v) -> str:

@@ -157,8 +157,7 @@ def serie_para_mostrar(t: models.Ticket) -> str:
 
 
 def process_ticket_creation(db: Session, ticket: schemas.TicketCreate,
-                             current_user: models.Usuario, ip_address: str = None,
-                             cliente: models.Usuario = None, checklist: dict = None, detalle_alta: str = None):
+                             current_user: models.Usuario, cliente: models.Usuario = None, checklist: dict = None, detalle_alta: str = None):
     """Crea el ticket. Por defecto queda a nombre de quien lo carga; en el ingreso
     en mostrador, el taller lo carga a nombre de `cliente` (el N° de RMA y la
     prioridad automática salen del cliente, el historial registra quién lo cargó)."""
@@ -217,14 +216,6 @@ def process_ticket_creation(db: Session, ticket: schemas.TicketCreate,
                        else f"Ingreso en mostrador, cargado por {current_user.nombre}"),
               estado_ant=None, estado_nuevo=models.TicketStatus.NUEVO)
 
-    # Auditoría
-    audit = models.Auditoria(
-        usuario_id=current_user.id,
-        accion="CREATE_TICKET",
-        detalle=f"Ticket creado: {rma_num} para {ticket.numero_serie}",
-        ip_address=ip_address,
-    )
-    db.add(audit)
     db.commit()
     db.refresh(new_ticket)
     return new_ticket

@@ -32,13 +32,19 @@ from ..timeutils import utcnow
 log = logging.getLogger("uvicorn.error")
 POR_CUENTA, POR_CONEXION = 3, 6     # veces login_max_intentos
 DIAS_GUARDADOS = 90
+# Lo que se cambia en Administración → Seguridad e ingresos
+LIMITES = {"login_max_intentos": {"default": 5, "label": "Máx. intentos de login fallidos"},
+           "login_ventana_segundos": {"default": 300, "label": "Ventana de tiempo (segundos)",
+                                      "en_registro": "Ventana de tiempo de los intentos de ingreso (segundos)"},
+           "login_bloqueo_segundos": {"default": 600, "label": "Tiempo de bloqueo (segundos)",
+                                      "en_registro": "Tiempo de bloqueo del ingreso (segundos)"}}
 _aviso_proxy: set = set()           # una sola vez por proceso
 
 
 def _limites(db: Session) -> tuple[int, int, int]:
     """(máximo de intentos, segundos de la ventana, segundos de bloqueo)"""
     C = models.ConfigSistema
-    v = {"login_max_intentos": 5, "login_ventana_segundos": 300, "login_bloqueo_segundos": 600}
+    v = {c: d["default"] for c, d in LIMITES.items()}
     v.update({c: int(x) for c, x in db.query(C.clave, C.valor).filter(C.clave.in_(v))})
     return tuple(v.values())
 

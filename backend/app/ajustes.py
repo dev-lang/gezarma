@@ -22,6 +22,7 @@ from . import config, models
 from .services import ventana
 
 # tipo: str | text | int | bool | choice | secret
+# en_registro: el nombre fuera de su grupo, si «label» sola no dice de qué es (Administración → Registro)
 DEFS = {
     # ── General ──────────────────────────────────────────────────────────────
     "public_url": dict(grupo="general", tipo="str", default="",
@@ -93,14 +94,14 @@ DEFS = {
                         opciones={"env": "Archivo .env (SMTP_HOST, SMTP_USER…)", "panel": "Este panel"},
                         label="De dónde se toma la configuración SMTP"),
     "smtp_host": dict(grupo="email", tipo="str", default="", label="Servidor SMTP"),
-    "smtp_port": dict(grupo="email", tipo="int", default=587, label="Puerto"),
+    "smtp_port": dict(grupo="email", tipo="int", default=587, label="Puerto", en_registro="Puerto del correo"),
     "smtp_seguridad": dict(grupo="email", tipo="choice", default="starttls",
                            opciones={"starttls": "STARTTLS (587)", "ssl": "SSL/TLS (465)", "ninguna": "Sin cifrado"},
-                           label="Seguridad"),
-    "smtp_usuario": dict(grupo="email", tipo="str", default="", label="Usuario"),
-    "smtp_password": dict(grupo="email", tipo="secret", default="", label="Contraseña",
+                           label="Seguridad", en_registro="Seguridad del correo"),
+    "smtp_usuario": dict(grupo="email", tipo="str", default="", label="Usuario", en_registro="Usuario del correo"),
+    "smtp_password": dict(grupo="email", tipo="secret", default="", label="Contraseña", en_registro="Contraseña del correo",
                           ayuda="Se guarda cifrada. Si cambiás la SECRET_KEY hay que volver a cargarla."),
-    "smtp_remitente": dict(grupo="email", tipo="str", default="", label="Remitente (From)",
+    "smtp_remitente": dict(grupo="email", tipo="str", default="", label="Remitente (From)", en_registro="Remitente del correo",
                            ayuda="Ej. GEZARMA <rma@tuempresa.com>. Vacío = el usuario SMTP."),
     "email_cliente_estado": dict(grupo="email_eventos", tipo="bool", default=True,
                                  label="Al cliente: cambio de estado de su ticket"),
@@ -190,7 +191,7 @@ DEFS = {
     "producto_categorias": dict(grupo="taller", tipo="text", default="",
                                 label="Categorías de productos sugeridas",
                                 ayuda="Una por línea. Aparecen como opciones al cargar un producto."),
-    "tarifa_hora": dict(grupo="taller", tipo="int", default=0, minimo=0,
+    "tarifa_hora": dict(grupo="taller", tipo="int", default=0, minimo=0, moneda=True,
                         label="Costo de la hora de trabajo ($)",
                         ayuda="Para calcular el costo de mano de obra con el tiempo registrado. 0 = no se calcula."),
     "precios_con_iva": dict(grupo="taller", tipo="choice", default="con",

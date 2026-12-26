@@ -1,7 +1,7 @@
 from collections import Counter
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session, aliased
@@ -56,7 +56,6 @@ MAX_POR_DIA = 50      # tickets que puede cargar un cliente en un día
 @router.post("/", response_model=schemas.Ticket)
 def create_ticket(
     ticket: schemas.TicketAlta,
-    request: Request,
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.get_current_user)
 ):
@@ -66,8 +65,7 @@ def create_ticket(
         T = models.Ticket
         if db.query(T.id).filter(T.usuario_id == current_user.id, T.fecha_creacion >= desde).limit(MAX_POR_DIA).count() >= MAX_POR_DIA:
             raise HTTPException(status_code=429, detail=f"Llegaste al máximo de {MAX_POR_DIA} tickets por día. Si necesitás cargar más, comunicate con el taller.")
-    ip = request.client.host if request.client else None
-    created = process_ticket_creation(db, ticket, current_user, ip_address=ip)
+    created = process_ticket_creation(db, ticket, current_user)
     return schemas.Ticket.for_viewer(created, current_user)
 
 # ── Dashboard stats ───────────────────────────────────────────────────────────
@@ -590,7 +588,6 @@ def update_diagnostic(
 def clone_ticket(
     ticket_id: int,
     payload: schemas.TicketClone,
-    request: Request,
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.check_role([
         models.UserRole.ADMINISTRADOR, models.UserRole.TECNICO
@@ -599,13 +596,12 @@ def clone_ticket(
     orig = ticket_o_404(db, ticket_id)
 
     # Por el alta normal: N° de RMA, SLA, garantía (de compra y de reparación),
-    # prioridad automática y auditoría, igual que cualquier ticket nuevo
+    # y prioridad automática, igual que cualquier ticket nuevo
     datos = schemas.TicketCreate(
         producto_id=orig.producto_id, producto=orig.producto, numero_serie=orig.numero_serie or "",
         fecha_compra=orig.fecha_compra, descripcion=orig.descripcion or "",
         prioridad=orig.prioridad if orig.prioridad in ("Baja", "Alta", "Urgente") else None)
-    clone = process_ticket_creation(db, datos, current_user, ip_address=request.client.host if request.client else None,
-                                    cliente=orig.cliente,
+    clone = process_ticket_creation(db, datos, current_user, cliente=orig.cliente,
                                     detalle_alta=f"Ticket creado como clon de {orig.numero_rma} por {current_user.nombre}")
     clone.clonado_de = orig.id
     if payload.relacionar and not clone.ticket_relacionado:

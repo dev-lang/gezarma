@@ -60,7 +60,7 @@ def test_se_entra_con_la_temporal_y_obliga_a_cambiarla(client, otro_admin, corre
     assert client.get("/tickets/", headers=login(client, u["username"], "Nueva-clave-9")).status_code == 200
     with database.SessionLocal() as db:
         fila = db.query(models.Auditoria).order_by(models.Auditoria.id.desc()).first()
-        assert fila.usuario_id is None and "desde la PC del servidor" in fila.detalle and u["username"] in fila.detalle
+        assert fila.accion == "clave_recuperada" and fila.usuario_id is None and u["username"] in fila.detalle
         assert _clave(texto) not in fila.detalle
 
 

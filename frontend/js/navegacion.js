@@ -31,6 +31,7 @@ const Nav = (() => {
         { id: 'plantillas-presupuesto', titulo: 'Plantillas de presupuesto', letra: 'C', icono: 'recibo',       palabras: 'presupuesto cotización precios' },
         { id: 'ajustes',                titulo: 'Ajustes',                   letra: 'J', icono: 'engranaje',    palabras: 'configuración' },
         { id: 'seguridad',              titulo: 'Seguridad e ingresos',      letra: 'I', icono: 'candado',      palabras: 'login intentos bloqueo' },
+        { id: 'registro',               titulo: 'Registro',                  letra: 'Q', icono: 'historial',    palabras: 'auditoría quién cambió exportó borró actividad' },
         { id: 'finanzas',               titulo: 'Finanzas',                  letra: 'F', icono: 'billete',      palabras: 'ingresos ganancias facturación' },
         { id: 'export',                 titulo: 'Exportar',                  letra: 'X', icono: 'descargar',    palabras: 'excel csv descargar' },
         { id: 'backups',                titulo: 'Copias de seguridad',       letra: 'K', icono: 'escudo',       palabras: 'backup respaldo copia zip restaurar' },

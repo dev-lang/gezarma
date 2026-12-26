@@ -11,6 +11,7 @@
  * está en el diccionario queda en español.
  *   - Para que un texto NO se traduzca (lo que escribió un usuario): translate="no".
  *   - Desde el código: I18N.t('texto {0}', valor).
+ *   - Si la misma palabra se traduce distinto según dónde está: data-i18n="otra clave".
  *   - Fechas y números: I18N.locale en lugar de 'es-AR'.
  */
 (function () {
@@ -55,6 +56,7 @@
         const dict = codigo !== BASE ? (window.I18N_DICT || {}) : {};
         for (const [k, v] of Object.entries(dict)) {
             if (!v || v === k) continue;
+            exactos.set(k.split(/\s+/).join(' ').trim(), v);          // también las que llevan {0}: así las pide I18N.t
             if (/\{\d+\}/.test(k)) {
                 if (!patronValido(k)) continue;
                 const partes = k.split(/\{(\d+)\}/);
@@ -67,8 +69,6 @@
                 const literal = partes.filter((_, i) => i % 2 === 0).join('');
                 patrones.push({ largo: literal.length, rx: new RegExp(`^${rx}$`), destino: v, nombres,
                                 anclas: palabras(literal).filter(w => w.length >= 3) });
-            } else {
-                exactos.set(k.split(/\s+/).join(' ').trim(), v);
             }
         }
         patrones.sort((a, b) => b.largo - a.largo);
@@ -126,7 +126,7 @@
     }
     function texto(nodo) {
         if (!nodo.data.trim() || excluido(nodo.parentElement)) return;
-        const nuevo = tr(nodo.data);
+        const nuevo = tr(nodo.parentElement.dataset.i18n || nodo.data);
         if (nuevo !== nodo.data) nodo.data = nuevo;
     }
     function atributos(el) {

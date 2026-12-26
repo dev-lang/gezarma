@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .. import ajustes, config, database, models
 from ..timeutils import iso_utc, now_local, to_utc_naive
-from . import avisos, backups
+from . import auditoria, avisos, backups
 from .backups import ErrorBackup
 
 log = logging.getLogger("uvicorn.error")
@@ -99,15 +99,17 @@ def _con_limite(funcion, *args):
     return salida["valor"]
 
 
-def elegir(db, carpeta: str) -> None:
+def elegir(db, carpeta: str, quien: models.Usuario) -> None:
     """Guarda la carpeta (vacía = apagada) y ya lleva la última copia."""
     carpeta = carpeta.strip().strip('"').strip()         # «Copiar como ruta de acceso» la da entre comillas
     antes = _estado(db)
     codigo = antes.get("codigo") or secrets.token_hex(4)
     mismo_disco = _con_limite(_preparar, Path(carpeta), codigo) if carpeta else False
     _ultimo.clear()
-    if carpeta != ajustes.get(db, "copia_segunda_carpeta"):
+    vieja = ajustes.get(db, "copia_segunda_carpeta")
+    if carpeta != vieja:
         antes = {}                                       # en la nueva todavía no hay ninguna
+    auditoria.cambios_de_ajustes(db, quien, {"copia_segunda_carpeta": vieja}, {"copia_segunda_carpeta": carpeta})
     ajustes.set(db, "copia_segunda_carpeta", carpeta)
     _guardar_estado(db, {**antes, "codigo": codigo, "mismo_disco": mismo_disco, "fallo": None, "pendiente": None, "avisado": None})
     llevar(db)

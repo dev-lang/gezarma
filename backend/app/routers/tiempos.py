@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import ajustes, auth, database, models
-from ..services import costos, estados, horas
+from ..services import auditoria, costos, estados, horas
 from ..timeutils import iso_utc, to_utc_naive, utcnow
 
 router = APIRouter(tags=["tiempos"])
@@ -256,6 +256,7 @@ def exportar(desde: date, hasta: date, usuario_id: Optional[int] = None,
                       round(r["minutos"]), round(r["minutos"] / 60, 2), r["numero_rma"] or "", r["producto"] or "",
                       r["categoria_etiqueta"] or "", r["nota"] or "", "Sí" if r["editado"] else "",
                       _costo_fila(r, tarifas.get(r["id"]), actual)])
+    auditoria.exporto(db, u, "horas", formato, len(filas), {"desde": desde, "hasta": hasta, "tecnico": usuario_id})
     nombre = f"horas_{desde.isoformat()}_{hasta.isoformat()}"
     if formato == "csv":
         return Response(planillas.a_csv(cab, filas).encode("utf-8-sig"), media_type="text/csv; charset=utf-8",

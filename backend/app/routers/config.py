@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from typing import List
 from .. import database, models, schemas, auth, ajustes as ajustes_mod
-from ..services import importes, ingresos
+from ..services import auditoria, importes, ingresos
 from ..timeutils import utcnow
 from ..version import VERSION
 
@@ -154,25 +154,19 @@ def delete_estado(sid: int, db: Session = Depends(database.get_db),
 
 # ── System Config (rate limit + general settings) ─────────────────────────────
 
-RATE_LIMIT_KEYS = {
-    "login_max_intentos":       {"default": "5",   "label": "Máx. intentos de login fallidos"},
-    "login_ventana_segundos":   {"default": "300",  "label": "Ventana de tiempo (segundos)"},
-    "login_bloqueo_segundos":   {"default": "600",  "label": "Tiempo de bloqueo (segundos)"},
-}
-
 @router.get("/sistema", response_model=list)
 def get_config_sistema(
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
 ):
     result = []
-    for clave, meta in RATE_LIMIT_KEYS.items():
+    for clave, meta in ingresos.LIMITES.items():
         row = db.query(models.ConfigSistema).filter_by(clave=clave).first()
         result.append({
             "clave":   clave,
-            "valor":   row.valor if row else meta["default"],
+            "valor":   row.valor if row else str(meta["default"]),
             "label":   meta["label"],
-            "default": meta["default"],
+            "default": str(meta["default"]),
         })
     return result
 
@@ -183,7 +177,7 @@ def update_config_sistema(
     db: Session = Depends(database.get_db),
     current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR]))
 ):
-    if clave not in RATE_LIMIT_KEYS:
+    if clave not in ingresos.LIMITES:
         raise HTTPException(400, f"Clave de configuración desconocida: {clave}")
     # Validate it's a positive integer
     try:
@@ -193,6 +187,7 @@ def update_config_sistema(
     except ValueError:
         raise HTTPException(400, "El valor debe ser un número entero positivo")
     row = db.query(models.ConfigSistema).filter_by(clave=clave).first()
+    auditoria.cambios_de_ajustes(db, current_user, {clave: int(row.valor) if row else ingresos.LIMITES[clave]["default"]}, {clave: val})
     if row:
         row.valor = str(val)
     else:
@@ -250,7 +245,7 @@ def guardar_ajustes(
     current_user: models.Usuario = Depends(auth.check_role([models.UserRole.ADMINISTRADOR])),
 ):
     """Recibe {clave: valor, ...}. Valida todo antes de guardar: o se guarda todo o nada."""
-    errores = {}
+    errores, antes = {}, auditoria.foto_de_ajustes(db)
     for clave, valor in body.items():
         if clave not in ajustes_mod.DEFS:
             errores[clave] = "Ajuste desconocido"
@@ -278,6 +273,7 @@ def guardar_ajustes(
         db.rollback()
         ajustes_mod.invalidar_cache()
         raise HTTPException(400, {"mensaje": "Hay valores inválidos", "errores": errores})
+    auditoria.cambios_de_ajustes(db, current_user, antes, auditoria.foto_de_ajustes(db))
     db.commit()
     ajustes_mod.invalidar_cache()   # que el resto de la app vea los valores nuevos ya mismo
     return _ajustes_con_aviso(db)

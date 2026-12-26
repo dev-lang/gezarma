@@ -128,6 +128,7 @@ Object.assign(ui, {
         if (tab === 'ubicaciones' && typeof Ubic !== 'undefined') Ubic.cargarAdmin();
         if (tab === 'parts' && typeof Ubic !== 'undefined') { Ubic.conectarRepuestos(); Ubic.filtroRepuestos(); }
         if (tab === 'backups' && typeof Backups !== 'undefined') Backups.cargar();
+        if (tab === 'registro' && typeof Auditoria !== 'undefined') cargas.push(Auditoria.cargar());
         return Promise.all(cargas);
     },
 

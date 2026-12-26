@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import List
 from .. import database, models, schemas, auth, idiomas
-from ..services import estados, recepcion, telefonos
+from ..services import auditoria, estados, recepcion, telefonos
 from .auth import email_en_uso
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -65,6 +65,12 @@ def _con_telefono(db: Session, u: models.Usuario, quien: models.Usuario, data: d
                                                   avisar=es_cliente and quien.rol != models.UserRole.CLIENTE)
     return data
 
+def _aplicar(db: Session, u: models.Usuario, quien: models.Usuario, data: dict) -> None:
+    antes = {k: getattr(u, k) for k in data}
+    for k, v in data.items():
+        setattr(u, k, v)
+    auditoria.cambios_de_cuenta(db, quien, u, antes)
+
 @router.patch("/{user_id}", response_model=schemas.User)
 def update_user(
     user_id: int,
@@ -93,8 +99,7 @@ def update_user(
     recepcion.exigir_contacto(db_user, data.get("telefono", db_user.telefono), data.get("email", db_user.email))
     if data.get("activo") is False and db_user.activo:
         db_user.token_version = (db_user.token_version or 0) + 1       # al rehabilitarlo no reviven sus sesiones
-    for k, v in data.items():
-        setattr(db_user, k, v)
+    _aplicar(db, db_user, current_user, data)
     db.commit()
     db.refresh(db_user)
     return db_user
@@ -119,8 +124,7 @@ def update_user_profile(
     if data.get("email") and email_en_uso(db, data["email"], excepto_id=user_id):
         raise HTTPException(status_code=400, detail="El email ya está en uso por otro usuario")
     recepcion.exigir_contacto(db_user, data.get("telefono", db_user.telefono), data.get("email", db_user.email))
-    for k, v in data.items():
-        setattr(db_user, k, v)
+    _aplicar(db, db_user, current_user, data)
     db.commit()
     db.refresh(db_user)
     return db_user
@@ -139,6 +143,7 @@ def reset_password(
         raise HTTPException(status_code=400, detail="No se puede resetear la clave del administrador principal desde otro usuario")
 
     temp_pw = auth.clave_temporal(db_user)
+    auditoria.cuenta(db, current_user, "usuario_clave", db_user)
     db.commit()
     return {"temp_password": temp_pw, "username": db_user.username,
             "message": "Contraseña temporal generada. El usuario deberá cambiarla en el próximo login."}
@@ -205,6 +210,7 @@ def delete_user(
     # Lo suyo que no es historia del taller se borra con el usuario
     db.query(models.Notificacion).filter(models.Notificacion.usuario_id == user_id).delete()
     db.query(models.TicketFavorito).filter(models.TicketFavorito.usuario_id == user_id).delete()
+    auditoria.cuenta(db, current_user, "usuario_borrado", user, antes=user.rol)
     db.delete(user)
     try:
         db.commit()

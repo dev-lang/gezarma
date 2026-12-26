@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import auth, database, models
-from ..services import bi
+from ..services import auditoria, bi
 from ..timeutils import iso_utc, utcnow
 
 router = APIRouter(prefix="/bi", tags=["bi"])
@@ -113,6 +113,10 @@ def _out(t: models.BiToken) -> dict:
             "revocado_en": iso_utc(t.revocado_en) if t.revocado_en else None}
 
 
+def _anotar(db: Session, quien: models.Usuario, accion: str, t: models.BiToken) -> None:
+    auditoria.registrar(db, quien, accion, id=t.id, nombre=t.nombre, con_clientes=t.incluir_clientes)
+
+
 @router.get("/tokens")
 def tokens(db: Session = Depends(database.get_db), _: models.Usuario = Depends(ADMIN)):
     lista = db.query(models.BiToken).order_by(models.BiToken.revocado_en.isnot(None), models.BiToken.id.desc()).all()
@@ -128,17 +132,20 @@ def crear_token(data: TokenIn, db: Session = Depends(database.get_db), u: models
     t = models.BiToken(nombre=nombre, hash=_hash(token), prefijo=token[:8], sufijo=token[-2:],
                        incluir_clientes=data.incluir_clientes, creado_por=u.id)
     db.add(t)
+    db.flush()
+    _anotar(db, u, "bi_token_creado", t)
     db.commit()
     return {**_out(t), "token": token}
 
 
 @router.delete("/tokens/{tid}", status_code=204)
-def revocar(tid: int, db: Session = Depends(database.get_db), _: models.Usuario = Depends(ADMIN)):
+def revocar(tid: int, db: Session = Depends(database.get_db), u: models.Usuario = Depends(ADMIN)):
     t = db.get(models.BiToken, tid)
     if t is None:
         raise HTTPException(status_code=404, detail="Token no encontrado")
     if t.revocado_en is None:
         t.revocado_en = utcnow()
+        _anotar(db, u, "bi_token_revocado", t)
         db.commit()
 
 

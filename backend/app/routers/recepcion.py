@@ -9,7 +9,7 @@ recepcion.py — Ingreso en mostrador y recepción del equipo.
 """
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import func, or_
@@ -91,7 +91,7 @@ def ficha_de_cliente(cliente_id: int, db: Session = Depends(database.get_db), _:
 
 
 @router.post("/mostrador/ingreso", response_model=schemas.Ticket)
-def ingreso(data: IngresoIn, request: Request, db: Session = Depends(database.get_db),
+def ingreso(data: IngresoIn, db: Session = Depends(database.get_db),
             current_user: models.Usuario = Depends(TALLER)):
     """Alta del ticket a nombre del cliente (existente o nuevo, sin clave), con
     checklist y, si el cliente firmó, su firma de conformidad."""
@@ -113,8 +113,7 @@ def ingreso(data: IngresoIn, request: Request, db: Session = Depends(database.ge
         n = data.cliente_nuevo
         cliente = recepcion.crear_cliente(db, n.nombre, n.telefono, n.email, n.tipo_cliente, n.otra_persona)
 
-    ip = request.client.host if request.client else None
-    ticket = process_ticket_creation(db, data.ticket, current_user, ip_address=ip, cliente=cliente,
+    ticket = process_ticket_creation(db, data.ticket, current_user, cliente=cliente,
                                      checklist=data.checklist.model_dump())
     if firma:
         recepcion.guardar_firma(db, ticket, "ingreso", *firma, data.firma.aclaracion, current_user)

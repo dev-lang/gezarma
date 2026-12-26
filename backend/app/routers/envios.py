@@ -19,7 +19,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from .. import auth, database, models
-from ..services import envios as E
+from ..services import auditoria, envios as E
 from ..timeutils import to_utc_naive, utcnow
 from ._tickets_comun import ticket_o_404
 
@@ -162,6 +162,7 @@ def exportar(estado: str = Query("todos", pattern="^(enviado|recibido|todos)$"),
                       f(e.fecha_estimada), "Afuera" + (" (atrasado)" if s["atrasado"] else "") if e.estado == "enviado" else "Volvió",
                       s["dias"], f(e.fecha_recepcion), s["resultado_texto"] or "", e.serie_nueva or "", e.comprobante or "",
                       s["enviado_por"] or "", s["recibido_por"] or ""])
+    auditoria.exporto(db, u, "envios", formato, len(filas), {"estado": None if estado == "todos" else estado, "destino": destino})
     nombre = f"envios_fabricante_{a_local(ahora).strftime('%Y-%m-%d')}"
     if formato == "csv":
         return Response(planillas.a_csv(cab, filas).encode("utf-8-sig"), media_type="text/csv; charset=utf-8",

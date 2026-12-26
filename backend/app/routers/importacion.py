@@ -12,7 +12,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from .. import auth, database, models
-from ..services import importacion
+from ..services import auditoria, importacion
 
 router = APIRouter(prefix="/importar", tags=["importar"])
 ADMIN = auth.check_role([models.UserRole.ADMINISTRADOR])
@@ -26,8 +26,10 @@ def _analizar(db, tipo, archivo: UploadFile, actualizar: bool, corregir_stock: b
 
 @router.get("/{tipo}/plantilla")
 def plantilla(tipo: str, formato: str = Query("xlsx", pattern="^(xlsx|csv)$"), con_datos: bool = False,
-              db: Session = Depends(database.get_db), _: models.Usuario = Depends(ADMIN)):
-    contenido, mime = importacion.plantilla(db, tipo, formato, con_datos)
+              db: Session = Depends(database.get_db), u: models.Usuario = Depends(ADMIN)):
+    contenido, mime, filas = importacion.plantilla(db, tipo, formato, con_datos)
+    if con_datos:
+        auditoria.exporto(db, u, tipo, formato, filas)
     nombre = f"{tipo}{'' if con_datos else '-plantilla'}.{formato}"
     return Response(contenido, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
 

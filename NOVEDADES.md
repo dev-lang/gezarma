@@ -8,6 +8,7 @@ Qué cambió en cada versión. La versión es la fecha: se ve en *Administració
 - **Textos que se leen:** los grises claros y los textos chicos de color son más oscuros, para leerlos con luz de banco. No cambian los colores de los estados ni de las prioridades.
 - **«Ayuda» para el taller**, en el menú de usuario y también en el celular: cómo recibir, encontrar, cambiar de estado y entregar un equipo, con un botón que lleva a cada pantalla, y qué quieren decir RMA, SLA y otras cuatro palabras.
 - **Ya no se puede borrar a un cliente con reparaciones.** Con uno cargado en el mostrador GEZARMA lo dejaba: el ticket quedaba sin dueño y la lista de tickets no abría más. Si te pasó, vuelve a abrir, y ese ticket figura sin cliente.
+- **Registro:** *Administración → Registro* dice quién cambió usuarios o ajustes, y quién exportó datos o bajó una copia de seguridad. Empieza a anotar con esta versión. No guarda claves ni datos de clientes, y se borra a los dos años.
 
 ## 2026.12.26.2
 

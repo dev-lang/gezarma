@@ -11,7 +11,7 @@ import sys
 
 from . import ajustes, auth, database, models
 from .database import SessionLocal
-from .services import backups, candado
+from .services import auditoria, backups, candado
 
 
 class NoSePuede(Exception):
@@ -37,8 +37,7 @@ def recuperar(db, username: str) -> str:
     if username == "admin":
         ajustes.set(db, "admin_clave_generada", False)      # si no, al abrir se generaría otra
     db.query(models.LoginAttempt).filter_by(username=username, exitoso=False).delete()
-    db.add(models.Auditoria(accion="RECUPERAR_ACCESO", ip_address="",
-                            detalle=f"Clave temporal para «{username}» generada desde la PC del servidor"))
+    auditoria.cuenta(db, None, "clave_recuperada", u)
     db.commit()
     return clave
 

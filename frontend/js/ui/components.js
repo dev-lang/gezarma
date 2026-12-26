@@ -73,7 +73,8 @@ const components = (() => {
         tecnico:       ['Técnico',       'bg-purple-100 text-purple-700'],
         cliente:       ['Cliente',       'bg-gray-100 text-gray-600'],
     };
-    const rolBadge = rol => badge((ROLES[rol] || [rol])[0], (ROLES[rol] || [, 'bg-gray-100 text-gray-600'])[1]);
+    const nombreRol = rol => (ROLES[rol] || [rol])[0];
+    const rolBadge = rol => badge(nombreRol(rol), (ROLES[rol] || [, 'bg-gray-100 text-gray-600'])[1]);
     const activoBadge = (activo, si = 'Activo', no = 'Inactivo') =>
         badge(activo ? si : no, activo ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500', { punto: true });
     const garantiaBadge = enGarantia => enGarantia
@@ -681,7 +682,7 @@ const components = (() => {
         statusClass, slaBadge, setSlaAvisoHoras, priorityBadge,
         badge, statusBadge, pintarEstado, rolBadge, activoBadge, garantiaBadge,
         ticketHead, COLS_TALLER, COLS_CLIENTE, diasEnTaller,
-        ticketRow, ticketEmptyState, vacio, vacioFila, noCargo, siCargo,
+        nombreRol, ticketRow, ticketEmptyState, vacio, vacioFila, noCargo, siCargo,
         statCard,
         comment, commentEmptyState, stockMovRow, tagCard, creatorBadge, historyEntry,
         attachmentItem,

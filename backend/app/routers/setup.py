@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .. import ajustes, auth, database, models
-from ..services import rubros, setup as S
+from ..services import auditoria, rubros, setup as S
 
 router = APIRouter(prefix="/setup", tags=["setup"])
 ADMIN = auth.check_role([models.UserRole.ADMINISTRADOR])
@@ -53,7 +53,9 @@ def listar_rubros(u: models.Usuario = Depends(ADMIN)):
 
 @router.post("/rubros")
 def aplicar(data: Rubros, db: Session = Depends(database.get_db), u: models.Usuario = Depends(ADMIN)):
+    antes = auditoria.foto_de_ajustes(db)
     res = S.aplicar_rubros(db, data.rubros, data.quitar_ejemplos)
+    auditoria.cambios_de_ajustes(db, u, antes, auditoria.foto_de_ajustes(db))
     S.marcar(db, paso="rubro")
     db.commit()
     ajustes.invalidar_cache()

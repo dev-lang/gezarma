@@ -9,9 +9,9 @@ import mimetypes
 import os
 from .version import VERSION
 from .database import SessionLocal, engine, run_migrations
-from .routers import auth as auth_router, tickets, comments, users, products, parts, stock, export as export_router, tags as tags_router, config as config_router, budget as budget_router, notifications as notif_router, favorites as fav_router, public as public_router, documentos as documentos_router, recepcion as recepcion_router, encuestas as encuestas_router, portal as portal_router, tiempos as tiempos_router, pedidos as pedidos_router, proveedores as proveedores_router, cotizaciones as cotizaciones_router, bi as bi_router, ticket_tags, ticket_repuestos, ticket_adjuntos, importacion as importacion_router, ubicaciones as ubicaciones_router, envios as envios_router, setup as setup_router, vistas as vistas_router, backups as backups_router
+from .routers import auth as auth_router, tickets, comments, users, products, parts, stock, export as export_router, tags as tags_router, config as config_router, budget as budget_router, notifications as notif_router, favorites as fav_router, public as public_router, documentos as documentos_router, recepcion as recepcion_router, encuestas as encuestas_router, portal as portal_router, tiempos as tiempos_router, pedidos as pedidos_router, proveedores as proveedores_router, cotizaciones as cotizaciones_router, bi as bi_router, ticket_tags, ticket_repuestos, ticket_adjuntos, auditoria as auditoria_router, importacion as importacion_router, ubicaciones as ubicaciones_router, envios as envios_router, setup as setup_router, vistas as vistas_router, backups as backups_router
 from . import ajustes as ajustes_mod, config, idiomas
-from .services import backups as backups_service, candado, errores, novedades, registro, semilla, sla as sla_service
+from .services import auditoria, backups as backups_service, candado, errores, novedades, registro, semilla, sla as sla_service
 from .services import costos as _costos, proveedores as _proveedores  # noqa: F401 — registran sus eventos (costos, enlace de proveedores)
 
 UPLOAD_DIR  = config.UPLOAD_DIR
@@ -77,6 +77,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 async def _recordar_base_url(request, call_next):
     # Para armar links (mails, QR) cuando no hay URL pública configurada
     ajustes_mod.request_base_url.set(str(request.base_url))
+    auditoria.ip_del_pedido.set(request.client.host if request.client else "")
     respuesta = await call_next(request)
     # El frontend (páginas, scripts y pantallas) se revalida en cada carga: sin
     # esto, después de actualizar el navegador podía seguir usando un script
@@ -125,6 +126,7 @@ app.include_router(envios_router.router)
 app.include_router(setup_router.router)
 app.include_router(vistas_router.router)
 app.include_router(backups_router.router)
+app.include_router(auditoria_router.router)
 
 # ── Idiomas ──────────────────────────────────────────────────────────────────
 @app.exception_handler(StarletteHTTPException)

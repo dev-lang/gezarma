@@ -32,6 +32,8 @@ def test_traduccion_exacta_patrones_y_partes():
     assert idiomas.tr("Placa de video", "en") == "Placa de video"
     # Un patrón con poco texto propio no se usa ("{0} de {1}" agarraría cualquier cosa)
     assert not idiomas._patron_valido("{0} de {1}") and idiomas._patron_valido("Rol: {0}")
+    # …pero pedido por su clave sí se traduce: es lo que hace I18N.t('{0} de {1}', 3, 9)
+    assert idiomas.tr("{0} de {1}", "en") == "{0} of {1}" and idiomas.tr("3 de 9", "en") == "3 de 9"
     assert idiomas.normalizar("en-US") == "en" and idiomas.normalizar("pt") == "pt-BR"
     assert idiomas.normalizar("es-MX") == "es-AR" and idiomas.normalizar("fr") is None
     assert idiomas.desde_header("fr-FR,pt;q=0.8") == "pt-BR"

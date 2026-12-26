@@ -5,11 +5,12 @@ entidad: tickets | productos | repuestos | usuarios
          (English aliases accepted: users | products | parts — used by the admin panel)
 """
 import io
+from dataclasses import asdict
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from .. import database, models, auth
-from ..services import filtros, planillas
+from ..services import auditoria, filtros, planillas
 from ..timeutils import now_local, utc_to_local
 
 
@@ -105,18 +106,10 @@ def export_data(
         content     = planillas.a_xlsx(headers, rows, entidad.capitalize())
         media_type  = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         disposition = f"attachment; filename={filename}.xlsx"
-        return StreamingResponse(
-            io.BytesIO(content),
-            media_type=media_type,
-            headers={"Content-Disposition": disposition}
-        )
     else:
         # utf-8-sig adds a BOM so Excel opens accents (ñ, á…) correctly
         content     = planillas.a_csv(headers, rows).encode("utf-8-sig")
         media_type  = "text/csv; charset=utf-8"
         disposition = f"attachment; filename={filename}.csv"
-        return StreamingResponse(
-            io.BytesIO(content),
-            media_type=media_type,
-            headers={"Content-Disposition": disposition}
-        )
+    auditoria.exporto(db, current_user, entidad, formato, len(rows), asdict(f) if entidad == "tickets" else None)
+    return StreamingResponse(io.BytesIO(content), media_type=media_type, headers={"Content-Disposition": disposition})
