@@ -4,6 +4,8 @@ Sistema de gestión de **RMA** (devoluciones, garantías y reparaciones) para un
 
 Backend en **FastAPI** + SQLAlchemy (SQLite) y frontend en HTML/JS sin build, servido por la misma app: funciona sin internet.
 
+**¿Ya está andando en tu taller?** En la [guía del taller](docs/guia-del-taller.md) está cómo prenderlo, entrar desde el celular, cuidar las copias, actualizarlo y qué hacer con lo que dice la ventana.
+
 ![Panel de control](docs/capturas/01-panel.png)
 
 ## Funcionalidades
@@ -172,19 +174,7 @@ El navegador no necesita internet: los estilos, la letra y los gráficos los sir
 2. Bajá GEZARMA con el botón *Code → Download ZIP* de esta página y descomprimilo en una carpeta fija, por ejemplo `C:\gezarma`. Ahí van a quedar tus datos.
 3. Doble clic en **`GEZARMA.bat`**. La primera vez arma el entorno solo (hace falta internet), y cuando el servidor está listo abre el navegador.
 
-La ventana del servidor tiene que quedar abierta mientras se usa. Ahí se lee:
-
-- la dirección para entrar desde el celular u otra PC de la misma red;
-- la primera vez, el usuario y la contraseña (ver [Primer ingreso](#primer-ingreso)). Si aparece «Se creó una base nueva» y ya usabas GEZARMA, esa no es la carpeta donde están tus datos: no cargues nada ahí;
-- si no arranca, qué hacer.
-
-Si el servidor ya estaba andando, el doble clic solo abre el navegador. Para frenarlo, `Ctrl + C` o cerrar la ventana. Para tenerlo a mano: clic derecho sobre `GEZARMA.bat` → *Enviar a* → *Escritorio (crear acceso directo)*.
-
-Problemas comunes:
-
-- **«No se encontró Python»**: falta instalarlo, o no se marcó *Add python.exe to PATH*. Volvé a correr el instalador.
-- **«El puerto 8000 lo está usando otro programa»**: en las propiedades del acceso directo, agregá otro al final de *Destino*: `…\GEZARMA.bat 8080`.
-- **Desde el celular no abre**: puede ser el firewall. La primera vez, Windows pregunta si se permite el acceso: hay que aceptar en redes privadas.
+En esa ventana están la contraseña de la primera vez (ver [Primer ingreso](#primer-ingreso)) y la dirección para entrar desde el celular. No la cierres: lo demás está en la [guía del taller](docs/guia-del-taller.md).
 
 *Probado el 22/12/2026 en una PC con Windows. Lo que cambió después en `GEZARMA.bat` (la dirección para el celular y qué hacer si no arranca), sin probar todavía en Windows.*
 
@@ -213,7 +203,7 @@ docker compose logs gezarma
 
 En el mismo recuadro dice dónde se creó la base. La contraseña es temporal: al entrar se pide cambiarla. Si reiniciás GEZARMA antes de entrar, aparece otra y vale la última.
 
-Si preferís elegirla, definí `ADMIN_PASSWORD` en el `.env` antes de abrir por primera vez. Después del primer ingreso, cambiar `ADMIN_PASSWORD` no modifica la clave de `admin`: si se perdió, seguí *No puedo entrar*.
+Si preferís elegirla, definí `ADMIN_PASSWORD` en el `.env` antes de abrir por primera vez. Después del primer ingreso, cambiar `ADMIN_PASSWORD` no modifica la clave de `admin`: si se perdió, seguí [No puedo entrar](#no-puedo-entrar).
 
 El registro de clientes nace cerrado: las cuentas las crea el taller. Se abre en la configuración inicial o en *Ajustes → General*.
 
@@ -420,20 +410,11 @@ Checklist:
 
 ### Backups
 
-Con SQLite, la app hace sola una copia por día (base y adjuntos) en `backups/`, junto a la base (en Docker, `/data/backups`), y conserva 7 diarias y 4 semanales. Sale cerca de un minuto después de abrir GEZARMA, o pasada la medianoche si queda prendido: lo que se carga después entra en la siguiente. En *Administración → Copias de seguridad* se ve de cuándo es la última y cuánto ocupan, y se pueden crear, descargar y borrar. No incluye la `secret_key`, el `.env` ni la contraseña SMTP del panel: guardalos aparte.
+Con SQLite, la app hace sola una copia por día (base y adjuntos) en `backups/`, junto a la base (en Docker, `/data/backups`). Cuántas quedan, cómo tener otra en un segundo disco, qué avisa si falla y qué no incluye está en la [guía del taller](docs/guia-del-taller.md#copias-de-seguridad).
 
-Si falla y hace tres días que no sale ninguna, los administradores reciben un aviso en la campana, uno por problema. Cada copia revisa la base: si está dañada, avisa en el momento y no la guarda, para que la rotación no borre las buenas. Si faltan archivos adjuntos que la base nombra, la copia se hace igual y dice cuántos (en su `LEEME.txt`, de qué tickets).
+Con Docker, la carpeta del segundo disco hay que montarla: el renglón está listo, comentado, en `docker-compose.yml`, y en la pantalla se elige `/copias`.
 
-**Las copias quedan en el mismo disco que los datos.** Para que cada una vaya también a otro, elegí la carpeta en *Copias de seguridad → Guardar también en esta carpeta*: un pendrive, un disco externo o una carpeta de red. Con Docker hay que montarla: el renglón está listo, comentado, en `docker-compose.yml`, y en la pantalla se elige `/copias`.
-
-- La carpeta tiene que existir. GEZARMA deja ahí el archivo `gezarma-segunda-copia.txt`, y si no está no escribe: así no llena el mismo disco cuando el NAS no está montado.
-- Quedan las 3 últimas automáticas; las hechas a mano no se borran solas. Si el disco no estaba, al volver llega la última.
-- Si hace tres días que no llega ninguna, avisa en la campana.
-- Llevan datos de tus clientes, sin cifrar: que la carpeta no la vea cualquiera y que el pendrive quede guardado.
-
-Sin una segunda carpeta, bajá una copia cada tanto y guardala fuera de la PC del taller.
-
-Además, cuando una versión nueva cambia la base, antes de tocarla queda una copia en `antes-de-actualizar/`, al lado de la base (las tres últimas). Si no hay lugar para copiarla, no se actualiza y lo dice. Esa copia no trae los adjuntos, porque la actualización no los toca.
+Cuando una versión nueva cambia la base, antes de tocarla queda una copia en `antes-de-actualizar/`, al lado de la base (las tres últimas). Si no hay lugar para copiarla, no se actualiza y lo dice. Esa copia no trae los adjuntos, porque la actualización no los toca.
 
 **Para restaurar una copia**, con GEZARMA cerrado:
 
@@ -477,15 +458,7 @@ docker tag gezarma:latest gezarma:anterior
 git pull && docker compose up -d --build
 ```
 
-**Sin Docker, siempre con GEZARMA cerrado** (con el servidor andando, el doble clic solo abre el navegador y quedan pantallas nuevas con el programa viejo):
-
-- Con git: `git pull`, y abrir de nuevo con `GEZARMA.bat`, que instala lo que haga falta. Si lo arrancás a mano, antes corré `pip install -r backend/requirements.txt`.
-- Con el ZIP de GitHub, **en la misma carpeta de siempre** (en otra arrancaría vacío):
-  1. Si alguna ruta del `.env` apunta adentro de `backend` o `frontend`, mové esos datos a otro lado.
-  2. Si quedaron `backend-anterior` y `frontend-anterior` de la vez pasada, borralas.
-  3. Renombrá `backend` a `backend-anterior` y `frontend` a `frontend-anterior`. Descomprimir encima no alcanza: quedarían archivos viejos mezclados.
-  4. Copiá el **contenido** del ZIP (no la carpeta que trae adentro).
-  5. No toques `rma_system.db`, `uploads`, `backups`, `secret_key` ni `.env`.
+**Sin Docker**, los pasos con git y con el ZIP están en la [guía del taller](docs/guia-del-taller.md#actualizar). Si lo arrancás a mano y no con `GEZARMA.bat`, antes de abrirlo corré `pip install -r backend/requirements.txt`.
 
 ### Volver atrás
 
@@ -493,13 +466,7 @@ Si la versión nueva no anda, se vuelve a la anterior con los datos del momento 
 
 Si la carpeta `antes-de-actualizar/` no existe, o la última copia es de otra actualización, esta versión no cambió la base: salteá restaurarla.
 
-**Sin Docker:**
-
-1. Conseguí la versión anterior **antes de borrar nada**: con el ZIP, son `backend-anterior` y `frontend-anterior`.
-2. Cerrá GEZARMA.
-3. Sin abrirlo, restaurá la última copia de `antes-de-actualizar/`: arrastrala sobre `GEZARMA.bat`, o `python -m backend.app.restaurar antes-de-actualizar/base-….db`.
-4. Poné el programa anterior: con git, `git checkout` a esa versión; con el ZIP, sacá `backend` y `frontend` y devolvé el nombre a las anteriores.
-5. Abrí GEZARMA.
+**Sin Docker**, los pasos están en la [guía del taller](docs/guia-del-taller.md#si-la-nueva-no-anda).
 
 **Con Docker**, con la imagen que guardaste al actualizar:
 

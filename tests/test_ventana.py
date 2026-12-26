@@ -103,6 +103,13 @@ def test_el_bat_se_puede_correr():
     assert saltos and saltos <= etiquetas and etiquetas - saltos <= {"dependencias", "arrancar", "entorno"}
 
 
+def test_la_guia_dice_que_hacer_con_lo_que_de_verdad_sale():
+    """La tabla de docs/guia-del-taller.md cita la ventana: lo citado tiene que estar en el .bat o en el programa."""
+    citas = re.findall(r"^\| «(.+?)» \|", (config.ROOT_DIR / "docs" / "guia-del-taller.md").read_text(encoding="utf-8"), re.M)
+    sale = BAT.read_text(encoding="ascii") + "".join(a.read_text(encoding="utf-8") for a in (config.ROOT_DIR / "backend").rglob("*.py"))
+    assert len(citas) > 10 and not [c for c in citas if c.replace("8000", "%PUERTO%") not in sale]
+
+
 def test_el_bat_dice_que_hacer_si_no_arranca():
     texto = BAT.read_text(encoding="ascii")
     arranque = texto[texto.index(" -m uvicorn "):]

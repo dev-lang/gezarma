@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 
-FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
+RAIZ = Path(__file__).resolve().parents[1]
+FRONTEND = RAIZ / "frontend"
 GLOBALES = ("api", "app", "auth", "toast", "ui")
 _TOKEN = re.compile(r"""//[^\n]*|/\*.*?\*/|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`|/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[a-z]*""", re.S)
 _ANTES_DE_REGEX = re.compile(r"(?:^|[=(,:;!&|?{}\[+>]|\breturn|\btypeof)\s*$")
@@ -169,26 +170,44 @@ def test_la_direccion_la_maneja_un_solo_archivo():
     assert con == {"navegacion.js"}
 
 
+def _variables_que_lee():
+    fuente = "".join(a.read_text(encoding="utf-8") for a in (RAIZ / "backend").rglob("*.py"))
+    return set(re.findall(r"""(?:getenv|environ\.get|environ)[(\[]["']([A-Z_]+)["']""", fuente))
+
+
 def test_el_env_de_la_pc_no_se_mete_en_los_tests():
     from conftest import ENTORNO
-    fuente = "".join(a.read_text(encoding="utf-8") for a in (FRONTEND.parent / "backend").rglob("*.py"))
-    leidas = set(re.findall(r"""(?:getenv|environ\.get|environ)[(\[]["']([A-Z_]+)["']""", fuente))
+    leidas = _variables_que_lee()
     assert len(leidas) > 15 and leidas <= set(ENTORNO), leidas - set(ENTORNO)
 
 
 # ── Los textos del repo ──────────────────────────────────────────────────────
-@pytest.mark.parametrize("archivo", ["README.md", "CONTRIBUTING.md"])
+def _anclas(texto):
+    return {re.sub(r"[^\w\- ]", "", t.lower()).strip().replace(" ", "-") for t in re.findall(r"^#+ (.+)$", texto, re.M)}
+
+
+@pytest.mark.parametrize("archivo", ["README.md", "CONTRIBUTING.md", "docs/guia-del-taller.md"])
 def test_no_nombran_algo_que_ya_no_esta(archivo):
-    raiz = FRONTEND.parent
-    texto = (raiz / archivo).read_text(encoding="utf-8")
+    texto = (RAIZ / archivo).read_text(encoding="utf-8")
     rutas = set(re.findall(r"\b(?:backend|frontend|tests|herramientas|docs)/[\w./-]*\w", texto))
-    assert rutas and not [r for r in rutas if not (raiz / r).exists()]
-    titulos = {re.sub(r"[^\w\- ]", "", t.lower()).strip().replace(" ", "-") for t in re.findall(r"^#+ (.+)$", texto, re.M)}
-    assert set(re.findall(r"\]\(#([^)]+)\)", texto)) <= titulos
-    assert all((raiz / r).exists() for r in re.findall(r"\]\((?!https?:|#)([^)#]+)\)", texto))
+    assert not [r for r in rutas if not (RAIZ / r).exists()]
+    enlaces = re.findall(r"\]\((?!https?:)([^)#]*)(?:#([^)]+))?\)", texto)
+    assert enlaces
+    for ruta, ancla in enlaces:
+        destino = (RAIZ / archivo).parent / ruta if ruta else RAIZ / archivo
+        assert destino.exists(), ruta
+        assert not ancla or ancla in _anclas(destino.read_text(encoding="utf-8")), f"{ruta}#{ancla}"
+
+
+def test_las_variables_de_los_textos_son_las_que_se_leen():
+    """La tabla del README y el .env.example, contra el código y docker-compose.yml."""
+    ejemplo, tabla, docker = [(RAIZ / f).read_text(encoding="utf-8") for f in (".env.example", "README.md", "docker-compose.yml")]
+    ejemplo = set(re.findall(r"^(?:# )?([A-Z_]{2,})=", ejemplo, re.M))
+    tabla = set(re.findall(r"`([A-Z_]{2,})`", "".join(re.findall(r"^\| (`.+?) \|", tabla, re.M))))
+    assert ejemplo == tabla == _variables_que_lee() | set(re.findall(r"\$\{([A-Z_]+)", docker))
 
 
 def test_cada_forma_de_instalar_dice_si_se_probo():
-    texto = (FRONTEND.parent / "README.md").read_text(encoding="utf-8")
+    texto = (RAIZ / "README.md").read_text(encoding="utf-8")
     formas = re.split(r"^### ", texto[texto.index("\n## Instalación\n"):texto.index("\n### Primer ingreso\n")], flags=re.M)[1:]
     assert len(formas) == 2 and all(re.search(r"^\*(Probado el \d\d/\d\d/\d{4}|Sin probar todavía)", f, re.M) for f in formas)

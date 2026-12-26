@@ -105,5 +105,5 @@ frontend/
                        y role="dialog" para todos los modales), components.js, toast.js
 tests/                 tests de pytest
 herramientas/          estilos.py (genera css/tailwind.css), modo_oscuro.py (genera css/oscuro.css)
-docs/                  la guía de Power BI y las capturas del README
+docs/                  la guía del taller, la de Power BI y las capturas del README
 ```
