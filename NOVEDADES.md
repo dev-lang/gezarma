@@ -6,6 +6,7 @@ Qué cambió en cada versión. La versión es la fecha: se ve en *Administració
 
 - **Un color por tipo de botón:** azul es la acción principal en todas las pantallas; verde confirma un paso (aprobar, recibir, iniciar); rojo borra o anula, y los de borde gris son secundarios. «+ Reponer Stock» ya no es rojo ni los «Excel», verdes.
 - **Textos que se leen:** los grises claros y los textos chicos de color son más oscuros, para leerlos con luz de banco. No cambian los colores de los estados ni de las prioridades.
+- **«Ayuda» para el taller**, en el menú de usuario y también en el celular: cómo recibir, encontrar, cambiar de estado y entregar un equipo, con un botón que lleva a cada pantalla, y qué quieren decir RMA, SLA y otras cuatro palabras.
 
 ## 2026.12.26.2
 

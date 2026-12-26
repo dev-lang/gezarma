@@ -1,6 +1,6 @@
 /**
  * barra.js — Barra superior en el celular: menú de usuario (idioma, modo
- * oscuro, atajos, salir) y búsqueda que se abre con la lupa.
+ * oscuro, ayuda, atajos, salir) y búsqueda que se abre con la lupa.
  * La barra no se recrea al navegar: se conecta una sola vez.
  */
 const Barra = (() => {
@@ -67,6 +67,7 @@ const Barra = (() => {
         $('menu-admin')?.addEventListener('click', () => { menu(false); ui.loadAdminPanel(); });
         $('menu-ir')?.addEventListener('click', () => { menu(false); window.Nav?.paleta(); });
         $('ir-btn')?.addEventListener('click', () => window.Nav?.paleta());
+        $('menu-ayuda')?.addEventListener('click', () => { menu(false); $('user-menu-btn').focus(); Ayuda.abrir(); });
         $('menu-atajos')?.addEventListener('click', () => { menu(false); window.Atajos?.ayuda(); });
         $('search-toggle')?.addEventListener('click', () => busqueda());
         $('crear-btn')?.addEventListener('click', e => {

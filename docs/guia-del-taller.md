@@ -1,6 +1,6 @@
 # Guía del taller
 
-Para quien se ocupa de que GEZARMA ande en la PC del taller, con Windows. Lo de todos los días (tickets, mostrador, presupuestos) está en el [README](../README.md); si lo tenés en un servidor o un NAS, lo que cambia está en [Con Docker](../README.md#en-un-servidor-o-un-nas-docker).
+Para quien se ocupa de que GEZARMA ande en la PC del taller, con Windows. Lo de todos los días (tickets, mostrador, presupuestos) está en el [README](../README.md), y lo básico, en *Ayuda*, dentro del menú de usuario; si lo tenés en un servidor o un NAS, lo que cambia está en [Con Docker](../README.md#en-un-servidor-o-un-nas-docker).
 
 ## Prender
 

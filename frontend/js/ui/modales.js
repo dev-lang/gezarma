@@ -51,7 +51,10 @@
     }
 
     function cerrado(i) {
-        const { volver } = pila.splice(i, 1)[0];
+        const { el, volver } = pila.splice(i, 1)[0];
+        const foco = document.activeElement;
+        // Lo que siguió ya se lo llevó. Si es otra ventana, al cerrarla se vuelve acá
+        if (foco && foco !== document.body && !el.contains(foco)) { _antes = volver; return; }
         if (volver?.isConnected && typeof volver.focus === 'function' && !pila.length) volver.focus({ preventScroll: true });
     }
 
@@ -104,3 +107,23 @@
         queueMicrotask(() => { _pendiente = false; revisar(); });
     }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
 })();
+
+/** Una ventana nueva, con título y botón de cerrar. `cuerpo` va escapado por quien la pide. */
+function modal(titulo, subtitulo, cuerpo, ancho = 'max-w-4xl') {
+    const div = document.createElement('div');
+    div.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-start sm:items-center justify-center z-[70] p-4 overflow-y-auto';
+    div.setAttribute('data-modal', '');
+    div.innerHTML = `
+    <div class="bg-white rounded-2xl shadow-2xl w-full ${ancho} my-auto" role="dialog" aria-modal="true">
+        <div class="flex ${subtitulo ? 'items-start' : 'items-center'} justify-between gap-3 px-6 py-4 border-b">
+            <div><h3 class="text-lg font-extrabold text-gray-900" translate="no">${esc(titulo)}</h3>
+                ${subtitulo ? `<p class="text-sm text-gray-500">${esc(subtitulo)}</p>` : ''}</div>
+            <button type="button" data-cerrar class="w-10 h-10 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 flex items-center justify-center" aria-label="${esc(I18N.t('Cerrar'))}">${icono('x', 'w-5 h-5')}</button>
+        </div>
+        ${cuerpo}
+    </div>`;
+    div.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', () => div.remove()));
+    document.body.appendChild(div);
+    return div;
+}
+window.modal = modal;

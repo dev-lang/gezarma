@@ -127,7 +127,7 @@ const ui = {
         // Administración está en el menú de usuario (barra.js)
         document.getElementById('menu-admin-wrap')?.classList.toggle('hidden', !isAdmin);
         document.getElementById('crear-wrap')?.classList.add('listo');   // "+" del celular (barra.js; solo < 640 px)
-        for (const id of ['menu-horas', 'menu-cerrar-todas']) {
+        for (const id of ['menu-horas', 'menu-ayuda', 'menu-cerrar-todas']) {
             document.getElementById(id)?.classList.toggle('hidden', !isTechOrAdmin);
             document.getElementById(id)?.classList.toggle('flex', isTechOrAdmin);
         }

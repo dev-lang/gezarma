@@ -122,6 +122,6 @@ const Atajos = (() => {
         });
     }
 
-    return { iniciar, ayuda };
+    return { iniciar, ayuda, ejecutar };
 })();
 window.Atajos = Atajos;
