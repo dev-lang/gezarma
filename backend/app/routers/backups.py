@@ -5,8 +5,9 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
 
-from .. import auth, config, models
+from .. import auth, config, database, models
 from ..services import backups as svc
 
 log = logging.getLogger("uvicorn.error")
@@ -19,18 +20,21 @@ def _error(e: svc.ErrorBackup) -> HTTPException:
 
 
 @router.get("")
-def listar(_: models.Usuario = Depends(ADMIN)):
-    """Las copias, de la más nueva a la más vieja. `motivo`: "manual" o "automatico"."""
-    return {"backups": svc.listar(), "carpeta": str(config.BACKUP_DIR), "automatico": svc.automatico()}
+def listar(db: Session = Depends(database.get_db), _: models.Usuario = Depends(ADMIN)):
+    """Las copias, de la más nueva a la más vieja (`motivo`: "manual" o "automatico"), `fallo`: por
+    qué no salió la última automática, y `faltan`: los adjuntos que no entraron en la última copia."""
+    return {"backups": svc.listar(), "carpeta": str(config.BACKUP_DIR), "automatico": svc.automatico(),
+            **svc.como_salio(db)}
 
 
 @router.post("")
-def crear(usuario: models.Usuario = Depends(ADMIN)):
+def crear(db: Session = Depends(database.get_db), usuario: models.Usuario = Depends(ADMIN)):
     """Hace una copia ahora. Responde cuando terminó, con los datos de la copia."""
     try:
         copia = svc.crear(svc.MANUAL)
     except svc.ErrorBackup as e:
         raise _error(e)
+    svc.anotar(db, copia)
     log.info("Copia de seguridad %s creada por %s", copia["nombre"], usuario.username)
     return copia
 

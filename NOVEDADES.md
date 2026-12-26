@@ -2,6 +2,10 @@
 
 Qué cambió en cada versión. La versión es la fecha: se ve en *Administración → Ajustes → General*.
 
+## 2026.12.26
+
+- **Saber que no hay copia:** si la copia automática falla y hace tres días que no sale ninguna, llega un aviso a la campana. Cada copia revisa la base: si está dañada avisa en el momento y no borra las copias anteriores. *Copias de seguridad* dice de cuándo es la última, por qué falló y cuántos adjuntos le faltan.
+
 ## 2026.12.25.2
 
 - **Encontrar el equipo:** la búsqueda de arriba también encuentra por nombre y teléfono del cliente, escrito de cualquier forma, y el RMA o la serie exactos salen primero. El lector abre el ticket al leer la serie de fábrica; con una ventana abierta avisa en vez de cambiar la pantalla.

@@ -414,7 +414,9 @@ Checklist:
 
 ### Backups
 
-Con SQLite, la app hace sola una copia por día (base y adjuntos) en `backups/`, junto a la base (en Docker, `/data/backups`), y conserva 7 diarias y 4 semanales. En *Administración → Copias de seguridad* se ve cuánto ocupan y se pueden crear, descargar y borrar. No incluye la `secret_key`, el `.env` ni la contraseña SMTP del panel: guardalos aparte.
+Con SQLite, la app hace sola una copia por día (base y adjuntos) en `backups/`, junto a la base (en Docker, `/data/backups`), y conserva 7 diarias y 4 semanales. Sale cerca de un minuto después de abrir GEZARMA, o pasada la medianoche si queda prendido: lo que se carga después entra en la siguiente. En *Administración → Copias de seguridad* se ve de cuándo es la última y cuánto ocupan, y se pueden crear, descargar y borrar. No incluye la `secret_key`, el `.env` ni la contraseña SMTP del panel: guardalos aparte.
+
+Si falla y hace tres días que no sale ninguna, los administradores reciben un aviso en la campana, uno por problema. Cada copia revisa la base: si está dañada, avisa en el momento y no la guarda, para que la rotación no borre las buenas. Si faltan archivos adjuntos que la base nombra, la copia se hace igual y dice cuántos (en su `LEEME.txt`, de qué tickets).
 
 **Las copias quedan en el mismo disco que los datos**: bajá una cada tanto y guardala fuera de la PC del taller, o apuntá `BACKUP_DIR` a otro disco.
 

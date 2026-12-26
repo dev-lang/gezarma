@@ -211,6 +211,8 @@ DEFS = {
                                    label="Ya se imprimió una etiqueta o un comprobante"),
     "novedades_avisadas": dict(grupo="interno", tipo="str", default="", oculto=True,
                                label="Última versión de la que se avisó en la campana"),
+    "copias_estado": dict(grupo="interno", tipo="str", default="", oculto=True,
+                          label="Cómo salió la última copia de seguridad (JSON, services/backups.py)"),
     "setup_terminado": dict(grupo="interno", tipo="bool", default=False, oculto=True,
                             label="Se terminó la configuración inicial"),
     "setup_pospuesto": dict(grupo="interno", tipo="bool", default=False, oculto=True,

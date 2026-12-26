@@ -20,7 +20,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 ATRIBUTOS = ("placeholder", "title", "aria-label", "alt")        # los que traduce i18n.js
 # Nombres propios y formatos: van igual en todos los idiomas
 IGUALES = {"GEZARMA", "CSV", "Excel", "SLA", "PDF", "QR", "RMA", "IVA", "RMA-2026-CLAA001"}
-ERRORES = {"HTTPException", "_error", "ErrorBackup", "ErrorCotizacion", "ErrorEmail"}
+ERRORES = {"HTTPException", "_error", "ErrorBackup", "BaseDanada", "ErrorCotizacion", "ErrorEmail"}
 
 
 class _Textos(HTMLParser):

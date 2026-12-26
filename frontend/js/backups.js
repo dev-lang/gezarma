@@ -1,8 +1,8 @@
 /**
  * backups.js — Administración → Copias de seguridad.
  *
- * Lista las copias que hay en el servidor (cuánto ocupan, dónde están y si se hacen
- * solas), y permite crear una, bajarla y borrarla. Restaurar no se hace desde acá: los
+ * Lista las copias que hay en el servidor (cuánto ocupan, dónde están, y si se hacen
+ * solas o por qué no), y permite crear una, bajarla y borrarla. Restaurar no se hace desde acá: los
  * pasos están en el LEEME.txt de cada zip. La copia automática y la carpeta se configuran
  * con variables de entorno (BACKUP_AUTOMATICO y BACKUP_DIR), no desde el panel.
  */
@@ -17,6 +17,8 @@ const Backups = (() => {
     let _turno = 0;          // si se pide dos veces, vale la última respuesta
 
     const cuando = c => new Date(c.fecha).toLocaleString(I18N.locale, { dateStyle: 'medium', timeStyle: 'short' });
+    const dias = c => Math.round((new Date().setHours(0, 0, 0, 0) - new Date(c.fecha).setHours(0, 0, 0, 0)) / 86400000);
+    const hace = n => n <= 0 ? I18N.t('hoy') : n === 1 ? I18N.t('ayer') : I18N.t('hace {0} días', n);
 
     /** 15214 → "15 KB" · 3400000 → "3,2 MB" */
     function tamano(bytes) {
@@ -46,6 +48,22 @@ const Backups = (() => {
         <dt class="text-xs font-semibold text-gray-500">${T(rotulo)}</dt>
         <dd class="mt-1 text-gray-900">${valor}${detalle ? `<div class="text-xs text-gray-500 mt-0.5">${detalle}</div>` : ''}</dd></div>`;
 
+    /** Desde los tres días sin copia va en rojo: es cuando avisa la campana. */
+    function ultimaHtml(backups) {
+        const c = backups.find(x => x.motivo === 'automatico');
+        if (!c) return T('Todavía no se hizo ninguna.');
+        return `<span class="${dias(c) >= 3 ? 'font-semibold text-red-700' : 'font-semibold text-gray-700'}">${T('Última copia automática: {0}', hace(dias(c)))}</span>`;
+    }
+
+    function problemasHtml({ automatico, fallo, faltan }) {
+        const caja = (color, html) => `<p role="alert" class="mx-5 mb-4 rounded-lg border px-4 py-3 text-sm ${color}">${html}</p>`;
+        return (automatico && fallo ? caja('bg-red-50 border-red-200 text-red-700',
+                `<b>${T('La copia automática no se pudo hacer ({0}).', cuando(fallo))}</b><br>${T(fallo.motivo)}<br>${T('Se vuelve a intentar sola cada pocos minutos.')}`) : '')
+            + (faltan ? caja('bg-amber-50 border-amber-200 text-amber-900', faltan === 1
+                ? T('A la última copia le falta 1 adjunto: un ticket lo nombra, pero no se encontró el archivo. El LEEME.txt de la copia dice de qué tickets son. Si cambiaste de lugar la carpeta de adjuntos, volvé a ponerla.')
+                : T('A la última copia le faltan {0} adjuntos: los tickets los nombran, pero no se encontró el archivo. El LEEME.txt de la copia dice de qué tickets son. Si cambiaste de lugar la carpeta de adjuntos, volvé a ponerla.', numero(faltan))) : '');
+    }
+
     function resumenHtml({ backups, carpeta, automatico }) {
         const total = backups.reduce((s, c) => s + (+c.bytes || 0), 0);
         const cantidad = !backups.length ? T('Ninguna copia guardada')
@@ -53,7 +71,8 @@ const Backups = (() => {
         return `<dl class="grid sm:grid-cols-3 border-t border-gray-100">
             ${dato('Ocupan en total', `<span class="text-xl font-bold tabular-nums">${esc(tamano(total))}</span>`, cantidad)}
             ${dato('Copia automática', components.activoBadge(automatico, I18N.t('Encendida'), I18N.t('Apagada')),
-                automatico ? T('Una por día; las automáticas viejas se borran solas.') : T('Solo se guardan las copias que hagas a mano.'))}
+                automatico ? `${ultimaHtml(backups)}<br>${T('Sale una por día, apenas se abre GEZARMA o pasada la medianoche si queda prendido. Lo que cargues después entra en la siguiente.')}`
+                    : T('Solo se guardan las copias que hagas a mano.'))}
             ${dato('Carpeta en el servidor', `<code class="block text-sm font-mono [overflow-wrap:anywhere]" translate="no">${esc(carpeta)}</code>`)}
         </dl>`;
     }
@@ -77,7 +96,7 @@ const Backups = (() => {
                         : conCodigo('Para encenderla: {0} (solo funciona con SQLite).', 'BACKUP_AUTOMATICO=1'))}
                     ${punto(conCodigo('Para guardarlas en otro disco: {0} y la ruta de la carpeta, por ejemplo {1}. Las copias que ya están no se mueven solas.', 'BACKUP_DIR=', 'BACKUP_DIR=D:/copias-gezarma'))}
                     ${punto(T('Con Docker, esa carpeta tiene que estar montada en el contenedor.'))}
-                    ${automatico ? punto(T('Si borrás la copia automática de hoy, el sistema la vuelve a hacer.')) : ''}
+                    ${automatico ? punto(T('Las automáticas viejas se borran solas. Si borrás la de hoy, el sistema la vuelve a hacer.')) : ''}
                 </ul>
             </section>
         </div>`;
@@ -102,6 +121,7 @@ const Backups = (() => {
             </div>
             <p role="status" class="${_creando ? 'px-5 pb-4 text-sm text-gray-600' : 'sr-only'}">${_creando ? T('Haciendo la copia… Si hay muchos adjuntos puede tardar unos minutos.') : ''}</p>
             ${_error ? `<p role="alert" class="mx-5 mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">${esc(_error)}</p>` : ''}
+            ${problemasHtml(_datos)}
             ${resumenHtml(_datos)}
             ${backups.length ? `<div class="overflow-x-auto"><table class="w-full tabla-tarjetas">
                 <thead class="bg-gray-50"><tr class="text-xs font-semibold text-gray-500 text-left">

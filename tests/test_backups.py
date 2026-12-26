@@ -35,6 +35,11 @@ def _reloj(monkeypatch, fecha):
     monkeypatch.setattr(backups, "now_local", lambda: fecha)
 
 
+def _tarea():
+    with database.SessionLocal() as db:
+        return backups.tarea_diaria(db)
+
+
 def _abrir_base(z, tmp_path):
     nombre = Path(database.engine.url.database).name
     z.extract(nombre, tmp_path)
@@ -49,11 +54,12 @@ def test_crear_descargar_y_borrar(client, admin, make_user, make_ticket, upload,
     r = client.post("/backups", headers=admin)
     assert r.status_code == 200, r.text
     copia = r.json()
-    assert set(copia) == {"nombre", "fecha", "bytes", "motivo"} and copia["motivo"] == "manual"
+    assert set(copia) == {"nombre", "fecha", "bytes", "motivo", "faltan"} and copia["motivo"] == "manual"
     assert abs(datetime.fromisoformat(copia["fecha"].replace("Z", "+00:00")).timestamp()
                - datetime.now().timestamp()) < 60
     lista = client.get("/backups", headers=admin).json()
-    assert lista == {"backups": [copia], "carpeta": str(carpeta), "automatico": False}   # tareas apagadas en los tests
+    assert lista == {"backups": [{k: v for k, v in copia.items() if k != "faltan"}], "carpeta": str(carpeta),
+                     "automatico": False, "fallo": None, "faltan": copia["faltan"]}      # tareas apagadas en los tests
     assert not list(carpeta.glob(".tmp-*"))
 
     d = client.get(f"/backups/{copia['nombre']}/descargar", headers={**admin, "Accept-Encoding": "gzip"})
@@ -146,7 +152,7 @@ def test_sin_espacio_en_disco(client, admin, carpeta, monkeypatch):
     assert r.status_code == 507
     assert "No hay espacio en disco" in r.json()["detail"] and "quedan 5 MB libres" in r.json()["detail"]
     assert backups.listar() == [] and not list(carpeta.glob(".tmp-*"))
-    assert backups.tarea_diaria() == 0      # la automática avisa en el log y no rompe la vuelta
+    assert _tarea() == 0        # la automática avisa en el log y no rompe la vuelta
 
 
 def test_un_error_a_mitad_no_deja_restos(client, admin, carpeta, monkeypatch):
@@ -193,14 +199,14 @@ def test_rotacion(carpeta, monkeypatch):
 def test_tarea_diaria_una_por_dia(client, carpeta, monkeypatch):
     _reloj(monkeypatch, datetime(2026, 12, 16, 0, 5))
     _simular(carpeta, datetime(2026, 12, 16, 0, 1), backups.MANUAL)   # una manual no reemplaza a la del día
-    assert backups.tarea_diaria() == 1
-    assert backups.tarea_diaria() == 0
+    assert _tarea() == 1
+    assert _tarea() == 0
     _reloj(monkeypatch, datetime(2026, 12, 17, 0, 5))
-    assert backups.tarea_diaria() == 1
+    assert _tarea() == 1
     assert [b["motivo"] for b in backups.listar()] == ["automatico", "automatico", "manual"]
     _reloj(monkeypatch, datetime(2026, 12, 18, 0, 5))
     monkeypatch.setattr(config, "BACKUP_AUTOMATICO", False)
-    assert backups.tarea_diaria() == 0
+    assert _tarea() == 0
 
 
 def test_dos_copias_en_el_mismo_segundo(client, monkeypatch):
