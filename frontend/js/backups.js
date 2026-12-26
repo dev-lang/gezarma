@@ -4,7 +4,8 @@
  * Lista las copias que hay en el servidor (cuánto ocupan, dónde están, y si se hacen
  * solas o por qué no), y permite crear una, bajarla y borrarla. Restaurar no se hace desde acá: los
  * pasos están en el LEEME.txt de cada zip. La copia automática y la carpeta se configuran
- * con variables de entorno (BACKUP_AUTOMATICO y BACKUP_DIR), no desde el panel.
+ * con variables de entorno (BACKUP_AUTOMATICO y BACKUP_DIR), no desde el panel. La segunda
+ * carpeta, en otro disco, sí se elige acá: quien más la necesita no edita el .env.
  */
 const Backups = (() => {
     const $ = id => document.getElementById(id);
@@ -15,6 +16,7 @@ const Backups = (() => {
     let _creando = false;    // sigue aunque se cambie de pestaña y se vuelva
     let _error = '';         // queda a la vista hasta el próximo intento (el toast se va solo)
     let _turno = 0;          // si se pide dos veces, vale la última respuesta
+    let _sondeo = null;      // mientras la segunda copia va en camino
 
     const cuando = c => new Date(c.fecha).toLocaleString(I18N.locale, { dateStyle: 'medium', timeStyle: 'short' });
     const dias = c => Math.round((new Date().setHours(0, 0, 0, 0) - new Date(c.fecha).setHours(0, 0, 0, 0)) / 86400000);
@@ -64,15 +66,53 @@ const Backups = (() => {
                 : T('A la última copia le faltan {0} adjuntos: los tickets los nombran, pero no se encontró el archivo. El LEEME.txt de la copia dice de qué tickets son. Si cambiaste de lugar la carpeta de adjuntos, volvé a ponerla.', numero(faltan))) : '');
     }
 
-    function resumenHtml({ backups, carpeta, automatico }) {
+    /** Para el resumen de arriba. Lo demás está en su tarjeta, más abajo. */
+    function segundaCorta(s) {
+        const ir = texto => `<button type="button" id="backups-ir-segunda" class="font-semibold text-blue-700 hover:text-blue-900">${T(texto)}</button>`;
+        if (!s.carpeta) return dato('Segunda copia, en otro disco', components.activoBadge(false, '', I18N.t('Apagada')), ir('Elegir la carpeta'));
+        const como = s.en_camino ? T('Va en camino.') : s.fallo ? `<span class="font-semibold text-red-700">${T('La última no llegó.')}</span> ${ir('Ver por qué')}`
+            : s.ultima ? `<span class="font-semibold text-gray-700">${T('Última que llegó: {0}', hace(dias({ fecha: s.ultima })))}</span>` : T('Todavía no llegó ninguna.');
+        return dato('Segunda copia, en otro disco', components.activoBadge(true, I18N.t('Encendida'), ''), como);
+    }
+
+    function segundaHtml(s) {
+        const punto = texto => `<li class="flex gap-2"><span aria-hidden="true">·</span><span class="min-w-0">${T(texto)}</span></li>`;
+        const como = !s.carpeta ? '' : s.en_camino ? T('Llevando la última copia…')
+            : s.fallo ? `<span class="text-red-700"><b>${T('La última copia no llegó ({0}).', cuando(s.fallo))}</b> ${T(s.fallo.motivo)} ${T('Se vuelve a intentar sola cada pocos minutos.')}</span>`
+            : s.ultima ? T('Última copia que llegó: {0}', cuando({ fecha: s.ultima })) : T('Todavía no llegó ninguna: va la próxima que se haga.');
+        return `<section id="backups-segunda-tarjeta" class="mt-4 bg-white rounded-2xl shadow border border-gray-100 p-5">
+            <h3 class="font-bold text-gray-800">${T('Segunda copia, en otro disco')}</h3>
+            <p class="mt-1 text-sm text-gray-600">${T('Cada copia va sola también a esta carpeta: si se rompe el disco de la PC, los datos siguen ahí.')}</p>
+            <form id="backups-segunda-form" class="mt-3 flex flex-wrap items-end gap-2">
+                <div class="flex-1 min-w-[15rem]">
+                    <label for="backups-segunda" class="block text-sm font-semibold text-gray-700 mb-1">${T('Guardar también en esta carpeta')}</label>
+                    <input type="text" id="backups-segunda" value="${esc(s.carpeta)}" maxlength="500" spellcheck="false" autocomplete="off" translate="no" placeholder="E:\\copias-gezarma"
+                        aria-describedby="backups-segunda-error" class="w-full px-4 py-2 border rounded-lg font-mono text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <button type="submit" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-semibold hover:bg-gray-50">${T('Guardar')}</button>
+            </form>
+            <p id="backups-segunda-error" role="alert" class="hidden mt-2 text-sm font-semibold text-red-700"></p>
+            ${como ? `<p role="status" class="mt-2 text-sm text-gray-700">${como}</p>` : ''}
+            ${s.carpeta && s.mismo_disco ? `<p class="mt-2 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2 text-sm text-amber-900">${T('Está en el mismo disco que los datos: si se rompe ese disco, se pierden las dos copias.')}</p>` : ''}
+            <ul class="mt-3 space-y-1.5 text-sm text-gray-600">
+                ${punto('Puede ser un pendrive, un disco externo o una carpeta de red, conectados a la PC del servidor. La carpeta tiene que existir. Vacío: apagada.')}
+                ${punto('Lleva datos de tus clientes, sin cifrar: que la carpeta no la vea cualquiera y que el pendrive quede guardado.')}
+                ${punto('Dos letras distintas (C: y D:) pueden ser el mismo disco.')}
+                ${punto('Quedan las 3 últimas automáticas. Las hechas a mano no se borran solas.')}
+            </ul>
+        </section>`;
+    }
+
+    function resumenHtml({ backups, carpeta, automatico, segunda }) {
         const total = backups.reduce((s, c) => s + (+c.bytes || 0), 0);
         const cantidad = !backups.length ? T('Ninguna copia guardada')
             : backups.length === 1 ? T('1 copia guardada') : T('{0} copias guardadas', numero(backups.length));
-        return `<dl class="grid sm:grid-cols-3 border-t border-gray-100">
+        return `<dl class="grid sm:grid-cols-2 lg:grid-cols-4 border-t border-gray-100">
             ${dato('Ocupan en total', `<span class="text-xl font-bold tabular-nums">${esc(tamano(total))}</span>`, cantidad)}
             ${dato('Copia automática', components.activoBadge(automatico, I18N.t('Encendida'), I18N.t('Apagada')),
                 automatico ? `${ultimaHtml(backups)}<br>${T('Sale una por día, apenas se abre GEZARMA o pasada la medianoche si queda prendido. Lo que cargues después entra en la siguiente.')}`
                     : T('Solo se guardan las copias que hagas a mano.'))}
+            ${segundaCorta(segunda)}
             ${dato('Carpeta en el servidor', `<code class="block text-sm font-mono [overflow-wrap:anywhere]" translate="no">${esc(carpeta)}</code>`)}
         </dl>`;
     }
@@ -94,7 +134,7 @@ const Backups = (() => {
                 <ul class="mt-2 space-y-1.5 text-sm text-gray-600">
                     ${punto(automatico ? conCodigo('Para apagarla: {0}', 'BACKUP_AUTOMATICO=0')
                         : conCodigo('Para encenderla: {0} (solo funciona con SQLite).', 'BACKUP_AUTOMATICO=1'))}
-                    ${punto(conCodigo('Para guardarlas en otro disco: {0} y la ruta de la carpeta, por ejemplo {1}. Las copias que ya están no se mueven solas.', 'BACKUP_DIR=', 'BACKUP_DIR=D:/copias-gezarma'))}
+                    ${punto(conCodigo('Para mudar las copias a otra carpeta: {0} y la ruta, por ejemplo {1}. Las que ya están no se mueven solas. Esto las muda, no las duplica: para tener otra en otro disco, elegí la segunda carpeta.', 'BACKUP_DIR=', 'BACKUP_DIR=D:/copias-gezarma'))}
                     ${punto(T('Con Docker, esa carpeta tiene que estar montada en el contenedor.'))}
                     ${automatico ? punto(T('Las automáticas viejas se borran solas. Si borrás la de hoy, el sistema la vuelve a hacer.')) : ''}
                 </ul>
@@ -106,13 +146,14 @@ const Backups = (() => {
         const root = $('backups-root');
         if (!root || !_datos) return;
         const conFoco = root.contains(document.activeElement);
-        const { backups } = _datos;
+        const { backups, segunda } = _datos;
+        const campo = $('backups-segunda'), escrito = campo && campo.value !== campo.defaultValue ? campo.value : null;   // sin guardar
         root.innerHTML = `
-        <div class="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-start gap-3">
+        ${segunda.carpeta ? '' : `<div class="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-start gap-3">
             ${icono('alerta', 'w-5 h-5 text-amber-700 shrink-0')}
-            <p class="text-sm text-amber-900"><b>${T('Bajá una copia cada tanto y guardala fuera de la PC del taller.')}</b>
-                ${T('Si se rompe el disco, se pierden también las copias que están en él. Tienen datos de tus clientes: guardalas en un lugar seguro.')}</p>
-        </div>
+            <p class="text-sm text-amber-900"><b>${T('Si se rompe el disco, se pierden también las copias que están en él.')}</b>
+                ${T('Elegí más abajo una segunda carpeta en otro disco y van solas, o bajá una copia cada tanto y guardala fuera de la PC del taller.')}</p>
+        </div>`}
         <section class="bg-white rounded-2xl shadow border border-gray-100 overflow-hidden">
             <div class="px-5 py-4 flex flex-wrap items-center gap-3">
                 <h3 class="flex-1 min-w-[12rem] font-bold text-gray-800">${T('Copias guardadas')}</h3>
@@ -131,8 +172,17 @@ const Backups = (() => {
             : `<div class="border-t border-gray-100">${components.vacio({ icono: 'escudo', chico: true, titulo: I18N.t('Todavía no hay copias de seguridad.'),
                 texto: I18N.t('Usá «Crear copia ahora» para hacer la primera.') })}</div>`}
         </section>
+        ${segundaHtml(segunda)}
         ${ayudaHtml(_datos)}`;
+        if (escrito !== null) $('backups-segunda').value = escrito;
         $('backups-crear-btn').addEventListener('click', crear);
+        $('backups-segunda-form').addEventListener('submit', e => { e.preventDefault(); elegirSegunda(); });
+        $('backups-ir-segunda')?.addEventListener('click', () => {
+            $('backups-segunda-tarjeta').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            $('backups-segunda').focus({ preventScroll: true });
+        });
+        clearTimeout(_sondeo);
+        if (segunda.en_camino) _sondeo = setTimeout(() => { if (root.offsetParent) cargar(); }, 3000);
         root.querySelectorAll('[data-bajar]').forEach(b => b.addEventListener('click', () => bajarDesde(b)));
         root.querySelectorAll('[data-borrar]').forEach(b => b.addEventListener('click', () => borrar(b.dataset.borrar)));
         if (conFoco && !_creando) $('backups-crear-btn').focus({ preventScroll: true });
@@ -168,12 +218,31 @@ const Backups = (() => {
         render();
         try {
             const copia = await pedido;
-            toast.accion(I18N.t('Copia creada.'), I18N.t('Descargar'), () => bajar(copia.nombre));
+            const texto = { llego: 'Copia creada, también en la segunda carpeta.', en_camino: 'Copia creada. La segunda copia sigue en camino.',
+                            fallo: 'Copia creada, pero no llegó a la segunda carpeta.' }[copia.segunda?.estado] || 'Copia creada.';
+            const descargar = { texto: I18N.t('Descargar'), hacer: () => bajar(copia.nombre) };
+            if (copia.segunda?.estado === 'fallo') toast.avisar(I18N.t(texto), descargar);
+            else toast.accion(I18N.t(texto), descargar.texto, descargar.hacer);
         } catch (err) { _error = err.message; }
         _creando = false;
         render();          // el botón vuelve aunque falle la recarga
         await cargar();
         recuperarFoco();
+    }
+
+    async function elegirSegunda() {
+        const error = $('backups-segunda-error'), carpeta = $('backups-segunda').value.trim();
+        error.classList.add('hidden');
+        try {
+            _datos.segunda = await api.request('backups/segunda', { method: 'PUT', body: JSON.stringify({ carpeta }) });
+            $('backups-segunda').value = $('backups-segunda').defaultValue;      // ya no hay nada sin guardar
+            render();
+            toast.success(I18N.t(carpeta ? 'Carpeta guardada: cada copia va también ahí.' : 'Segunda copia apagada. Las que ya están no se borran.'));
+        } catch (err) {
+            error.textContent = err.message;
+            error.classList.remove('hidden');
+            $('backups-segunda').focus();
+        }
     }
 
     /** Baja el zip con la sesión puesta (el token nunca va en la dirección). */

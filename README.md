@@ -303,7 +303,7 @@ Todo se configura con variables de entorno o con un archivo `.env` en la raíz (
 | `TIMEZONE` | `America/Argentina/Buenos_Aires` | Zona horaria del negocio (nombre IANA). Las fechas se guardan en UTC y cada navegador las muestra en su hora local; esta zona se usa para las exportaciones a CSV/Excel. |
 | `DATABASE_URL` | `sqlite:///./rma_system.db` | Base de datos (cualquier URL de SQLAlchemy). En Docker está fija a `/data`. |
 | `UPLOAD_DIR` | `uploads` | Carpeta de adjuntos. En Docker está fija a `/data/uploads`. |
-| `BACKUP_DIR` | `backups` junto a la base | Carpeta de las copias de seguridad (solo SQLite). Conviene apuntarla a otro disco. |
+| `BACKUP_DIR` | `backups` junto a la base | Carpeta de las copias de seguridad (solo SQLite). Cambiarla las muda, no las duplica: para tenerlas también en otro disco, ver *Backups*. |
 | `BACKUP_AUTOMATICO` | `1` | Copia automática una vez por día. `0` la apaga (se pueden seguir haciendo a mano). |
 | `BACKUP_DIARIOS` / `BACKUP_SEMANALES` | `7` / `4` | Cuántas copias automáticas se conservan. Las hechas a mano no se borran solas. |
 | `PUBLIC_URL` | (vacía) | Dirección pública del sistema, para los QR y los links de los mails (ej. `https://rma.tuempresa.com`). Vacía = la dirección con la que se accede. También se puede cargar en *Ajustes*. |
@@ -434,7 +434,14 @@ Con SQLite, la app hace sola una copia por día (base y adjuntos) en `backups/`,
 
 Si falla y hace tres días que no sale ninguna, los administradores reciben un aviso en la campana, uno por problema. Cada copia revisa la base: si está dañada, avisa en el momento y no la guarda, para que la rotación no borre las buenas. Si faltan archivos adjuntos que la base nombra, la copia se hace igual y dice cuántos (en su `LEEME.txt`, de qué tickets).
 
-**Las copias quedan en el mismo disco que los datos**: bajá una cada tanto y guardala fuera de la PC del taller, o apuntá `BACKUP_DIR` a otro disco.
+**Las copias quedan en el mismo disco que los datos.** Para que cada una vaya también a otro, elegí la carpeta en *Copias de seguridad → Guardar también en esta carpeta*: un pendrive, un disco externo o una carpeta de red (con Docker, montada en el contenedor).
+
+- La carpeta tiene que existir. GEZARMA deja ahí el archivo `gezarma-segunda-copia.txt`, y si no está no escribe: así no llena el mismo disco cuando el NAS no está montado.
+- Quedan las 3 últimas automáticas; las hechas a mano no se borran solas. Si el disco no estaba, al volver llega la última.
+- Si hace tres días que no llega ninguna, avisa en la campana.
+- Llevan datos de tus clientes, sin cifrar: que la carpeta no la vea cualquiera y que el pendrive quede guardado.
+
+Sin una segunda carpeta, bajá una copia cada tanto y guardala fuera de la PC del taller.
 
 Además, cuando una versión nueva cambia la base, antes de tocarla queda una copia en `antes-de-actualizar/`, al lado de la base (las tres últimas). Si no hay lugar para copiarla, no se actualiza y lo dice. Esa copia no trae los adjuntos, porque la actualización no los toca.
 

@@ -54,11 +54,12 @@ def test_crear_descargar_y_borrar(client, admin, make_user, make_ticket, upload,
     r = client.post("/backups", headers=admin)
     assert r.status_code == 200, r.text
     copia = r.json()
-    assert set(copia) == {"nombre", "fecha", "bytes", "motivo", "faltan"} and copia["motivo"] == "manual"
+    assert set(copia) == {"nombre", "fecha", "bytes", "motivo", "faltan", "segunda"} and copia["motivo"] == "manual"
     assert abs(datetime.fromisoformat(copia["fecha"].replace("Z", "+00:00")).timestamp()
                - datetime.now().timestamp()) < 60
     lista = client.get("/backups", headers=admin).json()
-    assert lista == {"backups": [{k: v for k, v in copia.items() if k != "faltan"}], "carpeta": str(carpeta),
+    assert lista.pop("segunda")["carpeta"] == ""         # tests/test_segunda_copia.py
+    assert lista == {"backups": [{k: v for k, v in copia.items() if k not in ("faltan", "segunda")}], "carpeta": str(carpeta),
                      "automatico": False, "fallo": None, "faltan": copia["faltan"]}      # tareas apagadas en los tests
     assert not list(carpeta.glob(".tmp-*"))
 

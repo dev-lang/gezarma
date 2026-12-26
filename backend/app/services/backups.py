@@ -300,10 +300,10 @@ def _datos(ruta: Path) -> dict:
             "bytes": ruta.stat().st_size, "motivo": _motivo(ruta)}
 
 
-def _archivos() -> list:
-    """Las copias que hay, de la más nueva a la más vieja."""
+def _archivos(carpeta: Path = None) -> list:
+    """Las copias que hay (en BACKUP_DIR si no se dice otra), de la más nueva a la más vieja."""
     validos = []
-    for ruta in Path(config.BACKUP_DIR).glob("gezarma-*.zip"):
+    for ruta in Path(carpeta or config.BACKUP_DIR).glob("gezarma-*.zip"):
         try:
             if _NOMBRE.fullmatch(ruta.name) and ruta.is_file():
                 _fecha(ruta.name)
@@ -413,18 +413,19 @@ def _anotar_fallo(db, error: ErrorBackup, hoy: date) -> None:
 
 
 # ── Rotación y tarea diaria ──────────────────────────────────────────────────
-def rotar() -> list:
-    """Deja la última copia automática de cada uno de los últimos BACKUP_DIARIOS días
-    con copia y la última de cada una de las últimas BACKUP_SEMANALES semanas. Las
-    manuales no se tocan. Devuelve los nombres borrados."""
-    automaticas = [a for a in _archivos() if _motivo(a) == AUTOMATICO]
+def rotar(carpeta: Path = None, diarios: int = None, semanales: int = None) -> list:
+    """Deja la última copia automática de cada uno de los últimos `diarios` días con copia y la
+    última de cada una de las últimas `semanales` semanas (en BACKUP_DIR, lo que diga la
+    configuración). Las manuales no se tocan. Devuelve los nombres borrados."""
+    diarios = config.BACKUP_DIARIOS if diarios is None else diarios
+    semanales = config.BACKUP_SEMANALES if semanales is None else semanales
+    automaticas = [a for a in _archivos(carpeta) if _motivo(a) == AUTOMATICO]
     por_dia, por_semana = {}, {}
     for a in automaticas:           # de la más nueva a la más vieja: queda la última de cada período
         dia = _fecha(a.name).date()
         por_dia.setdefault(dia, a)
         por_semana.setdefault(dia.isocalendar()[:2], a)
-    quedan = set(list(por_dia.values())[:config.BACKUP_DIARIOS]
-                 + list(por_semana.values())[:config.BACKUP_SEMANALES])
+    quedan = set(list(por_dia.values())[:diarios] + list(por_semana.values())[:semanales])
     borradas = []
     for a in automaticas:
         if a in quedan:
