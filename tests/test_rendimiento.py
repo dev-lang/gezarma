@@ -5,12 +5,15 @@ import uuid
 import pytest
 from sqlalchemy import event
 
-from backend.app import database
+from backend.app import ajustes, database
 from test_recepcion import firma_png
 
 
 @contextlib.contextmanager
 def contar_consultas():
+    ajustes.invalidar_cache()
+    with database.SessionLocal() as db:
+        ajustes.get(db, "empresa_nombre")       # los ajustes se releen cada 5 segundos: que no caiga en el medio
     n = {"total": 0}
 
     def contar(*_a, **_k):
@@ -157,7 +160,6 @@ def test_panel_cuenta_en_una_consulta_y_coincide_con_el_resumen(client, admin, m
         if estado:
             r = client.put(f"/tickets/{t['id']}/status", headers=admin, json={"estado": estado})
             assert r.status_code == 200, r.text
-    client.get("/config/ajustes/publicos")            # los ajustes se releen cada 5 segundos: que no caiga justo acá
     with contar_consultas() as c:
         d = client.get("/tickets/stats/dashboard", headers=admin).json()
     assert c["total"] <= 7, c        # usuario, estados finales, conteos, promedio y los tres gráficos

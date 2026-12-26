@@ -214,8 +214,10 @@ const app = {
         on('externos-btn', 'click', () => Envios.abrir());
         on('create-ticket-btn', 'click', () => {
             ui.loadProductsSelect();
-            // La prioridad la decide el taller: para el cliente se calcula sola
-            document.getElementById('tk-prioridad-wrap')?.classList.toggle('hidden', (auth.getUser()?.role || '') === 'cliente');
+            // La prioridad la decide el taller: para el cliente se calcula sola. Lo que carga el taller queda sin cliente
+            const esCliente = (auth.getUser()?.role || '') === 'cliente';
+            document.getElementById('tk-prioridad-wrap')?.classList.toggle('hidden', esCliente);
+            document.getElementById('tk-sin-cliente')?.classList.toggle('hidden', esCliente);
             Object.keys(tkReglas).forEach(id => tkMarcar(id, ''));
             tkSerieConsultada = '';
             tkConsultarSerie();   // por si quedó cargada de antes
@@ -223,6 +225,10 @@ const app = {
         });
         on('close-modal',    'click', () => app.confirmModalClose('ticket-modal'));
         on('cancel-ticket',  'click', () => app.confirmModalClose('ticket-modal'));
+        on('tk-a-mostrador', 'click', async () => {
+            await app.confirmModalClose('ticket-modal');
+            if (document.getElementById('ticket-modal').classList.contains('hidden')) Recepcion.abrirMostrador();
+        });
         app._modalDirty = false;
         app.trackModalDirty('ticket-form');
         document.getElementById('ticket-modal')?.addEventListener('click', e => {

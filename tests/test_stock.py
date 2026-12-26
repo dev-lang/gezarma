@@ -1,25 +1,11 @@
 """Stock mínimo, alertas y descuento de repuestos al aprobar un presupuesto."""
-import contextlib
 import uuid
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import event
 
 from backend.app import database, models
-
-
-@contextlib.contextmanager
-def contar_consultas():
-    n = {"total": 0}
-
-    def contar(*_a, **_k):
-        n["total"] += 1
-    event.listen(database.engine, "before_cursor_execute", contar)
-    try:
-        yield n
-    finally:
-        event.remove(database.engine, "before_cursor_execute", contar)
+from test_rendimiento import contar_consultas
 
 
 def _stock(client, admin, part_id):

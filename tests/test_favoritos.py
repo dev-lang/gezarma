@@ -1,23 +1,7 @@
 """Favoritos: la lista trae los tickets completos sin una consulta por cada uno."""
-import contextlib
 import uuid
 
-from sqlalchemy import event
-
-from backend.app import database
-
-
-@contextlib.contextmanager
-def contar_consultas():
-    n = {"total": 0}
-
-    def contar(*_a, **_k):
-        n["total"] += 1
-    event.listen(database.engine, "before_cursor_execute", contar)
-    try:
-        yield n
-    finally:
-        event.remove(database.engine, "before_cursor_execute", contar)
+from test_rendimiento import contar_consultas
 
 
 def test_consultas_constantes_al_listar_favoritos(client, admin, make_user, make_ticket):
