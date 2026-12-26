@@ -162,6 +162,13 @@ def test_los_encuentra(tmp_path, malo, dice):
     assert len(problemas) == 1 and dice in problemas[0], problemas
 
 
+def test_la_direccion_la_maneja_un_solo_archivo():
+    """El botón Atrás: con dos que escuchan, uno cambia la dirección y el otro la pantalla. Los pasos van con Nav.paso()."""
+    con = {f.name for f in (FRONTEND / "js").rglob("*.js") if "externos" not in f.parts
+           if re.search(r"popstate|hashchange|pushState", _limpiar(f.read_text(encoding="utf-8"), textos=False))}
+    assert con == {"navegacion.js"}
+
+
 def test_el_env_de_la_pc_no_se_mete_en_los_tests():
     from conftest import ENTORNO
     fuente = "".join(a.read_text(encoding="utf-8") for a in (FRONTEND.parent / "backend").rglob("*.py"))

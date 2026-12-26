@@ -75,11 +75,9 @@ const ui = {
         // Fuera del panel, la lista y los tickets se editan repuestos, etiquetas y usuarios (Administración…)
         if (!['dashboard', 'tickets', 'detail'].includes(this._seccion)) this.olvidarListas();
         this._seccion = name;
-        if (name !== 'detail') this.currentTicketId = null;
-        window.Nav?.saliendo(name);   // las cargas pendientes del detalle se descartan
-        // Al salir de la sección Tickets (salvo a un ticket) la dirección #lista se va: Atrás vuelve a la lista
-        if (!['tickets', 'detail'].includes(name) && location.hash.startsWith('#lista') && !this._listaAlEntrar)
-            history.pushState(null, '', location.pathname + location.search);
+        if (name !== 'detail') this.currentTicketId = null;   // las cargas pendientes del detalle se descartan
+        window.Nav?.saliendo(name);
+        document.getElementById('documentos-menu')?.remove();
         const root = document.getElementById('app-root');
         const navbar = document.getElementById('navbar');
 
@@ -103,11 +101,6 @@ const ui = {
     },
 
     // ── Dashboard ──────────────────────────────────────────────────────────
-
-    // La sección de la que se salió a un ticket: «Volver» del detalle lleva ahí ('tickets' o 'dashboard')
-    _volverA: 'dashboard',
-    // Se entró con un link a la lista (#lista…): el taller va directo a la sección Tickets
-    _listaAlEntrar: location.hash.startsWith('#lista'),
 
     /** Barra de arriba y botones de crear: lo mismo en el panel y en la sección Tickets. */
     async _prepararPantalla(user) {
@@ -161,11 +154,10 @@ const ui = {
     async initDashboard() {
         const user = auth.getUser();
         if (!user) return;
+        const directo = window.Nav?.entrar();      // se recargó o se entró con un link: a esa pantalla
+        if (directo) return directo;
         const isAdmin    = user.role === 'administrador';
         const isTechOrAdmin = isAdmin || user.role === 'tecnico';
-        if (isTechOrAdmin && this._listaAlEntrar) { this._listaAlEntrar = false; return this.abrirTickets({ historial: false }); }
-        this._listaAlEntrar = false;
-        this._volverA = 'dashboard';
 
         await this.showSection('dashboard');
         if (typeof Panel !== 'undefined') await Panel.aplicar();   // orden, ancho y ocultos de cada usuario
@@ -194,8 +186,6 @@ const ui = {
             this.loadTickets();
             if (typeof Kanban !== 'undefined') Kanban.iniciar(false);
         }
-        if (typeof Documentos !== 'undefined') Documentos.abrirDesdeHash();
-        if (isAdmin && typeof Nav !== 'undefined') Nav.abrirDesdeHash();
     },
 
     // Qué abre cada tarjeta del resumen en la sección Tickets (los mismos totales que la tarjeta)
@@ -240,12 +230,10 @@ const ui = {
         const user = auth.getUser();
         if (!user) return;
         if (!this._esTaller()) return this.initDashboard();
-        this._volverA = 'tickets';
         // La dirección primero: Filtros y Vistas leen de ahí qué mostrar
-        const base = location.pathname + location.search;
         const hash = qs != null ? '#lista?' + qs : (location.hash.startsWith('#lista') ? location.hash : '#lista');
-        if (historial && !location.hash.startsWith('#lista')) history.pushState(null, '', base + hash);
-        else history.replaceState(history.state, '', base + hash);
+        if (historial && !location.hash.startsWith('#lista')) Nav.paso(hash);
+        else history.replaceState(history.state, '', location.pathname + location.search + hash);
 
         await this.showSection('tickets');
         const cont = document.getElementById('tickets-lista');
@@ -257,11 +245,6 @@ const ui = {
         this.loadTickets();
         if (typeof Kanban !== 'undefined') { Kanban.iniciar(true); if (tablero) Kanban.mostrar('tablero'); }
         window.scrollTo({ top: 0 });
-    },
-
-    /** «Volver» del detalle de un ticket: a la sección de la que se vino. */
-    volver() {
-        return this._volverA === 'tickets' && this._esTaller() ? this.abrirTickets({ historial: false }) : this.initDashboard();
     },
 
     /** Después de crear un ticket: refresca la pantalla en la que se está (la lista o el panel). */
@@ -565,6 +548,7 @@ const ui = {
         this._ticketCache = { [ticket.id]: ticket };
         await this.showSection('detail');
         if (this.currentTicketId !== ticket.id) return;   // se abrió otro mientras cargaba
+        window.Nav?.ticketAbierto(ticket.id);
 
         document.getElementById('detail-rma-id').innerText  = ticket.numero_rma;
         document.getElementById('detail-product').innerText = ticket.producto;
@@ -1321,14 +1305,6 @@ const ui = {
         }
     },
 };
-
-// Botón Atrás/Adelante entre el panel y la sección Tickets (#lista…)
-window.addEventListener('popstate', () => {
-    if (!auth.isLoggedIn() || !ui._esTaller()) return;
-    const enLista = location.hash.startsWith('#lista');
-    if (enLista && !document.getElementById('tickets-section') && !document.getElementById('detail-section')) ui.abrirTickets({ historial: false });
-    else if (!enLista && document.getElementById('tickets-section')) ui.initDashboard();
-});
 
 // Una pantalla que no se pudo cargar y que nadie avisó (los botones del menú no esperan el resultado)
 window.addEventListener('unhandledrejection', e => {

@@ -1,7 +1,6 @@
 /**
  * documentos.js — Menú "Documentos" del detalle del ticket (orden de ingreso,
- * remito, presupuesto, etiqueta, comprobantes de ticketera) y apertura de un ticket desde el QR de la
- * etiqueta (/#ticket=ID).
+ * remito, presupuesto, etiqueta, comprobantes de ticketera).
  *
  * El servidor decide el formato según el ajuste "pdf_modo": PDF, o HTML que
  * se imprime solo. En los dos casos se abre en una pestaña nueva.
@@ -86,19 +85,6 @@ const Documentos = (() => {
         window.addEventListener('scroll', cerrarMenu, { once: true });
     }
 
-    // QR de la etiqueta: /#ticket=ID abre ese ticket (después del login si hace falta)
-    async function abrirDesdeHash() {
-        const m = location.hash.match(/ticket=(\d+)/);
-        if (!m) return;
-        history.replaceState(null, '', location.pathname + location.search);
-        try {
-            const t = await api.getTicket(parseInt(m[1]));
-            await ui.showTicketDetail(t);
-        } catch (e) {
-            toast.error('No se pudo abrir el ticket de la etiqueta: ' + e.message);
-        }
-    }
-
-    return { abrir, abrirUrl, menu, abrirDesdeHash };
+    return { abrir, abrirUrl, menu };
 })();
 window.Documentos = Documentos;

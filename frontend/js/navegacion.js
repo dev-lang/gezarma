@@ -59,8 +59,7 @@ const Nav = (() => {
         usos[tab] = (usos[tab] || 0) + 1;
         guardar('gezarma-admin-usos', Object.entries(usos));
         guardar('gezarma-admin-ultimas', [tab, ...leer('gezarma-admin-ultimas').filter(x => x !== tab)].slice(0, 5));
-        const hash = `#admin=${tab}`;
-        if (location.hash !== hash) history.pushState({ admin: tab }, '', location.pathname + location.search + hash);
+        if (seccionDe() !== tab) paso(`#admin=${tab}`);
     }
 
     /** Las 3 más usadas (empate: la más reciente). */
@@ -81,38 +80,93 @@ const Nav = (() => {
         }).join('');
     }
 
-    // ── Dirección (#admin=…) y botón Atrás ───────────────────────────────────
-    const deHash = () => (location.hash.match(/^#admin=([\w-]+)/) || [])[1];
-    // La dirección con la que se abrió la página (el login pasa antes por el panel y la limpiaría)
-    let _alEntrar = deHash();
+    // ── Dirección y botón Atrás (solo el taller) ─────────────────────────────
+    // #lista?filtros · #ticket=ID (la del QR de la etiqueta) · #admin=sección · sin nada, el panel
+    const limpia = () => location.pathname + location.search;
+    const seccionDe = (h = location.hash) => (h.match(/^#admin=([\w-]+)/) || [])[1];
+    const ticketDe = (h = location.hash) => Number((h.match(/^#ticket=(\d+)/) || [])[1]) || null;
+    // La dirección con la que se abrió la página: se usa recién después del ingreso
+    let _alEntrar = location.hash;
 
-    /** Después del login o al entrar con un link guardado. */
-    function abrirDesdeHash() {
-        const tab = _alEntrar;
-        _alEntrar = null;
-        if (!tab) return false;
-        if (!esAdmin() || !SECCIONES.some(s => s.id === tab)) {
-            history.replaceState(null, '', location.pathname + location.search);
-            return false;
-        }
-        ui.loadAdminPanel(tab);
-        return true;
+    // Cada paso lleva su número (history.state.n): así se sabe cuánto hay que volver
+    let _n = history.state?.n ?? 0;
+    history.replaceState({ ...history.state, n: _n }, '');
+
+    /** Cambia la dirección y suma un paso al botón Atrás. */
+    function paso(hash, estado) {
+        history.pushState({ ...estado, n: ++_n }, '', limpia() + hash);
     }
 
-    /** Lo llama ui.showSection: al salir de Administración la dirección vuelve a la normal. */
+    async function mostrarTicket(id) {
+        let ticket;
+        try { ticket = await api.getTicket(id); }
+        catch (e) {
+            if (!auth.isLoggedIn()) return;      // venció la sesión: la dirección queda para cuando vuelva a entrar
+            history.replaceState(history.state, '', limpia());
+            await ui.initDashboard();
+            toast.error(I18N.t('No se pudo abrir el ticket.') + ' ' + e.message);
+            return;
+        }
+        if (ticketDe() === id) await ui.showTicketDetail(ticket);      // si no, ya se fue a otra
+    }
+
+    /** Muestra la pantalla de una dirección, sin sumar un paso al botón Atrás. */
+    function mostrar(h) {
+        const id = ticketDe(h), tab = seccionDe(h);
+        if (id) return $('detail-section') && ui.currentTicketId === id ? null : mostrarTicket(id);
+        if (h.startsWith('#lista')) return $('tickets-section') ? null : ui.abrirTickets({ historial: false });
+        if (esAdmin() && SECCIONES.some(s => s.id === tab))
+            return $('admin-section') ? ui.adminSwitchTab(tab, { historial: false }) : ui.loadAdminPanel(tab);
+        if (h) history.replaceState(history.state, '', limpia());      // no existe, o no es para este usuario
+        return $('dashboard-section') ? null : ui.initDashboard();
+    }
+
+    /** Lo llama ui.initDashboard: recargar, o entrar con un link, lleva a esa pantalla (null: al panel). */
+    function entrar() {
+        const h = _alEntrar, id = ticketDe(h);
+        _alEntrar = '';
+        if (!h) return null;
+        if (esTaller()) {
+            // La barra de arriba, que arma el panel (la lista arma la suya, y el ticket busca el trabajo en curso)
+            if (!h.startsWith('#lista')) ui._prepararPantalla(auth.getUser());
+            if (!id) Tiempo.chip();
+            return mostrar(h);
+        }
+        history.replaceState(history.state, '', limpia());
+        return id ? ui.initDashboard().then(() => app.viewTicket(id)) : null;      // el link de un mail al cliente
+    }
+
+    /** Lo llama ui.showSection: una pantalla sin dirección propia deja la barra limpia, y Atrás vuelve a la anterior. */
     function saliendo(nombre) {
-        if (nombre !== 'admin' && deHash() && !_alEntrar) history.pushState(null, '', location.pathname + location.search);
+        if (['tickets', 'detail', 'admin'].includes(nombre)) return;      // estas ponen la suya
+        if (location.hash && !_alEntrar) paso('');
     }
 
+    /** Lo llama ui.showTicketDetail. Redibujar el mismo ticket no suma un paso. */
+    function ticketAbierto(id) {
+        if (!esTaller() || ticketDe() === id) return;
+        // origen: el paso de la pantalla de la que se vino (de un ticket a otro se conserva; con un link no hay)
+        paso(`#ticket=${id}`, { origen: ticketDe() ? history.state?.origen : _n });
+    }
+
+    /** «Volver al listado»: a la pantalla de la que se vino, aunque en el medio se hayan abierto otros tickets. */
+    function volver() {
+        const origen = ticketDe() ? history.state?.origen : null;
+        if (origen != null) history.go(origen - _n); else ui.initDashboard();
+    }
+
+    // El único: decide entre Administración, la lista, un ticket y el panel
+    let _quieto = false;
     window.addEventListener('popstate', () => {
-        if (!auth.isLoggedIn()) { _alEntrar = deHash() || null; return; }   // se usa después del login
-        const tab = deHash();
-        if (tab && esAdmin()) {
-            if ($('admin-section')) ui.adminSwitchTab(tab, { historial: false });
-            else ui.loadAdminPanel(tab);
-        } else if ($('admin-section') && !location.hash.startsWith('#lista')) {
-            ui.initDashboard();   // a la lista la lleva ui.js
-        }
+        const antes = _n;
+        if (history.state?.n == null) history.replaceState({ n: antes + 1 }, '');      // se escribió la dirección a mano
+        _n = history.state.n;
+        if (_quieto) { _quieto = false; return; }
+        if (!auth.isLoggedIn() || auth.getUser()?.must_change_password) { _alEntrar = location.hash; return; }
+        if (!esTaller()) return;
+        // Con una ventana abierta, Atrás la cierra y la pantalla queda (si no, se perdería lo que se estaba cargando)
+        if (_n !== antes && window.cerrarVentana()) { _quieto = true; history.go(antes - _n); return; }
+        mostrar(location.hash);
     });
 
     // ── Letras dentro de Administración ──────────────────────────────────────
@@ -286,7 +340,7 @@ const Nav = (() => {
 
     const esMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
     if ($('ir-btn-tecla')) $('ir-btn-tecla').textContent = esMac ? '⌘ K' : 'Ctrl K';
-    return { SECCIONES, seccionDeLetra, seccionAbierta, pintarRecientes, abrirDesdeHash, saliendo, marcarLetras, paleta,
+    return { SECCIONES, seccionDeLetra, seccionAbierta, pintarRecientes, entrar, saliendo, paso, ticketAbierto, volver, marcarLetras, paleta,
              teclaPaleta: esMac ? '⌘ K' : 'Ctrl K' };
 })();
 window.Nav = Nav;

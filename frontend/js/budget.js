@@ -245,9 +245,9 @@ function bindCardEvents(userRole) {
     $("view-versions-btn").onclick = () => openVersionesModal();
 
     /* Modal close */
-    $("close-presupuesto-modal").onclick = closeBudgetModal;
-    $("presupuesto-modal-overlay").onclick = closeBudgetModal;
-    $("cancel-presupuesto-btn").onclick = closeBudgetModal;
+    $("close-presupuesto-modal").onclick = cancelarPresupuesto;
+    $("presupuesto-modal-overlay").onclick = cancelarPresupuesto;
+    $("cancel-presupuesto-btn").onclick = cancelarPresupuesto;
     $("save-presupuesto-btn").onclick = () => saveBudget(userRole);
 
     /* Add item row */
@@ -275,11 +275,21 @@ function openBudgetModal(editing) {
     renderRepuestoPicker();
     recalcTotals();
     $("presupuesto-modal").classList.remove("hidden");
+    _alAbrir = loCargado();
     prepararManoObra();
 }
 
+let _alAbrir = "";
+const loCargado = () => JSON.stringify([...$("presupuesto-items-body").querySelectorAll("input")].map(i => i.value).concat($("presupuesto-notas").value));
+
 function closeBudgetModal() {
     $("presupuesto-modal").classList.add("hidden");
+}
+
+/** Cerrar sin guardar: si se tocó algo, pregunta (Atrás en el celular también pasa por acá). */
+async function cancelarPresupuesto() {
+    if (loCargado() !== _alAbrir && !await confirmDialog("¿Descartar cambios?", "Tenés cambios sin guardar. Si cerrás perderás la información ingresada.")) return;
+    closeBudgetModal();
 }
 
 /** Si la única fila está vacía, se reemplaza en lugar de dejarla en blanco. */

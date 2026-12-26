@@ -2,7 +2,7 @@
  * modales.js — Accesibilidad común a todos los modales, sin tocar cada uno:
  *   - role="dialog" + aria-modal + aria-labelledby (el primer título)
  *   - al abrir, el foco va al primer campo/botón; al cerrar, vuelve a donde estaba
- *   - Escape cierra el de arriba (usa su botón de cerrar/cancelar, así corre su lógica)
+ *   - Escape, o Atrás (navegacion.js), cierra el de arriba (usa su botón de cerrar/cancelar, así corre su lógica)
  *   - Tab no se escapa del modal abierto
  *
  * Se considera modal: un elemento con id "...-modal", [data-modal], o un
@@ -63,6 +63,15 @@
         return el.querySelector('#confirm-cancel-btn,[data-cancelar],[data-cerrar],[id^="close"],[id$="-cancel"],[id$="-close"],[aria-label="Cerrar"]');
     }
 
+    /** Cierra la ventana de arriba con su propio botón, así corre su lógica (preguntar, limpiar). false: no había. */
+    window.cerrarVentana = () => {
+        const arriba = pila[pila.length - 1]?.el;
+        if (!arriba || !visible(arriba)) return false;
+        const b = botonCerrar(arriba);
+        if (b) b.click(); else arriba.classList.add('hidden');
+        return true;
+    };
+
     document.addEventListener('keydown', e => {
         const arriba = pila[pila.length - 1]?.el;
         if (!arriba || !visible(arriba)) return;
@@ -71,8 +80,7 @@
             const campo = document.activeElement;
             if (campo?.getAttribute('role') === 'combobox' && campo.getAttribute('aria-expanded') === 'true') return;
             e.preventDefault(); e.stopPropagation();
-            const b = botonCerrar(arriba);
-            if (b) b.click(); else arriba.classList.add('hidden');
+            window.cerrarVentana();
         } else if (e.key === 'Tab') {
             const campos = enfocables(arriba);
             if (!campos.length) return;

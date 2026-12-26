@@ -37,7 +37,7 @@ const app = {
         on('to-login', 'click', e => { e.preventDefault(); ui.showSection('login'); });
         on('logout-btn', 'click', () => auth.logout({ aMano: true }));
         on('dark-toggle',  'click', () => ui.toggleDark());
-        on('back-to-list', 'click', () => ui.volver());
+        on('back-to-list', 'click', () => Nav.volver());
         on('back-to-dashboard-from-tickets', 'click', () => ui.initDashboard());
         on('tickets-btn', 'click', () => ui.abrirTickets());
 

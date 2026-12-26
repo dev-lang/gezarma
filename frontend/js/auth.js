@@ -32,7 +32,10 @@ const auth = {
 
     /** aMano: apretó «Cerrar sesión» (si se venció sola, lo que estaba escribiendo se conserva). */
     logout({ aMano = false } = {}) {
-        if (aMano) window.Borrador?.olvidar();
+        if (aMano) {
+            window.Borrador?.olvidar();
+            history.replaceState(history.state, '', location.pathname + location.search);      // el próximo entra al panel
+        }
         if (window.Notif) window.Notif.stop();
         localStorage.removeItem("token");
         localStorage.removeItem("user_info");

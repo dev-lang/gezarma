@@ -2,6 +2,10 @@
 
 Qué cambió en cada versión. La versión es la fecha: se ve en *Administración → Ajustes → General*.
 
+## 2026.12.26.2
+
+- **Atrás y recargar funcionan dentro de un ticket:** al recargar, o si el celular descarta la página mientras sacás una foto, se vuelve al mismo ticket. Atrás lleva a la pantalla de la que viniste, con sus filtros; con una ventana abierta, la cierra. Un presupuesto a medio cargar pregunta antes de cerrarse.
+
 ## 2026.12.26
 
 - **Copias de seguridad:** se puede elegir una segunda carpeta en otro disco (un pendrive, un disco externo o un NAS) y cada copia va sola también ahí. Si pasan tres días sin copia automática porque falla, o sin que llegue a la segunda carpeta, avisa en la campana. Cada copia revisa la base: si está dañada avisa en el momento y no borra las anteriores. La pantalla dice de cuándo es la última, por qué falló y cuántos adjuntos le faltan.
