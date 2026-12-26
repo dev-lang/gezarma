@@ -105,10 +105,11 @@ class Usuario(Base):
     vista_defecto_id = Column(Integer, nullable=True)     # vista guardada que se abre al entrar a la lista
     demo = Column(Boolean, nullable=False, default=False, server_default="0")   # datos de ejemplo del setup (se borran juntos)
 
-    tickets_creados   = relationship("Ticket", back_populates="cliente",  foreign_keys="Ticket.usuario_id")
+    # Sin passive_deletes, al borrar la cuenta el ORM los dejaría sin dueño ni autor en vez de rechazarlo
+    tickets_creados   = relationship("Ticket", back_populates="cliente",  foreign_keys="Ticket.usuario_id", passive_deletes="all")
     tickets_asignados = relationship("Ticket", back_populates="tecnico",  foreign_keys="Ticket.tecnico_asignado")
-    comentarios       = relationship("Comentario",     back_populates="usuario")
-    historial_cambios = relationship("HistorialEstado", back_populates="usuario")
+    comentarios       = relationship("Comentario",     back_populates="usuario", passive_deletes="all")
+    historial_cambios = relationship("HistorialEstado", back_populates="usuario", passive_deletes="all")
     favoritos         = relationship("TicketFavorito",  back_populates="usuario", cascade="all, delete-orphan")
 
 class Producto(Base):

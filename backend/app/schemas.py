@@ -327,7 +327,7 @@ class Ticket(TicketBase):
     id:                   int
     numero_serie:         Optional[str] = None   # al cargarlo es obligatorio, pero puede haber viejos sin serie
     numero_rma:           str
-    usuario_id:           int
+    usuario_id:           Optional[int] = None   # ídem: hasta 2026.12.26.3 se podía borrar al cliente
     usuario_nombre:       Optional[str] = None
     usuario_rol:          Optional[str] = None
     usuario_email:        Optional[str] = None
@@ -433,7 +433,7 @@ class CommentCreate(CommentBase):
 class Comment(CommentBase):
     id:             int
     ticket_id:      int
-    usuario_id:     int
+    usuario_id:     Optional[int] = None
     usuario_nombre: Optional[str] = None
     fecha:          UTCDateTime
 

@@ -113,3 +113,50 @@ def test_la_copia_avisa_que_vuelven_los_accesos(client, tmp_path, monkeypatch):
         leeme = " ".join(z.read("LEEME.txt").decode().split())
     despues = leeme[leeme.index("DESPUÉS DE RESTAURAR"):]
     assert "diste de baja" in despues and "Power BI" in despues and "datos de clientes" in despues
+
+
+# ── Borrar una cuenta que hizo algo ──────────────────────────────────────────
+def _de_mostrador(client, admin) -> dict:
+    """El ticket de un cliente que cargó el taller y nunca entró."""
+    r = client.post("/mostrador/ingreso", headers=admin, json={
+        "cliente_nuevo": {"nombre": "Juana Molina", "telefono": f"11 5{uuid.uuid4().int % 10**7:07d}"}, "checklist": {},
+        "ticket": {"numero_serie": f"SN-{uuid.uuid4().hex[:6]}", "fecha_compra": "2026-01-01T00:00:00", "descripcion": "no enciende", "producto": "Notebook"}})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_no_se_borra_a_un_cliente_de_mostrador_con_una_reparacion(client, admin):
+    """Se borraba: el ticket quedaba sin dueño y la lista entera daba error."""
+    t = _de_mostrador(client, admin)
+    r = client.delete(f"/users/{t['usuario_id']}", headers=admin)
+    assert r.status_code == 400 and "Deshabilitalo" in r.json()["detail"]
+    assert client.get(f"/tickets/{t['id']}", headers=admin).json()["usuario_nombre"] == "Juana Molina"
+    assert client.get("/tickets/", headers=admin).status_code == 200
+
+
+@pytest.mark.parametrize("fila", [lambda t, u: models.Comentario(ticket_id=t, usuario_id=u, comentario="Revisado"),
+                                  lambda t, u: models.HistorialEstado(ticket_id=t, usuario_id=u, tipo_evento="cambio_estado", estado_nuevo="Diagnosticado")])
+def test_no_se_borra_a_quien_dejo_algo_en_un_ticket(client, admin, make_user, fila):
+    t, (_, u) = _de_mostrador(client, admin), make_user("tecnico")
+    with database.SessionLocal() as db:
+        db.add(fila(t["id"], u["id"]))
+        db.commit()
+    assert client.delete(f"/users/{u['id']}", headers=admin).status_code == 400
+    assert u["username"] in [x["username"] for x in client.get("/users/", headers=admin).json()]
+
+
+def test_un_ticket_que_quedo_sin_duenio_se_puede_usar(client, admin):
+    """Los de antes de 2026.12.26.3: no se sabe de quién eran, pero no frenan a los demás."""
+    t = _de_mostrador(client, admin)
+    with database.SessionLocal() as db:
+        db.add(models.Comentario(ticket_id=t["id"], usuario_id=None, comentario="De alguien borrado"))
+        db.get(models.Ticket, t["id"]).usuario_id = None
+        db.commit()
+    url = f"/tickets/{t['id']}"
+    assert next(x for x in client.get("/tickets/", headers=admin).json() if x["id"] == t["id"])["usuario_id"] is None
+    assert client.get(f"{url}/comments/", headers=admin).json()[0]["usuario_id"] is None
+    for estado in ("En reparación", "Reparado", "Cerrado"):
+        assert client.put(f"{url}/status", headers=admin, json={"estado": estado}).status_code == 200
+        for lee in (url, f"{url}/history", f"{url}/documentos/ingreso?formato=html", f"{url}/documentos/etiqueta?formato=html", "/export/tickets",
+                    "/tickets/sla/alertas", "/tickets/retiro/pendientes", "/tickets/stats/resumen", "/tickets/stats/dashboard"):
+            assert client.get(lee, headers=admin).status_code == 200, lee

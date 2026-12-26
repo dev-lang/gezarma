@@ -294,7 +294,7 @@ const components = (() => {
         <div class="p-4 rounded-lg border ${wrapCls}">
             <div class="flex justify-between items-start mb-2">
                 <span class="font-bold text-sm flex items-center flex-wrap gap-1 ${headerCls}">
-                    ${icon}${esc(c.usuario_nombre || 'Usuario #' + c.usuario_id)}${etiq}
+                    ${icon}${esc(c.usuario_nombre || I18N.t('Usuario borrado'))}${etiq}
                 </span>
                 <span class="text-xs text-gray-400 shrink-0 ml-3">${new Date(c.fecha).toLocaleString(I18N.locale, { hour12: false })}</span>
             </div>

@@ -21,7 +21,7 @@ def mensaje(client):
     """mensaje(caso, idioma) → (texto, ticket)"""
     def armar(caso, idioma="es-AR", serie="ZQ-1"):
         estado, presupuesto, dias = CASOS[caso]
-        n = f"wa_{uuid.uuid4().hex[:8]}"
+        n = f"wa_{uuid.uuid4().int % 10**8:08d}"      # sin letras: test_entero_en_el_idioma_del_cliente compara palabras
         with database.SessionLocal() as db:
             u = models.Usuario(username=n, nombre=NOMBRE, telefono="1155551234", idioma=idioma, rol=models.UserRole.CLIENTE.value)
             t = models.Ticket(numero_rma=f"RMA-{n}", cliente=u, producto=PRODUCTO, numero_serie=serie, fecha_compra=utcnow(),
